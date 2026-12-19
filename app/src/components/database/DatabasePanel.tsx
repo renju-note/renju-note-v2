@@ -6,7 +6,10 @@ import {
   SearchX,
   SlidersHorizontal,
 } from "lucide-react";
-import { MATE_TOGGLE_ON_CLASS } from "@/components/board/BoardControls";
+import {
+  MATE_TOGGLE_ON_CLASS,
+  PURPLE_BUTTON_CLASS,
+} from "@/components/board/BoardControls";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import {
@@ -231,6 +234,9 @@ function TooltipToggle({
 function SearchBar(props: DatabasePanelProps) {
   const f = props.filters;
   const detailed = detailedConditionsSet(f);
+  const conditionsTooltip = props.showConditions
+    ? "Hide the rule, years and result"
+    : "Rule, years and result";
   return (
     <div className="flex items-start gap-1.5">
       {props.menu}
@@ -254,22 +260,22 @@ function SearchBar(props: DatabasePanelProps) {
           onSuggest={props.onSuggest}
         />
       </div>
-      <TooltipToggle
-        tooltip={
-          props.showConditions
-            ? "Hide the rule, years and result"
-            : "Rule, years and result"
-        }
-        className="relative"
-        pressed={props.showConditions}
-        onPressedChange={props.onToggleConditions}
-      >
-        <SlidersHorizontal />
-        {detailed && !props.showConditions && (
-          // The conditions hidden are set.
-          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-purple-500" />
-        )}
-      </TooltipToggle>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={conditionsTooltip}
+            aria-expanded={props.showConditions}
+            // Purple while some condition is set, shown or not.
+            className={cn(detailed && PURPLE_BUTTON_CLASS)}
+            onClick={() => props.onToggleConditions(!props.showConditions)}
+          >
+            <SlidersHorizontal />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{conditionsTooltip}</TooltipContent>
+      </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
           {/* A span keeps the tooltip while the button is disabled. */}

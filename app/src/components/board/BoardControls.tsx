@@ -57,9 +57,11 @@ import { BOARD_COLORS, type BoardColor } from "./BoardView";
 const AUTO_PAIR_BUTTON_CLASS = "w-22 max-sm:w-12";
 /** On narrow screens (phones held upright) the labels drop to keep one row. */
 const NAV_LABEL_CLASS = "max-sm:sr-only";
-/** In Mate mode, the arrows that can walk the mate line. */
-const MATE_NAV_CLASS =
+/** Purple: in Mate mode, the arrows that can walk the mate line; and a
+ * button whose settings are off their defaults. */
+export const PURPLE_BUTTON_CLASS =
   "border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-500/20 dark:hover:bg-purple-500/30";
+const MATE_NAV_CLASS = PURPLE_BUTTON_CLASS;
 /** Play's colours, in Auto mode and in Mate mode. */
 /** The mate line's toggle when on: purple, like the arrows in Mate mode. */
 export const MATE_TOGGLE_ON_CLASS =

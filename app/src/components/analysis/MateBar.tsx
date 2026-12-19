@@ -1,14 +1,14 @@
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
-import { MATE_TOGGLE_ON_CLASS } from "@/components/board/BoardControls";
+import { PURPLE_BUTTON_CLASS } from "@/components/board/BoardControls";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
-import { Toggle } from "@/components/ui/toggle";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { SOLVE_MODES, type SolveModeDto } from "@/engine/types";
+import { cn } from "@/lib/utils";
 
 /** The top row of the Mate tab: the solver's mode, and at the right the
  * toggle of its parameters, shown in a frame under the row, and their
@@ -40,23 +40,17 @@ export function MateBar({
       />
       <Tooltip>
         <TooltipTrigger asChild>
-          {/* A span keeps the tooltip's data-state off the toggle, whose own
-              data-state="on" colours it. */}
-          <span className="ml-auto flex">
-            <Toggle
-              variant="outline"
-              aria-label={paramsTooltip}
-              className={`relative ${MATE_TOGGLE_ON_CLASS}`}
-              pressed={showParams}
-              onPressedChange={onToggleParams}
-            >
-              <SlidersHorizontal />
-              {paramsChanged && !showParams && (
-                // The parameters hidden are changed.
-                <span className="absolute top-1 right-1 size-1.5 rounded-full bg-purple-500" />
-              )}
-            </Toggle>
-          </span>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={paramsTooltip}
+            aria-expanded={showParams}
+            // Purple while some parameter is off its default, open or not.
+            className={cn("ml-auto", paramsChanged && PURPLE_BUTTON_CLASS)}
+            onClick={() => onToggleParams(!showParams)}
+          >
+            <SlidersHorizontal />
+          </Button>
         </TooltipTrigger>
         <TooltipContent>{paramsTooltip}</TooltipContent>
       </Tooltip>

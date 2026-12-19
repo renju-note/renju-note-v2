@@ -1,4 +1,5 @@
 import { SlidersHorizontal } from "lucide-react";
+import { PURPLE_BUTTON_CLASS } from "@/components/board/BoardControls";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import {
@@ -50,8 +51,8 @@ export function PresetBar({
             aria-pressed={preset === null}
             className={cn(
               "ml-auto shrink-0",
-              // Chosen like a segment: the settings are no single preset.
-              preset === null && "bg-muted dark:bg-muted",
+              // Purple while the settings are no single preset.
+              preset === null && PURPLE_BUTTON_CLASS,
             )}
             onClick={onSelectCustom}
           >
