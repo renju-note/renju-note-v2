@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import {
   Tooltip,
@@ -295,7 +296,8 @@ export function MateParams({
   const rows = paramRows(form, onChangeForm);
   return (
     <section className="rounded-md border p-3" aria-label="Mate solver parameters">
-      {/* Two to a row: the checks, the limits, then the budgets. */}
+      {/* Three rows of two, each cell a label at the left and its field at
+        the right: the switches, the limits, then the budgets. */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
         {rows.map((r) => (
           <div key={r.name} className="flex min-w-0 items-center gap-2">
@@ -324,13 +326,11 @@ export function MateParams({
                 onChange={(e) => r.set(e.target.value)}
               />
             ) : (
-              <span className="flex h-7 w-16 shrink-0 items-center justify-end">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
+              <span className="flex h-7 shrink-0 items-center">
+                <Switch
                   aria-label={r.name}
                   checked={r.value}
-                  onChange={(e) => r.set(e.target.checked)}
+                  onCheckedChange={r.set}
                 />
               </span>
             )}
