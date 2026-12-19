@@ -1,6 +1,4 @@
-import { RotateCcw } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -297,9 +295,10 @@ export function MateParams({
   const rows = paramRows(form, onChangeForm);
   return (
     <section className="rounded-md border p-3" aria-label="Mate solver parameters">
-      <div className="flex flex-col gap-1">
+      {/* Two to a row: the checks, the limits, then the budgets. */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
         {rows.map((r) => (
-          <div key={r.name} className="flex items-center gap-2">
+          <div key={r.name} className="flex min-w-0 items-center gap-2">
             <Tooltip>
               <TooltipTrigger asChild>
                 <span
@@ -318,14 +317,14 @@ export function MateParams({
             {r.kind === "text" ? (
               <Input
                 inputMode="numeric"
-                className="h-7 w-24 text-right font-mono text-xs md:text-xs"
+                className="h-7 w-16 shrink-0 text-right font-mono text-xs md:text-xs"
                 value={r.value}
                 placeholder={r.placeholder}
                 disabled={r.disabled}
                 onChange={(e) => r.set(e.target.value)}
               />
             ) : (
-              <span className="flex h-7 w-24 items-center justify-end">
+              <span className="flex h-7 w-16 shrink-0 items-center justify-end">
                 <input
                   type="checkbox"
                   className="size-4 accent-primary"
@@ -335,21 +334,6 @@ export function MateParams({
                 />
               </span>
             )}
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7"
-              disabled={!modified(r)}
-              // Each branch narrows `r` so that its `set` takes its value.
-              onClick={() =>
-                r.kind === "text"
-                  ? r.set(r.defaultValue)
-                  : r.set(r.defaultValue)
-              }
-              aria-label={`Reset ${r.name}`}
-            >
-              <RotateCcw />
-            </Button>
           </div>
         ))}
       </div>

@@ -1617,7 +1617,9 @@ export function App() {
 
                 <TabsContent
                   value="mate"
-                  className="flex min-h-0 flex-col gap-4 overflow-y-auto"
+                  // gap-3 as in the Database tab, between its top row and the
+                  // conditions under it.
+                  className="flex min-h-0 flex-col gap-3 overflow-y-auto"
                 >
                   <div className="shrink-0">
                     <MateBar
