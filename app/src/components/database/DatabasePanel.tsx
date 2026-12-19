@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   FolderOpen,
   Grid3x3,
@@ -5,7 +6,10 @@ import {
   SearchX,
   SlidersHorizontal,
 } from "lucide-react";
-import { MATE_TOGGLE_ON_CLASS } from "@/components/board/BoardControls";
+import {
+  MATE_TOGGLE_ON_CLASS,
+  PURPLE_BUTTON_CLASS,
+} from "@/components/board/BoardControls";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import {
@@ -76,6 +80,8 @@ export interface DatabasePanelProps {
   /** The game shown over the board, if any. */
   previewIndex: number | null;
   onLoadMore: () => void;
+  /** The file's menu, at the start of the search row. */
+  menu?: ReactNode;
 }
 
 export function resultText(r: GameResultDto): string {
@@ -94,8 +100,8 @@ export function resultText(r: GameResultDto): string {
 /** The Database tab: the games of a RIF file the user opens that meet the
  * players and events of its search box and the conditions under it, and
  * the moves played next
- * in the board's position. The file is opened and closed in the toolbar's
- * menu in the time control's place. */
+ * in the board's position. With a file open, the menu at the start of the
+ * search row (`DatabaseMenu`) opens another or closes it. */
 export function DatabasePanel(props: DatabasePanelProps) {
   const { info } = props;
   if (info === null) {
@@ -228,8 +234,12 @@ function TooltipToggle({
 function SearchBar(props: DatabasePanelProps) {
   const f = props.filters;
   const detailed = detailedConditionsSet(f);
+  const conditionsTooltip = props.showConditions
+    ? "Hide the rule, years and result"
+    : "Rule, years and result";
   return (
     <div className="flex items-start gap-1.5">
+      {props.menu}
       <TooltipToggle
         tooltip={
           f.usePosition
@@ -250,22 +260,22 @@ function SearchBar(props: DatabasePanelProps) {
           onSuggest={props.onSuggest}
         />
       </div>
-      <TooltipToggle
-        tooltip={
-          props.showConditions
-            ? "Hide the rule, years and result"
-            : "Rule, years and result"
-        }
-        className="relative"
-        pressed={props.showConditions}
-        onPressedChange={props.onToggleConditions}
-      >
-        <SlidersHorizontal />
-        {detailed && !props.showConditions && (
-          // The conditions hidden are set.
-          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-purple-500" />
-        )}
-      </TooltipToggle>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={conditionsTooltip}
+            aria-expanded={props.showConditions}
+            // Purple while some condition is set, shown or not.
+            className={cn(detailed && PURPLE_BUTTON_CLASS)}
+            onClick={() => props.onToggleConditions(!props.showConditions)}
+          >
+            <SlidersHorizontal />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{conditionsTooltip}</TooltipContent>
+      </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
           {/* A span keeps the tooltip while the button is disabled. */}

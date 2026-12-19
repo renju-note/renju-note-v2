@@ -65,12 +65,19 @@ export function NotebookPanel({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-1.5">
-        <ResetGameButton
-          ofFile={file !== null}
-          // A file's game unchanged has nothing to go back to.
-          disabled={file !== null && !canSave}
-          onReset={onReset}
-        />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Open"
+              onClick={onOpenFile}
+            >
+              <FolderOpen />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Open a game file</TooltipContent>
+        </Tooltip>
         <Input
           readOnly
           value={file ?? ""}
@@ -98,19 +105,12 @@ export function NotebookPanel({
             {file === null ? "Save the game to a file" : "Save the game"}
           </TooltipContent>
         </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Open"
-              onClick={onOpenFile}
-            >
-              <FolderOpen />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Open a game file</TooltipContent>
-        </Tooltip>
+        <ResetGameButton
+          ofFile={file !== null}
+          // A file's game unchanged has nothing to go back to.
+          disabled={file !== null && !canSave}
+          onReset={onReset}
+        />
       </div>
       <Trace className="rounded-md border p-3">
         {Array.from({ length: allMoves.length + 1 }, (_, i) => {

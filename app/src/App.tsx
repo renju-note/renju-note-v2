@@ -4,13 +4,21 @@ import {
   DEFAULT_MATE_FORM,
   MatePanel,
   MateParams,
+  mateParamsChanged,
+  resetMateParams,
   mateQueryOf,
   type MateForm,
 } from "@/components/analysis/MatePanel";
 import { PositionSummary } from "@/components/analysis/PositionSummary";
+import { MateBar } from "@/components/analysis/MateBar";
 import { RootMovesTable } from "@/components/analysis/RootMovesTable";
-import { BoardControls } from "@/components/board/BoardControls";
+import {
+  BoardControls,
+  type BoardSide,
+} from "@/components/board/BoardControls";
 import { BoardView, type BoardColor } from "@/components/board/BoardView";
+import { DatabaseMenu } from "@/components/database/DatabaseMenu";
+import { PresetBar } from "@/components/settings/PresetBar";
 import {
   PasteMovesDialog,
   PickGameDialog,
@@ -65,6 +73,8 @@ import {
 } from "@/engine/types";
 import { downloadBlob, svgToPng } from "@/lib/image";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { TABS, type TabId } from "@/lib/tabs";
+import { cn } from "@/lib/utils";
 
 interface ThinkingState {
   seq: number;
@@ -165,7 +175,7 @@ export function App() {
     INITIAL_PLAYER,
     INITIAL_PLAYER,
   ]);
-  const [tab, setTab] = useState("notebook");
+  const [tab, setTab] = useState<TabId>("notebook");
   /** The per-colour settings, opened by "Custom" in the time control menu. */
   const [settingsOpen, setSettingsOpen] = useState(false);
   const portrait = useMediaQuery("(orientation: portrait)");
@@ -203,12 +213,14 @@ export function App() {
   /** The Mate tab shows the whole mate line on the board, or only its next
    * move. */
   const [showMateLine, setShowMateLine] = useState(true);
-  const [mateSettingsOpen, setMateSettingsOpen] = useState(false);
+  /** The Mate tab shows the solver's parameters under its top row. */
+  const [showMateParams, setShowMateParams] = useState(false);
   const [evalHistory, setEvalHistory] = useState<Record<string, number>>({});
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [showNumbers, setShowNumbers] = useState(true);
   const [showForbiddens, setShowForbiddens] = useState(true);
   const [boardColor, setBoardColor] = useState<BoardColor>("kaya");
+  const [boardSide, setBoardSide] = useState<BoardSide>("left");
   const [status, setStatus] = useState("");
   const [movesText, setMovesText] = useState("");
   const [records, setRecords] = useState<RecordDto[]>([]);
@@ -1160,7 +1172,7 @@ export function App() {
 
   /** Entering the Mate tab stops the engine: Solve takes Start's place there.
    * Leaving it ends Mate mode, the board back as it was before. */
-  const changeTab = (next: string) => {
+  const changeTab = (next: TabId) => {
     if (next === "mate" && tab !== "mate") {
       stopAutoPlay();
       if (thinkingRef.current?.kind === "search") void stopSearch();
@@ -1345,6 +1357,30 @@ export function App() {
     void file.text().then((txt) => loadFileText(txt, file.name));
   };
 
+  /** The engine's time control, at the top of the Engine tab. */
+  const presetBar = (
+    <PresetBar
+      presets={presets}
+      preset={boardPresetOf(players, presets)}
+      onSelectPreset={(p) =>
+        // A colour set to Manual stays so.
+        setPlayers((prev) => [
+          {
+            ...playerFromPreset(p, prev[0].externalCommand),
+            manual: prev[0].manual,
+          },
+          {
+            ...playerFromPreset(p, prev[1].externalCommand),
+            manual: prev[1].manual,
+          },
+        ])
+      }
+      // After the menu has closed and given focus back to its button, so
+      // that the dialog keeps the focus.
+      onSelectCustom={() => window.setTimeout(() => setSettingsOpen(true))}
+    />
+  );
+
   return (
     <TooltipProvider>
       <div className="app-stage">
@@ -1359,9 +1395,15 @@ export function App() {
             only the tab contents scroll. A page scrolled under the status bar
             would also get the system's blur on iOS. */}
           <main className="grid h-full w-full grid-cols-2 portrait:flex portrait:min-h-0 portrait:flex-1 portrait:flex-col">
-            {/* Left area: Board + Controls sharing exact width. Its border divides
+            {/* Board area: Board + Controls sharing exact width, on the side
+              chosen in Display options (left by default). Its border divides
               it from the tabs: vertical beside them, horizontal above them. */}
-            <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
+            <section
+              className={cn(
+                "flex h-full min-h-0 flex-col items-center justify-center p-4 portrait:order-none portrait:h-auto portrait:shrink-0 portrait:border-x-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2",
+                boardSide === "left" ? "border-r" : "order-last border-l",
+              )}
+            >
               <div className="flex w-[min(600px,100%,calc(var(--app-h)-7.5rem))] flex-col gap-2 portrait:w-full">
                 <div ref={boardRef} className="relative">
                   <div inert={databasePreview !== null}>
@@ -1443,18 +1485,18 @@ export function App() {
                   showNumbers={showNumbers}
                   showForbiddens={showForbiddens}
                   boardColor={boardColor}
-                  presets={presets}
-                  preset={boardPresetOf(players, presets)}
+                  layout={
+                    portrait
+                      ? null
+                      : { boardSide, onSelectBoardSide: setBoardSide }
+                  }
+                  tabs={portrait ? { tab, onSelectTab: changeTab } : null}
                   overlay={overlay}
                   mate={
                     tab === "mate"
                       ? {
-                          mode: mateForm.mode,
-                          onSelectMode: (mode) =>
-                            setMateForm((f) => ({ ...f, mode })),
                           showLine: showMateLine,
                           onToggleShowLine: () => setShowMateLine((v) => !v),
-                          onOpenSettings: () => setMateSettingsOpen(true),
                           canSolve: solveBlocked === null,
                           solving: thinking?.kind === "mate",
                           solveBlocked,
@@ -1470,21 +1512,6 @@ export function App() {
                   database={
                     tab === "database"
                       ? {
-                          file:
-                            database.info === null
-                              ? null
-                              : {
-                                  name: database.name,
-                                  games: database.info.games,
-                                  date: database.info.date,
-                                },
-                          opening: database.opening,
-                          onOpen: database.open,
-                          onClose: () => {
-                            closeDatabasePreview();
-                            setCandidateFocus(null);
-                            database.close();
-                          },
                           mostPlayed:
                             databaseMostPlayed &&
                             pointToNotation(databaseMostPlayed),
@@ -1520,24 +1547,6 @@ export function App() {
                   onToggleNumbers={() => setShowNumbers((v) => !v)}
                   onToggleForbiddens={() => setShowForbiddens((v) => !v)}
                   onSelectBoardColor={setBoardColor}
-                  onSelectPreset={(p) =>
-                    // A colour set to Manual stays so.
-                    setPlayers((prev) => [
-                      {
-                        ...playerFromPreset(p, prev[0].externalCommand),
-                        manual: prev[0].manual,
-                      },
-                      {
-                        ...playerFromPreset(p, prev[1].externalCommand),
-                        manual: prev[1].manual,
-                      },
-                    ])
-                  }
-                  // After the menu has closed and given focus back to its
-                  // button, so that the dialog keeps the focus.
-                  onSelectCustom={() =>
-                    window.setTimeout(() => setSettingsOpen(true))
-                  }
                   onStartAuto={() => setEnginePlays([true, true])}
                   onStopAuto={stopAutoPlay}
                   onPlayNow={() => {
@@ -1551,29 +1560,25 @@ export function App() {
               </div>
             </section>
 
-            {/* Right area (640x720), below the board in portrait: Tabs */}
+            {/* Tabs area (640x720), beside the board, below it in portrait */}
             <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 portrait:h-auto portrait:flex-1 portrait:px-2 portrait:pt-3">
               <Tabs
                 value={tab}
-                onValueChange={changeTab}
+                onValueChange={(v) => changeTab(v as TabId)}
                 className="min-h-0 flex-1"
               >
+                {/* In portrait the toolbar's tab button stands in for the
+                  bar, leaving the tab its height. */}
                 <TabsList
                   variant="line"
-                  className="w-full justify-start border-b p-0 [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
+                  className="w-full justify-start border-b p-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
                 >
-                  <TabsTrigger value="notebook" className="w-20 flex-none">
-                    Notebook
-                  </TabsTrigger>
-                  <TabsTrigger value="engine" className="w-20 flex-none">
-                    Engine
-                  </TabsTrigger>
-                  <TabsTrigger value="mate" className="w-20 flex-none">
-                    Mate
-                  </TabsTrigger>
-                  <TabsTrigger value="database" className="w-20 flex-none">
-                    Database
-                  </TabsTrigger>
+                  {TABS.map(({ id, label, icon: Icon }) => (
+                    <TabsTrigger key={id} value={id} className="flex-none px-3">
+                      <Icon />
+                      {label}
+                    </TabsTrigger>
+                  ))}
                 </TabsList>
 
                 <TabsContent value="notebook" className="min-h-0 overflow-y-auto">
@@ -1596,6 +1601,7 @@ export function App() {
                   // with the table instead of squeezing it.
                   className="flex min-h-0 flex-col gap-4 overflow-hidden portrait:overflow-y-auto"
                 >
+                  <div className="shrink-0">{presetBar}</div>
                   <div className="shrink-0">
                     <PositionSummary current={currentAnalysis} />
                   </div>
@@ -1609,7 +1615,29 @@ export function App() {
                   </div>
                 </TabsContent>
 
-                <TabsContent value="mate" className="min-h-0 overflow-y-auto">
+                <TabsContent
+                  value="mate"
+                  // gap-3 as in the Database tab, between its top row and the
+                  // conditions under it.
+                  className="flex min-h-0 flex-col gap-3 overflow-y-auto"
+                >
+                  <div className="shrink-0">
+                    <MateBar
+                      mode={mateForm.mode}
+                      onSelectMode={(mode) =>
+                        setMateForm((f) => ({ ...f, mode }))
+                      }
+                      showParams={showMateParams}
+                      onToggleParams={setShowMateParams}
+                      paramsChanged={mateParamsChanged(mateForm)}
+                      onResetParams={() => setMateForm(resetMateParams)}
+                    />
+                  </div>
+                  {showMateParams && (
+                    <div className="shrink-0">
+                      <MateParams form={mateForm} onChangeForm={setMateForm} />
+                    </div>
+                  )}
                   <MatePanel
                     form={mateForm}
                     turn={game.turn}
@@ -1629,6 +1657,24 @@ export function App() {
 
                 <TabsContent value="database" className="min-h-0 overflow-y-auto">
                   <DatabasePanel
+                    menu={
+                      database.info !== null && (
+                        <DatabaseMenu
+                          file={{
+                            name: database.name,
+                            games: database.info.games,
+                            date: database.info.date,
+                          }}
+                          opening={database.opening}
+                          onOpen={database.open}
+                          onClose={() => {
+                            closeDatabasePreview();
+                            setCandidateFocus(null);
+                            database.close();
+                          }}
+                        />
+                      )
+                    }
                     info={database.info}
                     name={database.name}
                     opening={database.opening}
@@ -1698,27 +1744,6 @@ export function App() {
                 idx === 0 ? [next, prev[1]] : [prev[0], next],
               )
             }
-          />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={mateSettingsOpen} onOpenChange={setMateSettingsOpen}>
-        <DialogContent
-          aria-describedby={undefined}
-          // Focus the dialog itself, as Settings does: focusing its first
-          // button would pop up the button's tooltip.
-          onOpenAutoFocus={(e) => {
-            e.preventDefault();
-            (e.currentTarget as HTMLElement).focus();
-          }}
-          className="w-auto outline-none sm:max-w-sm"
-        >
-          <DialogHeader className="text-left">
-            <DialogTitle>Mate solver</DialogTitle>
-          </DialogHeader>
-          <MateParams
-            form={mateForm}
-            turn={game.turn}
-            onChangeForm={setMateForm}
           />
         </DialogContent>
       </Dialog>
