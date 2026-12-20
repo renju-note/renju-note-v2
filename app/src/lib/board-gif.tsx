@@ -1,0 +1,122 @@
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { applyPalette, GIFEncoder, quantize } from "gifenc";
+import { BoardView, type BoardColor } from "@/components/board/BoardView";
+import type { PointDto, StoneDto } from "@/engine/types";
+import { svgToCanvas } from "@/lib/image";
+
+/** The stones of a game's moves, Black first. */
+export function stonesOf(moves: PointDto[]): StoneDto[] {
+  return moves.map((point, i) => ({
+    point,
+    player: i % 2 === 0 ? "black" : "white",
+    moveNumber: i + 1,
+  }));
+}
+
+export interface BoardGifOptions {
+  /** The moves the animation walks. */
+  moves: PointDto[];
+  /** The first frame: the position after this many moves. */
+  from: number;
+  /** The last frame: the position after this many moves. */
+  to: number;
+  /** How long each frame shows, in milliseconds. */
+  frameMs: number;
+  /** How long the last frame shows before the animation starts again. */
+  lastFrameMs: number;
+  showNumbers: boolean;
+  boardColor: BoardColor;
+  /** The font the board's numbers and coordinates are drawn in. */
+  font: string;
+  /** The frame's size: this times the board's viewBox. */
+  scale?: number;
+}
+
+/** No point to play: the board is only drawn. */
+const noop = () => {};
+
+/** An animated GIF of the board and its stones, from position `from` to
+ * position `to` of `moves`, one move a frame, looping forever. Nothing but
+ * the board and the stones is drawn: no overlay, forbidden points or
+ * hover. */
+export async function boardGif({
+  moves,
+  from,
+  to,
+  frameMs,
+  lastFrameMs,
+  showNumbers,
+  boardColor,
+  font,
+  scale = 1,
+}: BoardGifOptions): Promise<Blob> {
+  if (from < 0 || to > moves.length || from >= to) {
+    throw new Error(`no moves from ${from} to ${to}`);
+  }
+  // The board drawn off screen, one position at a time.
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const frame = async (ply: number): Promise<ImageData> => {
+    const shown = moves.slice(0, ply);
+    flushSync(() =>
+      root.render(
+        <BoardView
+          stones={stonesOf(shown)}
+          lastMove={shown.at(-1) ?? null}
+          showNumbers={showNumbers}
+          boardColor={boardColor}
+          forbiddens={[]}
+          line={[]}
+          lineFirst="black"
+          lineStart={1}
+          highlightFirst={false}
+          finish={[]}
+          marks={[]}
+          hoverStone={null}
+          focus={null}
+          onPlay={noop}
+        />,
+      ),
+    );
+    const svg = container.querySelector("svg");
+    if (!svg) throw new Error("no board");
+    const canvas = await svgToCanvas(svg, scale, font);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("no 2D canvas");
+    return ctx.getImageData(0, 0, canvas.width, canvas.height);
+  };
+
+  try {
+    // One palette for every frame, from the first and the last: between
+    // them they hold every colour the frames show.
+    const first = await frame(from);
+    const last = await frame(to);
+    const sample = new Uint8ClampedArray(first.data.length + last.data.length);
+    sample.set(first.data);
+    sample.set(last.data, first.data.length);
+    const palette = quantize(sample, 256);
+
+    const gif = GIFEncoder();
+    for (let ply = from; ply <= to; ply++) {
+      const image =
+        ply === from ? first : ply === to ? last : await frame(ply);
+      gif.writeFrame(
+        applyPalette(image.data, palette),
+        image.width,
+        image.height,
+        {
+          palette: ply === from ? palette : undefined,
+          delay: ply === to ? lastFrameMs : frameMs,
+          repeat: 0,
+        },
+      );
+      // Lets the page breathe between frames.
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    gif.finish();
+    return new Blob([gif.bytes()], { type: "image/gif" });
+  } finally {
+    root.unmount();
+  }
+}

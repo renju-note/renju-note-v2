@@ -10,6 +10,7 @@ import {
   Copy,
   EllipsisVertical,
   Eye,
+  Film,
   Gauge,
   Hash,
   ListOrdered,
@@ -186,6 +187,8 @@ export interface BoardControlsProps {
   onCopyMoves: () => void;
   /** Saves the board as shown as a PNG. */
   onScreenshot: () => void;
+  /** Asks for the moves of a GIF animation of the board and saves it. */
+  onSaveGif: () => void;
   /** Asks for moves as text. */
   onPasteMoves: () => void;
 }
@@ -236,6 +239,7 @@ export function BoardControls({
   onSelectOverlay,
   onCopyMoves,
   onScreenshot,
+  onSaveGif,
   onPasteMoves,
 }: BoardControlsProps) {
   /** A game found is shown on the board: the toolbar is its line and Open. */
@@ -439,6 +443,10 @@ export function BoardControls({
                   <DropdownMenuItem onSelect={onScreenshot}>
                     <Camera />
                     Save screenshot
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onSaveGif}>
+                    <Film />
+                    Save GIF animation…
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>

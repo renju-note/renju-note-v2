@@ -23,6 +23,12 @@ import {
   PasteMovesDialog,
   PickGameDialog,
 } from "@/components/file/FileDialogs";
+import {
+  GIF_LAST_FRAME_HOLD,
+  GifDialog,
+  type GifRequest,
+  type GifSources,
+} from "@/components/file/GifDialog";
 import { NotebookPanel } from "@/components/notebook/NotebookPanel";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import {
@@ -62,7 +68,6 @@ import {
   type MateRun,
   type PlayerDto,
   type PointDto,
-  type StoneDto,
   type PresetDto,
   type DatabaseGameDto,
   type DatabaseGameRowDto,
@@ -71,6 +76,7 @@ import {
   type SearchResultDto,
   shownPresets,
 } from "@/engine/types";
+import { boardGif, stonesOf } from "@/lib/board-gif";
 import { downloadBlob, svgToPng } from "@/lib/image";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { TABS, type TabId } from "@/lib/tabs";
@@ -156,15 +162,6 @@ function samePoint(a: PointDto, b: PointDto): boolean {
 
 type NavKind = "first" | "undo" | "redo" | "last";
 
-/** The stones of a game's moves, Black first. */
-function previewStones(moves: PointDto[]): StoneDto[] {
-  return moves.map((point, i) => ({
-    point,
-    player: i % 2 === 0 ? "black" : "white",
-    moveNumber: i + 1,
-  }));
-}
-
 export function App() {
   const client = useMemo(() => getEngineClient(), []);
 
@@ -225,6 +222,8 @@ export function App() {
   const [movesText, setMovesText] = useState("");
   const [records, setRecords] = useState<RecordDto[]>([]);
   const [pasteOpen, setPasteOpen] = useState(false);
+  /** The moves Save GIF animation offers, while its dialog is open. */
+  const [gifSources, setGifSources] = useState<GifSources | null>(null);
   /** The game's file: the path it was opened from or saved to, or its name
    * off the desktop app; null for a game from no file. */
   const [gameFile, setGameFile] = useState<string | null>(null);
@@ -1350,6 +1349,59 @@ export function App() {
     }
   };
 
+  /** Save GIF animation: the moves shown, the game's or in Mate mode also
+   * the mate line's. */
+  const openGifDialog = () => {
+    const mate =
+      mateMode && mateLine !== null
+        ? {
+            moves: [...mateLine.baseMoves, ...mateLine.path],
+            base: mateLine.baseMoves.length,
+          }
+        : null;
+    // In Mate mode the board walks the mate line: the game is as it was on
+    // entering Mate mode.
+    const gameMoves =
+      mateMode && mateReturnRef.current
+        ? mateReturnRef.current.moves
+        : game.allMoves;
+    setGifSources({ game: gameMoves, mate });
+  };
+
+  /** Saves the board and its stones from one position to another as an
+   * animated GIF, in the board's colour and with its numbers as shown. */
+  const handleSaveGif = async ({ moves, from, to, frameMs }: GifRequest) => {
+    const svg = boardRef.current?.querySelector("svg");
+    const name = "quintet-board.gif";
+    try {
+      const gif = await boardGif({
+        moves,
+        from,
+        to,
+        frameMs,
+        lastFrameMs: frameMs * GIF_LAST_FRAME_HOLD,
+        showNumbers,
+        boardColor,
+        font: svg ? getComputedStyle(svg).fontFamily : "sans-serif",
+      });
+      let saved: string | null;
+      if (client.saveImage) {
+        saved = await client.saveImage(gif, name);
+      } else {
+        downloadBlob(gif, name);
+        saved = name;
+      }
+      if (saved !== null) {
+        setGifSources(null);
+        toast.success("Saved the animation", { description: saved });
+      }
+    } catch (err) {
+      toast.error("Could not save the animation", {
+        description: errorText(err),
+      });
+    }
+  };
+
   const handleDropFile = (e: React.DragEvent) => {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
@@ -1410,7 +1462,7 @@ export function App() {
                   <BoardView
                     stones={
                       databasePreview
-                        ? previewStones(databasePreview.moves)
+                        ? stonesOf(databasePreview.moves)
                         : game.stones
                     }
                     lastMove={
@@ -1555,6 +1607,7 @@ export function App() {
                   onSelectOverlay={setOverlay}
                   onCopyMoves={() => void handleCopyMoves()}
                   onScreenshot={() => void handleScreenshot()}
+                  onSaveGif={openGifDialog}
                   onPasteMoves={() => setPasteOpen(true)}
                 />
               </div>
@@ -1775,6 +1828,11 @@ export function App() {
         text={movesText}
         onChangeText={setMovesText}
         onLoad={async (text) => (await loadText(text)) !== null}
+      />
+      <GifDialog
+        sources={gifSources}
+        onClose={() => setGifSources(null)}
+        onSave={handleSaveGif}
       />
       <PickGameDialog
         records={records}
