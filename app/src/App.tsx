@@ -24,11 +24,11 @@ import {
   PickGameDialog,
 } from "@/components/file/FileDialogs";
 import {
-  GIF_LAST_FRAME_HOLD,
-  GifDialog,
-  type GifRequest,
-  type GifSources,
-} from "@/components/file/GifDialog";
+  ANIMATION_LAST_FRAME_HOLD,
+  AnimationDialog,
+  type AnimationRequest,
+  type AnimationSource,
+} from "@/components/file/AnimationDialog";
 import { NotebookPanel } from "@/components/notebook/NotebookPanel";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import {
@@ -76,7 +76,7 @@ import {
   type SearchResultDto,
   shownPresets,
 } from "@/engine/types";
-import { boardGif, stonesOf } from "@/lib/board-gif";
+import { boardAnimation, stonesOf } from "@/lib/board-animation";
 import { downloadBlob, svgToPng } from "@/lib/image";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { TABS, type TabId } from "@/lib/tabs";
@@ -222,8 +222,9 @@ export function App() {
   const [movesText, setMovesText] = useState("");
   const [records, setRecords] = useState<RecordDto[]>([]);
   const [pasteOpen, setPasteOpen] = useState(false);
-  /** The moves Save GIF animation offers, while its dialog is open. */
-  const [gifSources, setGifSources] = useState<GifSources | null>(null);
+  /** The moves Save animation offers, while its dialog is open. */
+  const [animationSource, setAnimationSource] =
+    useState<AnimationSource | null>(null);
   /** The game's file: the path it was opened from or saved to, or its name
    * off the desktop app; null for a game from no file. */
   const [gameFile, setGameFile] = useState<string | null>(null);
@@ -1349,50 +1350,56 @@ export function App() {
     }
   };
 
-  /** Save GIF animation: the moves shown, the game's or in Mate mode also
-   * the mate line's. */
-  const openGifDialog = () => {
-    const mate =
-      mateMode && mateLine !== null
-        ? {
-            moves: [...mateLine.baseMoves, ...mateLine.path],
-            base: mateLine.baseMoves.length,
-          }
-        : null;
-    // In Mate mode the board walks the mate line: the game is as it was on
-    // entering Mate mode.
-    const gameMoves =
-      mateMode && mateReturnRef.current
-        ? mateReturnRef.current.moves
-        : game.allMoves;
-    setGifSources({ game: gameMoves, mate });
+  /** Save animation: the moves the board walks. In Mate mode, the game's
+   * moves up to the mate line's base and the mate line after them, the
+   * mate line offered first; else all the game's moves. */
+  const openAnimationDialog = () => {
+    if (mateMode && mateLine !== null) {
+      const moves = [...mateLine.baseMoves, ...mateLine.path];
+      setAnimationSource({
+        moves,
+        from: mateLine.baseMoves.length,
+        to: moves.length,
+      });
+    } else {
+      setAnimationSource({
+        moves: game.allMoves,
+        from: 0,
+        to: game.allMoves.length,
+      });
+    }
   };
 
   /** Saves the board and its stones from one position to another as an
-   * animated GIF, in the board's colour and with its numbers as shown. */
-  const handleSaveGif = async ({ moves, from, to, frameMs }: GifRequest) => {
+   * animated WebP, in the board's colour and with its numbers as shown. */
+  const handleSaveAnimation = async ({
+    moves,
+    from,
+    to,
+    frameMs,
+  }: AnimationRequest) => {
     const svg = boardRef.current?.querySelector("svg");
-    const name = "quintet-board.gif";
+    const name = "quintet-board.webp";
     try {
-      const gif = await boardGif({
+      const webp = await boardAnimation({
         moves,
         from,
         to,
         frameMs,
-        lastFrameMs: frameMs * GIF_LAST_FRAME_HOLD,
+        lastFrameMs: frameMs * ANIMATION_LAST_FRAME_HOLD,
         showNumbers,
         boardColor,
         font: svg ? getComputedStyle(svg).fontFamily : "sans-serif",
       });
       let saved: string | null;
       if (client.saveImage) {
-        saved = await client.saveImage(gif, name);
+        saved = await client.saveImage(webp, name);
       } else {
-        downloadBlob(gif, name);
+        downloadBlob(webp, name);
         saved = name;
       }
       if (saved !== null) {
-        setGifSources(null);
+        setAnimationSource(null);
         toast.success("Saved the animation", { description: saved });
       }
     } catch (err) {
@@ -1607,7 +1614,7 @@ export function App() {
                   onSelectOverlay={setOverlay}
                   onCopyMoves={() => void handleCopyMoves()}
                   onScreenshot={() => void handleScreenshot()}
-                  onSaveGif={openGifDialog}
+                  onSaveAnimation={openAnimationDialog}
                   onPasteMoves={() => setPasteOpen(true)}
                 />
               </div>
@@ -1829,10 +1836,10 @@ export function App() {
         onChangeText={setMovesText}
         onLoad={async (text) => (await loadText(text)) !== null}
       />
-      <GifDialog
-        sources={gifSources}
-        onClose={() => setGifSources(null)}
-        onSave={handleSaveGif}
+      <AnimationDialog
+        source={animationSource}
+        onClose={() => setAnimationSource(null)}
+        onSave={handleSaveAnimation}
       />
       <PickGameDialog
         records={records}

@@ -10,30 +10,25 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Segmented } from "@/components/ui/segmented";
 import { pointToNotation, type PointDto } from "@/engine/types";
 
-/** The moves an animation can be made of. */
-export interface GifSources {
-  /** The game's moves, all of them. */
-  game: PointDto[];
-  /** In Mate mode, the game's moves up to the mate line's base and the
-   * mate line after them. */
-  mate: { moves: PointDto[]; base: number } | null;
+/** The moves an animation is made of, and the range offered first. */
+export interface AnimationSource {
+  moves: PointDto[];
+  from: number;
+  to: number;
 }
 
-export interface GifRequest {
+export interface AnimationRequest {
   moves: PointDto[];
   from: number;
   to: number;
   frameMs: number;
 }
 
-type SourceId = "game" | "mate";
-
 /** How long the last position stays, in frames, before the animation
  * starts again. */
-export const GIF_LAST_FRAME_HOLD = 3;
+export const ANIMATION_LAST_FRAME_HOLD = 3;
 
 const DEFAULT_FRAME_SEC = 1;
 const MIN_FRAME_SEC = 0.1;
@@ -54,49 +49,33 @@ function plyText(moves: PointDto[], ply: number | null): string {
   return p ? `${ply}. ${pointToNotation(p)}` : "";
 }
 
-/** Save GIF animation, in the Actions menu: the board and its stones from
- * one position of the moves shown to another. `sources` null keeps the
- * dialog closed. */
-export function GifDialog({
-  sources,
+/** Save animation, in the Actions menu: the board and its stones from one
+ * position of `source`'s moves to another, as an animated WebP. `source`
+ * null keeps the dialog closed. */
+export function AnimationDialog({
+  source,
   onClose,
   onSave,
 }: {
-  sources: GifSources | null;
+  source: AnimationSource | null;
   onClose: () => void;
   /** Resolves once the animation is saved, or failed to be. */
-  onSave: (request: GifRequest) => Promise<void>;
+  onSave: (request: AnimationRequest) => Promise<void>;
 }) {
-  const [source, setSource] = useState<SourceId>("game");
   const [fromText, setFromText] = useState("0");
   const [toText, setToText] = useState("0");
   const [frameText, setFrameText] = useState(String(DEFAULT_FRAME_SEC));
   const [saving, setSaving] = useState(false);
 
-  /** A source's whole range: the game from the empty board, the mate line
-   * from its base. */
-  const selectSource = (id: SourceId, s: GifSources) => {
-    setSource(id);
-    if (id === "mate" && s.mate) {
-      setFromText(String(s.mate.base));
-      setToText(String(s.mate.moves.length));
-    } else {
-      setFromText("0");
-      setToText(String(s.game.length));
-    }
-  };
-
-  // On opening: the mate line when there is one, else the game.
+  // On opening: the range offered.
   useEffect(() => {
-    if (sources) selectSource(sources.mate ? "mate" : "game", sources);
-  }, [sources]);
+    if (source) {
+      setFromText(String(source.from));
+      setToText(String(source.to));
+    }
+  }, [source]);
 
-  const moves =
-    sources === null
-      ? []
-      : source === "mate" && sources.mate
-        ? sources.mate.moves
-        : sources.game;
+  const moves = source?.moves ?? [];
   const from = parsePly(fromText, 0, moves.length);
   const to = parsePly(toText, 0, moves.length);
   const frameSec = Number(frameText);
@@ -134,18 +113,19 @@ export function GifDialog({
 
   return (
     <Dialog
-      open={sources !== null}
+      open={source !== null}
       onOpenChange={(open) => {
         if (!open && !saving) onClose();
       }}
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Save GIF animation</DialogTitle>
+          <DialogTitle>Save animation</DialogTitle>
           <DialogDescription>
-            The board and its stones, a move at a time, without the overlay.
-            The last position stays {GIF_LAST_FRAME_HOLD} times as long
-            before the animation starts again.
+            The board and its stones as an animated WebP, a move at a time,
+            without the overlay. The last position stays{" "}
+            {ANIMATION_LAST_FRAME_HOLD} times as long before the animation
+            starts again.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -155,21 +135,6 @@ export function GifDialog({
             void save();
           }}
         >
-          {sources?.mate && (
-            <div className="grid gap-1.5">
-              <span className="text-sm font-medium">Moves</span>
-              <Segmented
-                aria-label="Moves of the animation"
-                className="w-fit"
-                items={[
-                  { value: "game", label: "Game" },
-                  { value: "mate", label: "Game and mate line" },
-                ]}
-                value={source}
-                onValueChange={(id) => selectSource(id, sources)}
-              />
-            </div>
-          )}
           <div className="grid grid-cols-2 gap-3">
             <label className="grid gap-1.5">
               <span className="text-sm font-medium">From position</span>
@@ -226,7 +191,7 @@ export function GifDialog({
               </Button>
             </DialogClose>
             <Button type="submit" disabled={problem !== null || saving}>
-              {saving ? "Saving…" : "Save GIF"}
+              {saving ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>
         </form>

@@ -187,8 +187,8 @@ export interface BoardControlsProps {
   onCopyMoves: () => void;
   /** Saves the board as shown as a PNG. */
   onScreenshot: () => void;
-  /** Asks for the moves of a GIF animation of the board and saves it. */
-  onSaveGif: () => void;
+  /** Asks for the moves of an animation of the board and saves it. */
+  onSaveAnimation: () => void;
   /** Asks for moves as text. */
   onPasteMoves: () => void;
 }
@@ -239,7 +239,7 @@ export function BoardControls({
   onSelectOverlay,
   onCopyMoves,
   onScreenshot,
-  onSaveGif,
+  onSaveAnimation,
   onPasteMoves,
 }: BoardControlsProps) {
   /** A game found is shown on the board: the toolbar is its line and Open. */
@@ -444,9 +444,9 @@ export function BoardControls({
                     <Camera />
                     Save screenshot
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={onSaveGif}>
+                  <DropdownMenuItem onSelect={onSaveAnimation}>
                     <Film />
-                    Save GIF animation…
+                    Save animation…
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
