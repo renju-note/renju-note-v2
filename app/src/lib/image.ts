@@ -1,7 +1,11 @@
-/** Renders an SVG element as it is shown into a PNG, `scale` times its
- * viewBox. The SVG stands alone once serialized, so the font it inherits
- * from the page is written onto it. */
-export async function svgToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
+/** Draws an SVG element onto a new canvas, `scale` times its viewBox. The
+ * SVG stands alone once serialized, so a font is written onto it: `font`,
+ * else the one it inherits from the page. */
+export async function svgToCanvas(
+  svg: SVGSVGElement,
+  scale = 2,
+  font?: string,
+): Promise<HTMLCanvasElement> {
   const { width, height } = svg.viewBox.baseVal;
   const w = Math.round(width * scale);
   const h = Math.round(height * scale);
@@ -10,7 +14,7 @@ export async function svgToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   clone.setAttribute("width", String(w));
   clone.setAttribute("height", String(h));
-  clone.style.fontFamily = getComputedStyle(svg).fontFamily;
+  clone.style.fontFamily = font ?? getComputedStyle(svg).fontFamily;
   const markup = new XMLSerializer().serializeToString(clone);
 
   const url = URL.createObjectURL(
@@ -23,18 +27,25 @@ export async function svgToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new Error("no 2D canvas");
     ctx.drawImage(img, 0, 0, w, h);
-    return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error("no PNG"))),
-        "image/png",
-      ),
-    );
+    return canvas;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Renders an SVG element as it is shown into a PNG, `scale` times its
+ * viewBox. */
+export async function svgToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
+  const canvas = await svgToCanvas(svg, scale);
+  return await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("no PNG"))),
+      "image/png",
+    ),
+  );
 }
 
 /** Has the browser download `blob` as `name`. */

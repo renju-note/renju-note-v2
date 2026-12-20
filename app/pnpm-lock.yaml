@@ -59,6 +59,9 @@ importers:
       tailwind-merge:
         specifier: ^3.3.0
         version: 3.7.1
+      wasm-webp:
+        specifier: ^0.1.0
+        version: 0.1.0
       workbox-window:
         specifier: ^7.4.1
         version: 7.4.1
@@ -3019,6 +3022,9 @@ packages:
         optional: true
       yaml:
         optional: true
+
+  wasm-webp@0.1.0:
+    resolution: {integrity: sha512-Z1Sop+mLKogzDK3vJzSPfSxRF1yj/zbmn+XJuU9+7fvarxcuGhGkeLBqJr5H8LdgWuAwEKuZelCzx7ujztfhVQ==}
 
   which-boxed-primitive@1.1.1:
     resolution: {integrity: sha512-TbX3mj8n0odCBFVlY8AxkqcHASw3L60jIuF8jFP78az3C2YhmGvqbHBpAjTRH2/xqYunrJ9g1jSyjCjpoWzIAA==}
@@ -6231,6 +6237,8 @@ snapshots:
       jiti: 2.7.0
       lightningcss: 1.33.0
       terser: 5.51.4
+
+  wasm-webp@0.1.0: {}
 
   which-boxed-primitive@1.1.1:
     dependencies:

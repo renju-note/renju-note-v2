@@ -86,14 +86,19 @@ export class TauriEngineClient implements EngineClient {
       };
   readonly saveImage = isMobile()
     ? undefined
-    : async (png: Blob, name: string): Promise<string | null> => {
+    : async (image: Blob, name: string): Promise<string | null> => {
+        const animation = image.type === "image/webp";
         const path = await save({
-          title: "Save the board",
+          title: animation ? "Save the animation" : "Save the board",
           defaultPath: name,
-          filters: [{ name: "PNG image", extensions: ["png"] }],
+          filters: [
+            animation
+              ? { name: "WebP image", extensions: ["webp"] }
+              : { name: "PNG image", extensions: ["png"] },
+          ],
         });
         if (path === null) return null;
-        const bytes = Array.from(new Uint8Array(await png.arrayBuffer()));
+        const bytes = Array.from(new Uint8Array(await image.arrayBuffer()));
         await invoke<void>("save_image", { path, bytes });
         return path;
       };
