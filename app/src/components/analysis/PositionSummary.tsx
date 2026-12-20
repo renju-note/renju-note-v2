@@ -1,9 +1,9 @@
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Stone } from "@/components/database/Stone";
 import {
-  formatBest,
-  formatValue,
-  summaryNodes,
-  summaryTime,
+  formatValueBare,
+  nodesPerSecond,
+  pointToNotation,
+  summaryStats,
   type AnalysisState,
 } from "@/engine/types";
 
@@ -11,34 +11,46 @@ export interface PositionSummaryProps {
   current: AnalysisState | undefined;
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
-  return (
-    <TableRow className="hover:bg-transparent">
-      <TableCell className="w-1/4 text-muted-foreground">{label}</TableCell>
-      <TableCell className="w-3/4 truncate font-mono">{value}</TableCell>
-    </TableRow>
-  );
-}
-
+/** The latest search on the board's position in one line, like the
+ * Database tab's count of games: the value for the side to move, then its
+ * best move, nodes and time. */
 export function PositionSummary({ current }: PositionSummaryProps) {
   const latest = current?.done ?? current?.iterations.at(-1);
-  const valueText = current
-    ? formatValue(latest?.result.value ?? null, current.turn)
-    : "—";
-  const bestText = current
-    ? formatBest(latest?.result.best ?? null, current.turn)
-    : "—";
-  const nodesText = summaryNodes(current);
-  const timeText = summaryTime(current);
+  const value = latest?.result.value ?? null;
+  const best = latest?.result.best ?? null;
+  const stats = summaryStats(current);
 
   return (
-    <Table className="table-fixed bg-muted">
-      <TableBody>
-        <SummaryRow label="Value" value={valueText} />
-        <SummaryRow label="Best Move" value={bestText} />
-        <SummaryRow label="Nodes" value={nodesText} />
-        <SummaryRow label="Time" value={timeText} />
-      </TableBody>
-    </Table>
+    <div className="flex flex-wrap items-center gap-x-3 text-sm">
+      <span
+        className="flex items-center gap-1 font-medium tabular-nums"
+        title={current ? `Value for ${current.turn}` : "Value"}
+      >
+        {current && <Stone color={current.turn} />}
+        {value === null ? "—" : formatValueBare(value)}
+      </span>
+      {best !== null && (
+        <span className="text-muted-foreground" title="Best move">
+          best {pointToNotation(best)}
+        </span>
+      )}
+      {stats !== null && (
+        <>
+          <span
+            className="text-muted-foreground tabular-nums"
+            title={`engine: ${(stats.nodes - stats.mateNodes).toLocaleString()}, mate: ${stats.mateNodes.toLocaleString()}`}
+          >
+            {stats.nodes.toLocaleString()} nodes
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            {(stats.elapsedMs / 1000).toFixed(1)} s
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            {nodesPerSecond(stats.nodes, stats.elapsedMs).toLocaleString()}{" "}
+            nodes/s
+          </span>
+        </>
+      )}
+    </div>
   );
 }

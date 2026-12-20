@@ -533,11 +533,6 @@ export function formatValueBare(v: number): string {
   return v >= 0 ? `+${v}` : `${v}`;
 }
 
-export function formatValue(v: number | null, turn: PlayerDto): string {
-  if (v === null) return "—";
-  return `${formatValueBare(v)} for ${turn}`;
-}
-
 export function formatMoveValue(v: number, upperBound: boolean): string {
   const bare = formatValueBare(v);
   return upperBound ? `≤ ${bare}` : bare;
@@ -547,11 +542,6 @@ export function formatMoveValue(v: number, upperBound: boolean): string {
 export function formatWinRate(rate: number, upperBound: boolean): string {
   const bare = (rate * 100).toFixed(1);
   return upperBound ? `≤${bare}` : bare;
-}
-
-export function formatBest(best: PointDto | null, turn: PlayerDto): string {
-  if (!best) return "—";
-  return `${pointToNotation(best)} from ${turn}`;
 }
 
 export function abbreviateNodes(n: number): string {
@@ -662,39 +652,33 @@ export function formatMateAnswer(m: MateAnswerDto): string {
   return "unknown (budget)";
 }
 
-export function summaryNodes(a: AnalysisState | undefined): string {
-  if (!a) return "—";
+/** The figures of `a`'s latest search: all its nodes, those of them the
+ * mate solver read, and its time. `null` before any. */
+export function summaryStats(
+  a: AnalysisState | undefined,
+): { nodes: number; mateNodes: number; elapsedMs: number } | null {
+  if (!a) return null;
   const latest = a.done ?? a.iterations[a.iterations.length - 1];
   if (latest) {
-    const r = latest.result;
     // `nodes` is the sum of the split, or all of it when the engine does
     // not say how it splits (an external engine's progress).
-    const engine = r.nodes - r.split.mate;
-    return `total: ${r.nodes}, engine: ${engine}, mate: ${r.split.mate}`;
+    const r = latest.result;
+    return {
+      nodes: r.nodes,
+      mateNodes: r.split.mate,
+      elapsedMs: latest.elapsedMs,
+    };
   }
   if (a.root) {
     const n = a.root.analysis.nodes;
-    return `total: ${n}, engine: 0, mate: ${n}`;
+    return { nodes: n, mateNodes: n, elapsedMs: a.root.elapsedMs };
   }
-  return "—";
+  return null;
 }
 
-export function summaryTime(a: AnalysisState | undefined): string {
-  if (!a) return "—";
-  const latest = a.done ?? a.iterations[a.iterations.length - 1];
-  let elapsedMs: number | null = null;
-  let nodes = 0;
-  if (latest) {
-    elapsedMs = latest.elapsedMs;
-    nodes = latest.result.nodes;
-  } else if (a.root) {
-    elapsedMs = a.root.elapsedMs;
-    nodes = a.root.analysis.nodes;
-  }
-  if (elapsedMs === null) return "—";
-  const sec = elapsedMs / 1000;
-  const nps = elapsedMs > 0 ? Math.round((nodes * 1000) / elapsedMs) : 0;
-  return `${sec.toFixed(1)}s (${nps.toLocaleString()} node/s)`;
+/** Nodes per second, rounded. */
+export function nodesPerSecond(nodes: number, elapsedMs: number): number {
+  return elapsedMs > 0 ? Math.round((nodes * 1000) / elapsedMs) : 0;
 }
 
 const EVAL_MIN_SIZE = 0.5;
