@@ -1170,14 +1170,18 @@ export function App() {
     game.moves.length,
   ]);
 
-  /** Entering the Mate tab stops the engine: Solve takes Start's place there.
-   * Leaving it ends Mate mode, the board back as it was before. */
+  /** Moving to the Mate or Database tab stops the engine: it keeps running
+   * only where its search is shown, the Notebook and Engine tabs. Leaving the
+   * Mate tab stops the mate solver and ends Mate mode, the board back as it
+   * was before. */
   const changeTab = (next: TabId) => {
-    if (next === "mate" && tab !== "mate") {
+    if (next === tab) return;
+    if (next === "mate" || next === "database") {
       stopAutoPlay();
       if (thinkingRef.current?.kind === "search") void stopSearch();
     }
-    if (next !== "mate" && tab === "mate") {
+    if (tab === "mate") {
+      if (thinkingRef.current?.kind === "mate") void stopSearch();
       void exitMateMode();
     }
     if (next !== "database") closeDatabasePreview();
