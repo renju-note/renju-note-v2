@@ -157,14 +157,6 @@ export function MatePanel({
       {typeof query === "string" && (
         <p className="text-sm text-destructive">{query}</p>
       )}
-      {line === null && run === null && runningSec === null && (
-        <p className="text-sm text-muted-foreground">
-          Solve below the board asks quintet&apos;s mate solver directly for
-          the side to move. A mate found starts Mate mode: the arrows and
-          Play walk its moves, and a move off it on the board is solved
-          again.
-        </p>
-      )}
       {moves !== null && <MateMovesTable {...moves} />}
     </div>
   );

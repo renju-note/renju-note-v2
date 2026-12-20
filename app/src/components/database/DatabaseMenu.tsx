@@ -72,7 +72,7 @@ export function DatabaseMenu(database: DatabaseMenuProps) {
             onSelect={database.onOpen}
           >
             <FolderOpen />
-            Open…
+            Open
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={file === null}

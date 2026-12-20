@@ -50,6 +50,14 @@ import {
   type BoardOverlay,
 } from "@/engine/types";
 import { TABS, type TabId } from "@/lib/tabs";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+} from "@/components/ui/navigation-menu";
 import { cn } from "@/lib/utils";
 import { BOARD_COLORS, type BoardColor } from "./BoardView";
 
@@ -439,14 +447,14 @@ export function BoardControls({
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>Screenshot</DropdownMenuLabel>
+                  <DropdownMenuLabel>Board</DropdownMenuLabel>
                   <DropdownMenuItem onSelect={onScreenshot}>
                     <Camera />
                     Save screenshot
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={onSaveAnimation}>
                     <Film />
-                    Save animation…
+                    Save animation
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
@@ -712,39 +720,42 @@ export function BoardControls({
 }
 
 /** The tab switcher of portrait, where the tab bar is hidden: the current
- * tab's icon and name on a grey button, opening the list of tabs. */
+ * tab's icon and name on a round grey trigger, opening the list of tabs. */
 function TabMenu({ tabs }: { tabs: TabControls }) {
   const current = TABS.find((t) => t.id === tabs.tab) ?? TABS[0];
   const Icon = current.icon;
   return (
-    <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button variant="secondary" aria-label={`Tab: ${current.label}`}>
-              <Icon />
-              {current.label}
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Switch the tab</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="start" side="top">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Tabs</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={tabs.tab}
-            onValueChange={(id) => tabs.onSelectTab(id as TabId)}
+    <NavigationMenu viewport={false}>
+      <NavigationMenuList>
+        <NavigationMenuItem>
+          <NavigationMenuTrigger
+            aria-label={`Tab: ${current.label}`}
+            className="gap-2 rounded-full bg-secondary text-secondary-foreground hover:bg-secondary/80 focus:bg-secondary/80 data-[state=open]:bg-secondary/80 data-[state=open]:hover:bg-secondary/80 data-[state=open]:focus:bg-secondary/80 [&>svg:first-child]:size-4"
           >
-            {TABS.map(({ id, label, icon: TabIcon }) => (
-              <DropdownMenuRadioItem key={id} value={id}>
-                <TabIcon />
-                {label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <Icon />
+            {current.label}
+          </NavigationMenuTrigger>
+          {/* Above the trigger, as the toolbar's other menus open. */}
+          <NavigationMenuContent className="absolute top-auto bottom-full z-50 w-auto min-w-40 group-data-[viewport=false]/navigation-menu:top-auto group-data-[viewport=false]/navigation-menu:mt-0 group-data-[viewport=false]/navigation-menu:mb-1.5 md:w-auto">
+            <ul className="flex flex-col gap-0.5">
+              {TABS.map(({ id, label, icon: TabIcon }) => (
+                <li key={id}>
+                  <NavigationMenuLink asChild active={id === tabs.tab}>
+                    <button
+                      type="button"
+                      className="w-full flex-row items-center gap-2 text-left"
+                      onClick={() => tabs.onSelectTab(id)}
+                    >
+                      <TabIcon />
+                      {label}
+                    </button>
+                  </NavigationMenuLink>
+                </li>
+              ))}
+            </ul>
+          </NavigationMenuContent>
+        </NavigationMenuItem>
+      </NavigationMenuList>
+    </NavigationMenu>
   );
 }
