@@ -155,7 +155,7 @@ function Results(props: DatabasePanelProps) {
         props.searching && "opacity-60",
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-3 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 pl-2 text-sm">
         <span className="font-medium">{r.total.toLocaleString()} games</span>
         {decided > 0 &&
           (

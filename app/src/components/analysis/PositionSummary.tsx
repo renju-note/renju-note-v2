@@ -21,7 +21,7 @@ export function PositionSummary({ current }: PositionSummaryProps) {
   const stats = summaryStats(current);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 text-sm">
+    <div className="flex flex-wrap items-center gap-x-3 pl-2 text-sm">
       <span
         className="flex items-center gap-1 font-medium tabular-nums"
         title={current ? `Value for ${current.turn}` : "Value"}

@@ -1659,7 +1659,7 @@ export function App() {
                   value="engine"
                   // In portrait the space is short: the summary scrolls away
                   // with the table instead of squeezing it.
-                  className="flex min-h-0 flex-col gap-4 overflow-hidden portrait:overflow-y-auto"
+                  className="flex min-h-0 flex-col gap-3 overflow-hidden portrait:overflow-y-auto"
                 >
                   <div className="shrink-0">{presetBar}</div>
                   <div className="shrink-0">

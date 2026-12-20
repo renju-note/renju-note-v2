@@ -446,7 +446,7 @@ function RunSummary({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-3 text-sm",
+        "flex flex-wrap items-center gap-x-3 pl-2 text-sm",
         stale && "opacity-60",
       )}
       title={limits}
