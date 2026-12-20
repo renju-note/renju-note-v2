@@ -1,15 +1,22 @@
 import { useEffect, useRef } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Stone } from "@/components/database/Stone";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
+  nodesPerSecond,
   opponentOf,
   pointToNotation,
   solveModeLabel,
@@ -96,7 +103,7 @@ export interface MatePanelProps {
   currentKey: string;
 }
 
-/** The Mate tab, in two columns: the latest answer's card, and the mate's
+/** The Mate tab: the latest answer in one line, and under it the mate's
  * moves. The mode is in the menu above it; the solver's settings, Solve and
  * Stop are below the board. */
 export function MatePanel({
@@ -109,18 +116,16 @@ export function MatePanel({
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
 
-  // The card: the current mate line in Mate mode, or else the latest call.
+  // The line: the current mate line in Mate mode, or else the latest call.
   // The moves shown: the current mate line in Mate mode, or else the mate
   // found on the board's position.
-  const card =
+  const summary =
     line !== null ? (
-      <RunCard
-        run={line.line.run}
-        stale={false}
-        mate={line.line.path}
-      />
+      <RunSummary run={line.line.run} stale={false} mate={line.line.path} />
     ) : (
-      run !== null && <RunCard run={run} stale={run.movesKey !== currentKey} />
+      run !== null && (
+        <RunSummary run={run} stale={run.movesKey !== currentKey} />
+      )
     );
   const moves =
     line !== null
@@ -141,9 +146,9 @@ export function MatePanel({
           }
         : null;
 
-  const left = (
-    <div className="flex flex-col gap-4">
-      {card}
+  return (
+    <div className="flex flex-col gap-3">
+      {summary}
       {runningSec !== null && (
         <p className="text-sm text-muted-foreground">
           solving… {runningSec.toFixed(1)} s
@@ -152,30 +157,7 @@ export function MatePanel({
       {typeof query === "string" && (
         <p className="text-sm text-destructive">{query}</p>
       )}
-      {line === null && run === null && runningSec === null && (
-        <p className="text-sm text-muted-foreground">
-          Solve below the board asks quintet&apos;s mate solver directly for
-          the side to move. A mate found starts Mate mode: the arrows and
-          Play walk its moves, and a move off it on the board is solved
-          again.
-        </p>
-      )}
-    </div>
-  );
-
-  // Before any answer, the left column alone: no moves to put beside it.
-  if (line === null && run === null) return <div className="pt-1">{left}</div>;
-
-  return (
-    // pt-1 keeps the card clear of the tab's scroll edge.
-    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-4 pt-1 max-sm:gap-3">
-      {left}
-
-      <Separator orientation="vertical" />
-
-      <div className="min-w-0">
-        {moves !== null && <MateMovesTable {...moves} />}
-      </div>
+      {moves !== null && <MateMovesTable {...moves} />}
     </div>
   );
 }
@@ -341,8 +323,9 @@ export function MateParams({
   );
 }
 
-/** The mate's moves, one a row. In Mate mode, the moves played are dimmed
- * and the next one is marked. */
+/** The mate's moves in a framed table, one attacker's move and the
+ * defender's reply a row. In Mate mode, the moves played are dimmed and the
+ * next one is marked. */
 function MateMovesTable({
   path,
   attacker,
@@ -357,56 +340,74 @@ function MateMovesTable({
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
   useEffect(() => {
     if (step === undefined) return;
-    rowRefs.current[Math.min(step, path.length - 1)]?.scrollIntoView({
-      block: "nearest",
-    });
+    rowRefs.current[Math.floor(Math.min(step, path.length - 1) / 2)]
+      ?.scrollIntoView({ block: "nearest" });
   }, [step, path]);
 
+  const rows: number[] = [];
+  for (let i = 0; i < path.length; i += 2) rows.push(i);
+  const cell = (i: number) =>
+    i < path.length ? (
+      <TableCell
+        className={cn(
+          "py-1",
+          step !== undefined && i < step && "opacity-50",
+          step === i && "bg-muted font-semibold",
+        )}
+      >
+        <span className="flex items-center gap-2">
+          <span className="w-6 text-right text-muted-foreground">
+            {firstPly + i}
+          </span>
+          {pointToNotation(path[i])}
+        </span>
+      </TableCell>
+    ) : (
+      <TableCell className="py-1" />
+    );
+
   return (
-    <Table className="table-fixed">
-      <TableBody>
-        {path.map((p, i) => (
-          <TableRow
-            key={i}
-            ref={(el) => {
-              rowRefs.current[i] = el;
-            }}
-            className={cn(
-              "font-mono tabular-nums hover:bg-transparent",
-              step !== undefined && i < step && "opacity-50",
-              step === i && "bg-muted font-semibold",
-            )}
-          >
-            <TableCell className="w-12 py-1 text-right text-muted-foreground">
-              {firstPly + i}
-            </TableCell>
-            <TableCell className="py-1">
+    <div className="rounded-md border">
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="border-r">
               <span className="flex items-center gap-2">
-                <StoneDot
-                  player={i % 2 === 0 ? attacker : opponentOf(attacker)}
-                />
-                {pointToNotation(p)}
+                <Stone color={attacker} />
+                Attack
               </span>
-            </TableCell>
+            </TableHead>
+            <TableHead>
+              <span className="flex items-center gap-2">
+                <Stone color={opponentOf(attacker)} />
+                Defend
+              </span>
+            </TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {rows.map((i) => (
+            <TableRow
+              key={i}
+              ref={(el) => {
+                rowRefs.current[i / 2] = el;
+              }}
+              className="font-mono tabular-nums hover:bg-transparent [&>td:first-child]:border-r"
+            >
+              {cell(i)}
+              {cell(i + 1)}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
-function StoneDot({ player }: { player: PlayerDto }) {
-  return (
-    <span
-      className={cn(
-        "size-3 shrink-0 rounded-full border border-neutral-500",
-        player === "black" ? "bg-neutral-950" : "bg-neutral-50",
-      )}
-    />
-  );
-}
-
-function RunCard({
+/** `run`'s answer in one line, like the Database tab's count of games:
+ * the mode, the attacker and the verdict, then the time and nodes. Its
+ * query's limits are in the line's tooltip. */
+function RunSummary({
   run,
   stale,
   mate,
@@ -418,77 +419,47 @@ function RunCard({
 }) {
   const { query, answer } = run;
   const found = mate ?? (answer.status === "found" ? answer.path : null);
-  // The answer's word coloured, the rest muted.
-  const [verdict, verdictClass, detail] = found
+  // The answer's word coloured.
+  const [verdict, verdictClass] = found
     ? [
-        "found",
+        `${found.length} ${found.length === 1 ? "move" : "moves"}`,
         "text-green-600 dark:text-green-400",
-        `, ${found.length} ${found.length === 1 ? "move" : "moves"}`,
       ]
     : answer.status === "none"
-      ? ["no mate", "text-red-600 dark:text-red-400", ""]
-      : ["unknown", "text-muted-foreground", " (budget ran out)"];
-  const nps =
-    run.elapsedMs > 0 ? Math.round((run.nodes * 1000) / run.elapsedMs) : 0;
+      ? ["no mate", "text-red-600 dark:text-red-400"]
+      : ["unknown (budget ran out)", "text-muted-foreground"];
+  const limits = [
+    `limit: ${query.limit}${query.shortest ? ", shortest" : ""}`,
+    ...(query.mode !== "vcf" ? [`threat: ${query.threatLimit}`] : []),
+    `time limit: ${query.timeMs === null ? "none" : `${query.timeMs / 1000} s`}`,
+    `node limit: ${query.maxNodes === null ? "none" : query.maxNodes.toLocaleString()}`,
+    `drop redundant four: ${query.dropRedundantFour ? "on" : "off"}`,
+  ].join("\n");
   return (
-    <Card
-      className={cn("gap-3 py-4 shadow-none", stale && "opacity-60")}
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 pl-2 text-sm",
+        stale && "opacity-60",
+      )}
+      title={limits}
     >
-      {/* Each part on a line of its own, so that a narrow column does not
-          break them. */}
-      <CardHeader className="gap-0.5 px-4 max-sm:px-3">
-        <CardTitle>
-          {solveModeLabel(query.mode)} for {query.attacker}
-        </CardTitle>
-        <span className="text-sm text-muted-foreground">
-          <span className={verdictClass}>{verdict}</span>
-          {detail}
-        </span>
-        {stale && (
-          <span className="text-xs text-muted-foreground">
-            earlier position (move {run.ply})
-          </span>
-        )}
-      </CardHeader>
-      {/* One figure a row, its name and value at the two ends, like the
-          solver's parameters. */}
-      <CardContent className="flex flex-col gap-1 px-4 max-sm:px-3">
-        <Stat label="time" value={`${(run.elapsedMs / 1000).toFixed(2)} s`} />
-        <Stat label="nodes" value={run.nodes.toLocaleString()} />
-        <Stat label="nodes/s" value={nps.toLocaleString()} />
-        <Stat
-          label="limit"
-          value={`${query.limit}${query.shortest ? ", shortest" : ""}`}
-        />
-        {query.mode !== "vcf" && (
-          <Stat label="threat" value={String(query.threatLimit)} />
-        )}
-        <Stat
-          label="time limit"
-          value={query.timeMs === null ? "none" : `${query.timeMs / 1000} s`}
-        />
-        <Stat
-          label="node limit"
-          value={
-            query.maxNodes === null ? "none" : query.maxNodes.toLocaleString()
-          }
-        />
-        <Stat
-          label="drop redundant four"
-          value={query.dropRedundantFour ? "on" : "off"}
-        />
-      </CardContent>
-    </Card>
-  );
-}
-
-/** One figure of the card: its name at the left, its value at the right. */
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2 font-mono text-xs">
-      {/* A long name wraps; the value keeps whole. */}
-      <span className="min-w-0 text-muted-foreground">{label}</span>
-      <span className="shrink-0 text-right whitespace-nowrap">{value}</span>
+      <span className="flex items-center gap-1 font-medium">
+        <Stone color={query.attacker} />
+        {solveModeLabel(query.mode)}
+        <span className={verdictClass}>{verdict}</span>
+      </span>
+      <span className="text-muted-foreground tabular-nums">
+        {(run.elapsedMs / 1000).toFixed(2)} s
+      </span>
+      <span className="text-muted-foreground tabular-nums">
+        {run.nodes.toLocaleString()} nodes
+      </span>
+      <span className="text-muted-foreground tabular-nums">
+        {nodesPerSecond(run.nodes, run.elapsedMs).toLocaleString()} nodes/s
+      </span>
+      {stale && (
+        <span className="text-muted-foreground">move {run.ply}</span>
+      )}
     </div>
   );
 }

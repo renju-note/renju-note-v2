@@ -4,7 +4,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -118,15 +117,9 @@ export function AnimationDialog({
         if (!open && !saving) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>Save animation</DialogTitle>
-          <DialogDescription>
-            The board and its stones as an animated GIF, a move at a time,
-            without the overlay. The last position stays{" "}
-            {ANIMATION_LAST_FRAME_HOLD} times as long before the animation
-            starts again.
-          </DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"

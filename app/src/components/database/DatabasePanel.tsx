@@ -106,21 +106,14 @@ export function DatabasePanel(props: DatabasePanelProps) {
   const { info } = props;
   if (info === null) {
     return (
-      <div className="flex flex-col items-start gap-3 text-sm text-muted-foreground">
-        <p>
-          Open a RIF file, the XML games database of RenjuNet (
-          <code>.rif</code>, or <code>.rif.gz</code> as downloaded), to search
-          its games by player, tournament, year, rule and result, and by the
-          position on the board. The file is read on this device only, and
-          opened again at the next start until you close it.
-        </p>
+      <div className="flex flex-col items-start">
         <Button size="sm" onClick={props.onOpen} disabled={props.opening}>
           {props.opening ? (
             <LoaderCircle className="animate-spin" />
           ) : (
             <FolderOpen />
           )}
-          {props.opening ? "Reading…" : "Open RIF file…"}
+          {props.opening ? "Reading…" : "Open RIF file"}
         </Button>
       </div>
     );
@@ -155,7 +148,7 @@ function Results(props: DatabasePanelProps) {
         props.searching && "opacity-60",
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-3 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 pl-2 text-sm">
         <span className="font-medium">{r.total.toLocaleString()} games</span>
         {decided > 0 &&
           (
