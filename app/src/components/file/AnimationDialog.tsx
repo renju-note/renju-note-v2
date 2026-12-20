@@ -50,7 +50,7 @@ function plyText(moves: PointDto[], ply: number | null): string {
 }
 
 /** Save animation, in the Actions menu: the board and its stones from one
- * position of `source`'s moves to another, as an animated WebP. `source`
+ * position of `source`'s moves to another, as an animated GIF. `source`
  * null keeps the dialog closed. */
 export function AnimationDialog({
   source,
@@ -122,7 +122,7 @@ export function AnimationDialog({
         <DialogHeader>
           <DialogTitle>Save animation</DialogTitle>
           <DialogDescription>
-            The board and its stones as an animated WebP, a move at a time,
+            The board and its stones as an animated GIF, a move at a time,
             without the overlay. The last position stays{" "}
             {ANIMATION_LAST_FRAME_HOLD} times as long before the animation
             starts again.

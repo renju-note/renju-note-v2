@@ -1371,7 +1371,7 @@ export function App() {
   };
 
   /** Saves the board and its stones from one position to another as an
-   * animated WebP, in the board's colour and with its numbers as shown. */
+   * animated GIF, in the board's colour and with its numbers as shown. */
   const handleSaveAnimation = async ({
     moves,
     from,
@@ -1379,9 +1379,9 @@ export function App() {
     frameMs,
   }: AnimationRequest) => {
     const svg = boardRef.current?.querySelector("svg");
-    const name = "quintet-board.webp";
+    const name = "quintet-board.gif";
     try {
-      const webp = await boardAnimation({
+      const gif = await boardAnimation({
         moves,
         from,
         to,
@@ -1393,9 +1393,9 @@ export function App() {
       });
       let saved: string | null;
       if (client.saveImage) {
-        saved = await client.saveImage(webp, name);
+        saved = await client.saveImage(gif, name);
       } else {
-        downloadBlob(webp, name);
+        downloadBlob(gif, name);
         saved = name;
       }
       if (saved !== null) {
