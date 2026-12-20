@@ -2,7 +2,14 @@ import { useEffect, useRef } from "react";
 import { Stone } from "@/components/database/Stone";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Tooltip,
   TooltipContent,
@@ -324,8 +331,9 @@ export function MateParams({
   );
 }
 
-/** The mate's moves, one a row. In Mate mode, the moves played are dimmed
- * and the next one is marked. */
+/** The mate's moves in a framed table, one attacker's move and the
+ * defender's reply a row. In Mate mode, the moves played are dimmed and the
+ * next one is marked. */
 function MateMovesTable({
   path,
   attacker,
@@ -340,41 +348,67 @@ function MateMovesTable({
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
   useEffect(() => {
     if (step === undefined) return;
-    rowRefs.current[Math.min(step, path.length - 1)]?.scrollIntoView({
-      block: "nearest",
-    });
+    rowRefs.current[Math.floor(Math.min(step, path.length - 1) / 2)]
+      ?.scrollIntoView({ block: "nearest" });
   }, [step, path]);
 
+  const rows: number[] = [];
+  for (let i = 0; i < path.length; i += 2) rows.push(i);
+  const cell = (i: number) =>
+    i < path.length ? (
+      <TableCell
+        className={cn(
+          "py-1",
+          step !== undefined && i < step && "opacity-50",
+          step === i && "bg-muted font-semibold",
+        )}
+      >
+        <span className="flex items-center gap-2">
+          <span className="w-6 text-right text-muted-foreground">
+            {firstPly + i}
+          </span>
+          {pointToNotation(path[i])}
+        </span>
+      </TableCell>
+    ) : (
+      <TableCell className="py-1" />
+    );
+
   return (
-    <Table className="table-fixed">
-      <TableBody>
-        {path.map((p, i) => (
-          <TableRow
-            key={i}
-            ref={(el) => {
-              rowRefs.current[i] = el;
-            }}
-            className={cn(
-              "font-mono tabular-nums hover:bg-transparent",
-              step !== undefined && i < step && "opacity-50",
-              step === i && "bg-muted font-semibold",
-            )}
-          >
-            <TableCell className="w-12 py-1 text-right text-muted-foreground">
-              {firstPly + i}
-            </TableCell>
-            <TableCell className="py-1">
+    <div className="rounded-md border">
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="border-r">
               <span className="flex items-center gap-2">
-                <Stone
-                  color={i % 2 === 0 ? attacker : opponentOf(attacker)}
-                />
-                {pointToNotation(p)}
+                <Stone color={attacker} />
+                Attack
               </span>
-            </TableCell>
+            </TableHead>
+            <TableHead>
+              <span className="flex items-center gap-2">
+                <Stone color={opponentOf(attacker)} />
+                Defend
+              </span>
+            </TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {rows.map((i) => (
+            <TableRow
+              key={i}
+              ref={(el) => {
+                rowRefs.current[i / 2] = el;
+              }}
+              className="font-mono tabular-nums hover:bg-transparent [&>td:first-child]:border-r"
+            >
+              {cell(i)}
+              {cell(i + 1)}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
