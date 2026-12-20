@@ -47,11 +47,6 @@ export default defineConfig({
       },
     }),
   ],
-  // wasm-webp finds its WebAssembly module next to itself (import.meta.url):
-  // prebundled, it would look in Vite's cache, where the module is not.
-  optimizeDeps: {
-    exclude: ["wasm-webp"],
-  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

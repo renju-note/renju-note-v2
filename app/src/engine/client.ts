@@ -49,7 +49,7 @@ export interface EngineClient {
    * or `null` when cancelled. Only on the desktop app; elsewhere the browser
    * downloads them. */
   saveGameFile?: (moves: PointDto[], name: string) => Promise<string | null>;
-  /** Saves a PNG or WebP image (by the blob's type) where the system's save
+  /** Saves a PNG or GIF image (by the blob's type) where the system's save
    * dialog says, giving the path, or `null` when cancelled. Only on the
    * desktop app; elsewhere the browser downloads it. */
   saveImage?: (image: Blob, name: string) => Promise<string | null>;

@@ -87,6 +87,9 @@ export interface BoardViewProps {
    * white veil, the stones sharp over it: a position shown apart from the
    * game's. */
   veil?: boolean;
+  /** The board's surface in its middle colour throughout, without the
+   * gradient: for an image of few colours, such as a GIF's. */
+  flat?: boolean;
 }
 
 function posX(x: number): number {
@@ -235,6 +238,7 @@ export function BoardView({
   onPlay,
   onHoverPoint,
   veil = false,
+  flat = false,
 }: BoardViewProps) {
   const [hovered, setHovered] = useState<PointDto | null>(null);
   const theme = BOARD_COLORS.find((c) => c.id === boardColor) ?? BOARD_COLORS[0];
@@ -315,7 +319,13 @@ export function BoardView({
 
         <g filter={veil ? "url(#board-veil)" : undefined}>
         {/* Board surface */}
-        <rect x={0} y={0} width={VIEW_SIZE} height={VIEW_SIZE} fill="url(#board-surface)" />
+        <rect
+          x={0}
+          y={0}
+          width={VIEW_SIZE}
+          height={VIEW_SIZE}
+          fill={flat ? theme.surface[1] : "url(#board-surface)"}
+        />
 
         {/* Grid lines */}
         <g stroke={theme.grid} strokeWidth={1.15} strokeOpacity={0.85}>
