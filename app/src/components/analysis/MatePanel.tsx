@@ -109,9 +109,10 @@ export interface MatePanelProps {
   runningSec: number | null;
   /** The latest call, shown as one card. */
   run: MateRun | null;
-  /** In Mate mode: the current mate line, shown in the card's place, and the
-   * moves the board has gone past its base. */
-  line: { line: MateLine; step: number } | null;
+  /** In Mate mode: the current mate line, shown in the card's place, the
+   * moves the board has gone past its base, and whether its moves are
+   * numbered from 1 (else on from the game's). */
+  line: { line: MateLine; step: number; fromOne: boolean } | null;
   currentKey: string;
   /** Outside Mate mode: the stones added to the position. */
   extraStones: ExtraStoneDto[];
@@ -147,7 +148,7 @@ export function MatePanel({
       ? {
           path: line.line.path,
           attacker: line.line.run.query.attacker,
-          firstPly: firstPlyOf(line.line.run),
+          firstPly: line.fromOne ? 1 : firstPlyOf(line.line.run),
           step: line.step,
         }
       : run !== null &&

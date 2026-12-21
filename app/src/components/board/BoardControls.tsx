@@ -85,7 +85,7 @@ export const PURPLE_BUTTON_CLASS =
   "border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-500/20 dark:hover:bg-purple-500/30";
 const MATE_NAV_CLASS = PURPLE_BUTTON_CLASS;
 /** Play's colours, in Auto mode and in Mate mode. */
-/** The mate line's toggle when on: purple, like the arrows in Mate mode. */
+/** A toggle when on: purple, like the arrows in Mate mode. */
 export const MATE_TOGGLE_ON_CLASS =
   "data-[state=on]:border-purple-500/30 data-[state=on]:bg-purple-500/10 data-[state=on]:text-foreground data-[state=on]:hover:bg-purple-500/20 dark:data-[state=on]:border-purple-400/30 dark:data-[state=on]:bg-purple-500/20 dark:data-[state=on]:hover:bg-purple-500/30";
 /** Stop's colours, also Clear's in Mate mode. */
@@ -100,10 +100,22 @@ const OVERLAY_ICONS: Record<BoardOverlay, LucideIcon> = {
   candidates: Target,
 };
 
+/** How Mate mode shows the mate line on the board: not at all, or its
+ * moves numbered from 1 (the game's own moves unnumbered), or numbered on
+ * from the game's moves. */
+export type MateLineView = "none" | "fromOne" | "continued";
+
+export const MATE_LINE_VIEWS: readonly { id: MateLineView; label: string }[] =
+  [
+    { id: "none", label: "None" },
+    { id: "fromOne", label: "Mate numbered from 1" },
+    { id: "continued", label: "Numbered after the game" },
+  ];
+
 export interface MateControls {
-  /** The whole mate line on the board, or only its next move. */
-  showLine: boolean;
-  onToggleShowLine: () => void;
+  /** How Mate mode shows the mate line. */
+  lineView: MateLineView;
+  onSelectLineView: (view: MateLineView) => void;
   /** The Mate tab's settings are valid and nothing runs. */
   canSolve: boolean;
   /** The solver is running: Stop is shown. */
@@ -716,30 +728,47 @@ export function BoardControls({
                 })}
               </div>
             ) : mate !== null ? (
-              <div className="flex items-center gap-1">
+              <DropdownMenu>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    {/* A span keeps the tooltip's data-state off the toggle,
-                        whose own data-state="on" colours it. */}
-                    <span className="flex">
-                      <Toggle
+                    <DropdownMenuTrigger asChild>
+                      {/* Purple while the line is on the board, as the
+                          arrows that walk it. */}
+                      <Button
                         variant="outline"
-                        className={MATE_TOGGLE_ON_CLASS}
+                        size="icon"
                         aria-label="Mate line"
-                        pressed={mate.showLine}
-                        onPressedChange={mate.onToggleShowLine}
+                        className={cn(
+                          mate.lineView !== "none" && PURPLE_BUTTON_CLASS,
+                        )}
                       >
                         <ListOrdered />
-                      </Toggle>
-                    </span>
+                      </Button>
+                    </DropdownMenuTrigger>
                   </TooltipTrigger>
                   <TooltipContent>
-                    {mate.showLine
-                      ? "Mate line: the whole line on the board"
-                      : "Mate line: only its next move on the board"}
+                    Mate line:{" "}
+                    {MATE_LINE_VIEWS.find((v) => v.id === mate.lineView)?.label}
                   </TooltipContent>
                 </Tooltip>
-              </div>
+                <DropdownMenuContent align="end" side="top">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Mate line</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={mate.lineView}
+                      onValueChange={(id) =>
+                        mate.onSelectLineView(id as MateLineView)
+                      }
+                    >
+                      {MATE_LINE_VIEWS.map((v) => (
+                        <DropdownMenuRadioItem key={v.id} value={v.id}>
+                          {v.label}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
               <DropdownMenu>
                 <Tooltip>

@@ -15,6 +15,7 @@ import { RootMovesTable } from "@/components/analysis/RootMovesTable";
 import {
   BoardControls,
   type BoardSide,
+  type MateLineView,
 } from "@/components/board/BoardControls";
 import { BoardView, type BoardColor } from "@/components/board/BoardView";
 import { DatabaseMenu } from "@/components/database/DatabaseMenu";
@@ -238,9 +239,8 @@ export function App() {
   /** The colour a click on the board adds, outside Mate mode; `null` when
    * clicks play moves. */
   const [placing, setPlacing] = useState<PlayerDto | null>(null);
-  /** The Mate tab shows the whole mate line on the board, or only its next
-   * move. */
-  const [showMateLine, setShowMateLine] = useState(true);
+  /** How Mate mode shows the mate line on the board. */
+  const [mateLineView, setMateLineView] = useState<MateLineView>("fromOne");
   /** The Mate tab shows the solver's parameters under its top row. */
   const [showMateParams, setShowMateParams] = useState(false);
   const [evalHistory, setEvalHistory] = useState<Record<string, number>>({});
@@ -1237,6 +1237,22 @@ export function App() {
     mateLine.run.query.attacker !== mateLine.run.turn
       ? 1
       : 0;
+  /** In Mate mode with the mate numbered from 1: the plies before its
+   * first move, off the numbers of its moves. */
+  const mateNumberShift =
+    mateMode && mateLine !== null && mateLineView === "fromOne"
+      ? mateLine.baseMoves.length + linePass
+      : 0;
+  /** The board's stones as numbered: with the mate numbered from 1, the
+   * game's own moves have none. */
+  const boardStones = useMemo(() => {
+    if (mateNumberShift === 0 || mateLine === null) return game.stones;
+    const base = mateLine.baseMoves.length;
+    return game.stones.map((s) => ({
+      ...s,
+      moveNumber: s.moveNumber <= base ? 0 : s.moveNumber - mateNumberShift,
+    }));
+  }, [game.stones, mateLine, mateNumberShift]);
   /** The board's snapshot has the stones added: no edit is under way. */
   const boardHasExtras =
     game.stones.filter((s) => s.moveNumber === 0).length ===
@@ -1310,40 +1326,41 @@ export function App() {
     [shownOverlay, currentAnalysis, shownMateRun, game.turn, game.fourBlock],
   );
   /** In Mate mode, the rest of the mate line from the board's position;
-   * nothing while the solver answers a move off the line. With the mate
-   * line's toggle off, only its next move: the toggle is Mate mode's. */
-  const { line, marks, lineFirst } = useMemo(() => {
-    const content =
+   * nothing while the solver answers a move off the line, or with the mate
+   * line set to None. */
+  const { line, marks, lineFirst } = useMemo(
+    () =>
       mateLine !== null && mateStep !== null
         ? {
-            line: mateDeviating ? [] : mateLine.path.slice(mateStep),
+            line:
+              mateDeviating || mateLineView === "none"
+                ? []
+                : mateLine.path.slice(mateStep),
             marks: [],
             lineFirst: game.turn,
           }
         : tab === "database"
           ? { line: [], marks: databaseMarkList, lineFirst: game.turn }
-          : overlayContent;
-    return mateStep !== null && !showMateLine
-      ? { ...content, line: content.line.slice(0, 1) }
-      : content;
-  }, [
-    mateLine,
-    mateStep,
-    mateDeviating,
-    game.turn,
-    overlayContent,
-    databaseMarkList,
-    tab,
-    showMateLine,
-  ]);
+          : overlayContent,
+    [
+      mateLine,
+      mateStep,
+      mateDeviating,
+      mateLineView,
+      game.turn,
+      overlayContent,
+      databaseMarkList,
+      tab,
+    ],
+  );
   /** The mate's finish, when the board shows the moves up to it. */
   const mateFinish = useMemo(() => {
     if (mateLine !== null && mateMode) {
+      // With None, only once the board has the mate's moves.
       if (mateDeviating) return [];
       if (
-        !showMateLine &&
-        game.moves.length - mateLine.baseMoves.length <
-          mateLine.path.length - 1
+        mateLineView === "none" &&
+        game.moves.length - mateLine.baseMoves.length < mateLine.path.length
       ) {
         return [];
       }
@@ -1367,7 +1384,7 @@ export function App() {
     mateLine,
     mateMode,
     mateDeviating,
-    showMateLine,
+    mateLineView,
     shownMateRun,
     game.stones,
     game.moves.length,
@@ -1695,7 +1712,7 @@ export function App() {
                     stones={
                       databasePreview
                         ? stonesOf(databasePreview.moves)
-                        : game.stones
+                        : boardStones
                     }
                     lastMove={
                       databasePreview
@@ -1712,7 +1729,8 @@ export function App() {
                     lineFirst={lineFirst}
                     lineStart={
                       game.ply +
-                      linePass +
+                      linePass -
+                      mateNumberShift +
                       (lineFirst === game.turn ? 1 : 2)
                     }
                     highlightFirst={
@@ -1805,8 +1823,8 @@ export function App() {
                   mate={
                     tab === "mate"
                       ? {
-                          showLine: showMateLine,
-                          onToggleShowLine: () => setShowMateLine((v) => !v),
+                          lineView: mateLineView,
+                          onSelectLineView: setMateLineView,
                           canSolve: solveBlocked === null,
                           solving: thinking?.kind === "mate",
                           solveBlocked,
@@ -1981,7 +1999,11 @@ export function App() {
                     }
                     line={
                       mateLine !== null && mateStep !== null
-                        ? { line: mateLine, step: mateStep }
+                        ? {
+                            line: mateLine,
+                            step: mateStep,
+                            fromOne: mateLineView === "fromOne",
+                          }
                         : null
                     }
                     currentKey={currentMateKey}
