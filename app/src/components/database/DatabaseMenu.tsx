@@ -75,7 +75,8 @@ export function DatabaseMenu(database: DatabaseMenuProps) {
             Open
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={file === null}
+            // Not while another is read: the open one is let go already.
+            disabled={file === null || database.opening}
             onSelect={database.onClose}
             title="Close, and do not open it at the next start"
           >

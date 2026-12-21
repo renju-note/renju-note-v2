@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Stone } from "./Stone";
 import {
   DEFAULT_DATABASE_FILTERS,
+  RULE_CATEGORIES,
   type DatabaseFilters,
   type DecidedResult,
   type RuleFilter,
@@ -49,6 +50,10 @@ export function DatabaseConditions({
   const set = (patch: Partial<DatabaseFilters>) =>
     onChangeFilters({ ...f, ...patch });
   const rules = info.rules.filter((r) => r.games > 0);
+  /** RenjuNet's categories of rules, offered where some game has one. */
+  const categories = RULE_CATEGORIES.filter((c) =>
+    rules.some((r) => r.category === c.category),
+  );
   const from = Number.parseInt(f.yearFrom, 10);
   const to = Number.parseInt(f.yearTo, 10);
   return (
@@ -61,8 +66,11 @@ export function DatabaseConditions({
         onChange={(e) => set({ rule: e.target.value as RuleFilter })}
       >
         <option value="all">All rules</option>
-        <option value="renju">Renju rules</option>
-        <option value="gomoku">Gomoku rules</option>
+        {categories.map((c) => (
+          <option key={c.value} value={c.value}>
+            {c.label}
+          </option>
+        ))}
         {rules.map((r) => (
           <option key={r.id} value={String(r.id)}>
             {r.name} ({r.games.toLocaleString()})

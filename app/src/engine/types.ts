@@ -969,37 +969,33 @@ export interface DatabaseInfoDto {
   years: number[];
 }
 
-/** A search of the games database: every condition given must hold. */
+/** A search of the games database: every condition given must hold; an
+ * empty one always does. */
 export interface DatabaseQueryDto {
   /** The games that reach this position, in any order and orientation. */
   position: PointDto[] | null;
-  black: string;
-  white: string;
-  /** `black` and `white` may be either colour. */
-  ignoreColors: boolean;
-  tournament: string;
+  /** Players who each played the game, in either colour. */
+  playerIds: number[];
+  /** Players who each played the game with Black. */
+  blackIds: number[];
+  /** Players who each played the game with White. */
+  whiteIds: number[];
+  /** Any of these tournaments. */
+  tournamentIds: number[];
+  /** Words each found in a player's or the tournament's name. */
+  keywords: string[];
   yearFrom: number | null;
   yearTo: number | null;
-  /** Any of these rules; empty for any. */
+  /** Any of these rules. */
   rules: number[];
-  result: GameResultDto | null;
-  /** Any of these results; empty for any. */
-  results?: GameResultDto[];
-  /** Players who each played the game, in either colour. */
-  playerIds?: number[];
-  /** Players who each played the game with Black. */
-  blackIds?: number[];
-  /** Players who each played the game with White. */
-  whiteIds?: number[];
-  /** Any of these tournaments; empty for any. */
-  tournamentIds?: number[];
-  /** Words each found in a player's or the tournament's name. */
-  keywords?: string[];
+  /** Any of these results. */
+  results: GameResultDto[];
+  /** The page of games wanted. */
   offset: number;
   limit: number;
   /** The page of players wanted. */
-  playerOffset?: number;
-  playerLimit?: number;
+  playerOffset: number;
+  playerLimit: number;
 }
 
 /** A player or a tournament whose name holds what was typed. */

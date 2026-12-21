@@ -80,6 +80,7 @@ import { downloadBlob, svgToPng } from "@/lib/image";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { TABS, type TabId } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
+import { errorText } from "@/lib/error-text";
 
 interface ThinkingState {
   seq: number;
@@ -150,10 +151,6 @@ function analyzesOnly(s: PlayerSettings): boolean {
 
 /** How far above the board's bottom edge toasts sit. */
 const TOAST_INSET = 16;
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
 
 export function App() {
   const client = useMemo(() => getEngineClient(), []);
@@ -323,7 +320,7 @@ export function App() {
         }
       } catch (err) {
         if (searchSeqRef.current === seq) {
-          setStatus(err instanceof Error ? err.message : String(err));
+          setStatus(errorText(err));
         }
       } finally {
         if (searchSeqRef.current === seq) {
@@ -351,7 +348,7 @@ export function App() {
         setGame(next);
         setStatus("");
       } catch (err) {
-        setStatus(err instanceof Error ? err.message : String(err));
+        setStatus(errorText(err));
       }
     },
     [client, stopAutoPlay, stopSearch],
@@ -448,7 +445,7 @@ export function App() {
                   inFlightMoveRef.current = false;
                   thinkingRef.current = null;
                   setThinking(null);
-                  setStatus(err instanceof Error ? err.message : String(err));
+                  setStatus(errorText(err));
                 });
             };
             // A search that ends early (a mate found) still takes its time:
@@ -529,7 +526,7 @@ export function App() {
         if (thinkingRef.current?.seq === seq) {
           thinkingRef.current = null;
           setThinking(null);
-          setStatus(err instanceof Error ? err.message : String(err));
+          setStatus(errorText(err));
         }
       }
     },
@@ -566,7 +563,7 @@ export function App() {
         if (thinkingRef.current?.seq === seq) {
           thinkingRef.current = null;
           setThinking(null);
-          setStatus(err instanceof Error ? err.message : String(err));
+          setStatus(errorText(err));
         }
       }
     },
@@ -638,7 +635,7 @@ export function App() {
         return next;
       } catch (err) {
         setStatus(
-          `cannot load ${rec.label}: ${err instanceof Error ? err.message : String(err)}`,
+          `cannot load ${rec.label}: ${errorText(err)}`,
         );
         return null;
       }
@@ -725,7 +722,7 @@ export function App() {
         }
       } catch (err) {
         if (!cancelled) {
-          setStatus(err instanceof Error ? err.message : String(err));
+          setStatus(errorText(err));
         }
       }
     })();
@@ -829,32 +826,24 @@ export function App() {
     tab === "database",
     () => databaseInputRef.current?.click(),
   );
+  // A game shown over the board is the database's it was found in.
+  useEffect(closeDatabasePreview, [database.info, closeDatabasePreview]);
+  /** The moves played next in the board's position, found by the Database
+   * tab's search, if it searches by position. */
+  const databaseNextMoves = database.filters.usePosition
+    ? (database.result?.nextMoves ?? null)
+    : null;
   /** On the Database tab, the moves played next in the board's position. */
   const databaseMarkList = useMemo(
     () =>
-      showDatabaseMarks &&
-      database.filters.usePosition &&
-      database.result !== null &&
-      database.resultKey === currentKey
-        ? databaseMarks(database.result.nextMoves, game.turn)
+      showDatabaseMarks && databaseNextMoves !== null
+        ? databaseMarks(databaseNextMoves, game.turn)
         : [],
-    [
-      showDatabaseMarks,
-      database.filters.usePosition,
-      database.result,
-      database.resultKey,
-      currentKey,
-      game.turn,
-    ],
+    [showDatabaseMarks, databaseNextMoves, game.turn],
   );
   /** On the Database tab, the next move played most in the board's
    * position: what the toolbar's Play plays. */
-  const databaseMostPlayed =
-    database.filters.usePosition &&
-    database.result !== null &&
-    database.resultKey === currentKey
-      ? (database.result.nextMoves[0]?.point ?? null)
-      : null;
+  const databaseMostPlayed = databaseNextMoves?.[0]?.point ?? null;
   /** The Mate tab shows no overlay: only its own mate; the Database tab
    * only the moves played next. */
   const shownOverlay: BoardOverlay =
@@ -1422,12 +1411,7 @@ export function App() {
                     onSuggest={database.suggest}
                     showConditions={databaseConditions}
                     onToggleConditions={setDatabaseConditions}
-                    result={
-                      database.resultKey ===
-                      (database.filters.usePosition ? currentKey : null)
-                        ? database.result
-                        : null
-                    }
+                    result={database.result}
                     searching={database.searching}
                     turn={game.turn}
                     onOpen={database.open}

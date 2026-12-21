@@ -107,7 +107,7 @@ fn parse_points(moves_json: &str) -> Result<Vec<Point>, JsValue> {
 }
 
 thread_local! {
-    /// The games database opened in this worker.
+    /// The games database opened in this worker: closed with the worker.
     static DATABASE: RefCell<Option<Database>> = const { RefCell::new(None) };
 }
 
@@ -139,9 +139,9 @@ pub fn database_suggest(text: &str, limit: usize) -> Result<String, JsValue> {
     with_database(|db| Ok(db.suggest(text, limit)))
 }
 
-/// The database's game at `index` as a `DatabaseGameDto` JSON string,
-/// turned to the orientation of `position_json` (a `PointDto` array) if
-/// given.
+/// The database's game at `index` as a `DatabaseGameDto` JSON string, in
+/// its own orientation, shown at the ply of `position_json` (a `PointDto`
+/// array) if given and the game reaches it.
 #[wasm_bindgen]
 pub fn database_game(index: u32, position_json: Option<String>) -> Result<String, JsValue> {
     let position: Option<Vec<PointDto>> = position_json
@@ -149,11 +149,6 @@ pub fn database_game(index: u32, position_json: Option<String>) -> Result<String
         .transpose()
         .map_err(|e| JsValue::from_str(&e.to_string()))?;
     with_database(|db| db.game(index, position.as_deref()))
-}
-
-#[wasm_bindgen]
-pub fn database_close() {
-    DATABASE.with_borrow_mut(|db| *db = None);
 }
 
 fn with_database<T: serde::Serialize>(
