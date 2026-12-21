@@ -536,3 +536,45 @@ fn real_file() {
         r.games.first()
     );
 }
+
+#[test]
+fn players_are_counted_over_the_games_found() {
+    let d = db();
+    let r = d.search(&DatabaseQueryDto::default()).unwrap();
+    let rows: Vec<(String, &str, usize, usize, usize, usize, usize)> = r
+        .players
+        .iter()
+        .map(|p| {
+            (
+                p.name.clone(),
+                p.country.as_str(),
+                p.games,
+                p.black_games,
+                p.wins,
+                p.draws,
+                p.losses,
+            )
+        })
+        .collect();
+    assert_eq!(r.player_total, 3);
+    let total: usize = r.players.iter().map(|p| p.games).sum();
+    assert_eq!(total, 2 * r.total);
+    // Most games first; wins and losses by the player's own colour.
+    assert_eq!(rows[0].0, "Taro Yamada");
+    assert!(rows.windows(2).all(|w| w[0].2 >= w[1].2));
+    let ando = rows.iter().find(|p| p.0 == "Ando O'Meritee").unwrap();
+    assert_eq!(*ando, ("Ando O'Meritee".into(), "EST", 2, 1, 0, 0, 2));
+
+    // Only the games found, and the page asked for.
+    let r = d
+        .search(&DatabaseQueryDto {
+            results: vec![GameResult::Draw],
+            player_offset: 1,
+            player_limit: 1,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(r.player_total, 2);
+    assert_eq!(r.players.len(), 1);
+    assert_eq!((r.players[0].games, r.players[0].draws), (1, 1));
+}

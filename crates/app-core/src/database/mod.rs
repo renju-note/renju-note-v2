@@ -1,7 +1,8 @@
 //! A games database read from a RIF file (RenjuNet's XML format, plain or
 //! gzip-compressed) that the user opens: its games searched by players,
 //! tournament, year, rule and result, and by position, with the moves
-//! played next in that position. Wasm-compatible; the file is read by
+//! played next in that position and the players of the games found.
+//! Wasm-compatible; the file is read by
 //! the host and handed over as bytes.
 
 mod position;
@@ -167,6 +168,9 @@ pub struct DatabaseQueryDto {
     /// The page of games wanted.
     pub offset: usize,
     pub limit: usize,
+    /// The page of players wanted.
+    pub player_offset: usize,
+    pub player_limit: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -184,6 +188,26 @@ pub struct DatabaseSearchDto {
     pub next_moves: Vec<DatabaseNextMoveDto>,
     /// With a position: the games found that end in it.
     pub ended: usize,
+    /// The players of the games found.
+    pub player_total: usize,
+    /// The page of players asked for, the most games first.
+    pub players: Vec<DatabasePlayerStatsDto>,
+}
+
+/// A player's games among those found.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabasePlayerStatsDto {
+    pub id: u32,
+    pub name: String,
+    /// The country's abbreviation, or empty.
+    pub country: String,
+    pub games: usize,
+    /// The games played with Black.
+    pub black_games: usize,
+    pub wins: usize,
+    pub draws: usize,
+    pub losses: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -545,10 +569,27 @@ impl Database {
             games: vec![],
             next_moves: vec![],
             ended: 0,
+            player_total: 0,
+            players: vec![],
         };
         let mut next: HashMap<u8, DatabaseNextMoveDto> = HashMap::new();
+        let mut players: HashMap<u32, DatabasePlayerStatsDto> = HashMap::new();
         for &(g, s) in &found {
-            let result = self.games[g as usize].result;
+            let entry = &self.games[g as usize];
+            let result = entry.result;
+            for (id, black) in [(entry.black, true), (entry.white, false)] {
+                let p = players.entry(id).or_insert_with(|| self.player_stats(id));
+                p.games += 1;
+                if black {
+                    p.black_games += 1;
+                }
+                match (result, black) {
+                    (GameResult::Black, true) | (GameResult::White, false) => p.wins += 1,
+                    (GameResult::Black, false) | (GameResult::White, true) => p.losses += 1,
+                    (GameResult::Draw, _) => p.draws += 1,
+                    (GameResult::Unknown, _) => {}
+                }
+            }
             tally(
                 result,
                 &mut out.black_wins,
@@ -579,6 +620,24 @@ impl Database {
                 .cmp(&a.games)
                 .then((a.point.x, a.point.y).cmp(&(b.point.x, b.point.y)))
         });
+        let mut players: Vec<DatabasePlayerStatsDto> = players.into_values().collect();
+        players.sort_by(|a, b| {
+            b.games
+                .cmp(&a.games)
+                .then(a.name.cmp(&b.name))
+                .then(a.id.cmp(&b.id))
+        });
+        out.player_total = players.len();
+        let player_limit = if q.player_limit == 0 {
+            100
+        } else {
+            q.player_limit
+        };
+        out.players = players
+            .into_iter()
+            .skip(q.player_offset)
+            .take(player_limit)
+            .collect();
         let limit = if q.limit == 0 { 100 } else { q.limit };
         out.games = found
             .iter()
@@ -620,6 +679,24 @@ impl Database {
             result: g.result,
             moves: g.moves_len as usize,
             next: None,
+        }
+    }
+
+    /// A player's entry with no games counted yet.
+    fn player_stats(&self, id: u32) -> DatabasePlayerStatsDto {
+        DatabasePlayerStatsDto {
+            id,
+            name: self.player_name(id),
+            country: self
+                .players
+                .get(&id)
+                .map(|p| p.country.clone())
+                .unwrap_or_default(),
+            games: 0,
+            black_games: 0,
+            wins: 0,
+            draws: 0,
+            losses: 0,
         }
     }
 

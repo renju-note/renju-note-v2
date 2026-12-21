@@ -31,6 +31,7 @@ import {
   pointToNotation,
   type DatabaseGameRowDto,
   type DatabaseInfoDto,
+  type DatabasePlayerStatsDto,
   type DatabaseSearchDto,
   type DatabaseSuggestionDto,
   type GameResultDto,
@@ -50,8 +51,9 @@ import {
   type DatabaseFilters,
 } from "./useDatabase";
 
-/** The Database tab's tabs: the games found, or the moves played next. */
-export type DatabaseView = "games" | "stats";
+/** The Database tab's tabs: the games found, the moves played next, or the
+ * players of the games found. */
+export type DatabaseView = "games" | "moves" | "players";
 
 export interface DatabasePanelProps {
   info: DatabaseInfoDto | null;
@@ -80,6 +82,7 @@ export interface DatabasePanelProps {
   /** The game shown over the board, if any. */
   previewIndex: number | null;
   onLoadMore: () => void;
+  onLoadMorePlayers: () => void;
   /** The file's menu, at the start of the search row. */
   menu?: ReactNode;
 }
@@ -98,9 +101,9 @@ export function resultText(r: GameResultDto): string {
 }
 
 /** The Database tab: the games of a RIF file the user opens that meet the
- * players and events of its search box and the conditions under it, and
- * the moves played next
- * in the board's position. With a file open, the menu at the start of the
+ * players and events of its search box and the conditions under it, the
+ * moves played next in the board's position, and the players of the games
+ * found. With a file open, the menu at the start of the
  * search row (`DatabaseMenu`) opens another or closes it. */
 export function DatabasePanel(props: DatabasePanelProps) {
   const { info } = props;
@@ -174,7 +177,8 @@ function Results(props: DatabasePanelProps) {
       >
         <TabsList className="w-full">
           <TabsTrigger value="games">Games</TabsTrigger>
-          <TabsTrigger value="stats">Stats</TabsTrigger>
+          <TabsTrigger value="moves">Moves</TabsTrigger>
+          <TabsTrigger value="players">Players</TabsTrigger>
         </TabsList>
         <TabsContent value="games">
           {r.games.length > 0 ? (
@@ -183,7 +187,7 @@ function Results(props: DatabasePanelProps) {
             <Empty>No games</Empty>
           )}
         </TabsContent>
-        <TabsContent value="stats">
+        <TabsContent value="moves">
           {!props.filters.usePosition ? (
             <Empty>
               The moves played next are counted with Position on.
@@ -192,6 +196,13 @@ function Results(props: DatabasePanelProps) {
             <NextMoves {...props} result={r} />
           ) : (
             <Empty>No next moves</Empty>
+          )}
+        </TabsContent>
+        <TabsContent value="players">
+          {r.players.length > 0 ? (
+            <Players {...props} result={r} />
+          ) : (
+            <Empty>No players</Empty>
           )}
         </TabsContent>
       </Tabs>
@@ -359,6 +370,90 @@ function NextMoves(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
           })}
         </TableBody>
       </Table>
+    </div>
+  );
+}
+
+/** Whether `p` is one of the search box's players, in any colour. */
+function tagged(props: DatabasePanelProps, p: DatabasePlayerStatsDto): boolean {
+  return props.filters.tags.some((t) => t.kind === "player" && t.id === p.id);
+}
+
+/** The players of the games found, each with their results; a row adds its
+ * player to the search box. */
+function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
+  const r = props.result;
+  const addPlayer = (p: DatabasePlayerStatsDto) => {
+    if (tagged(props, p)) return;
+    const f = props.filters;
+    props.onChangeFilters({
+      ...f,
+      tags: [
+        ...f.tags,
+        { kind: "player", id: p.id, name: p.name, color: "any" },
+      ],
+    });
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Player</TableHead>
+              <TableHead className="text-right">Games</TableHead>
+              <TableHead className="text-right">Win</TableHead>
+              <TableHead className="text-right">Draw</TableHead>
+              <TableHead className="text-right">Loss</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {r.players.map((p) => {
+              const decided = p.wins + p.draws + p.losses;
+              const added = tagged(props, p);
+              return (
+                <TableRow
+                  key={p.id}
+                  className={cn(!added && "cursor-pointer")}
+                  title={`${p.name}${p.country ? ` (${p.country})` : ""} · Black ${p.blackGames.toLocaleString()} · White ${(p.games - p.blackGames).toLocaleString()}`}
+                  onClick={() => addPlayer(p)}
+                >
+                  <TableCell className="max-w-48 truncate">
+                    <PlayerName name={p.name} />
+                    {p.country && (
+                      <span className="ml-1.5 text-xs text-muted-foreground">
+                        {p.country}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {p.games.toLocaleString()}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {percent(p.wins, decided)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {percent(p.draws, decided)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {percent(p.losses, decided)}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+      {r.players.length < r.playerTotal && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="self-center"
+          onClick={props.onLoadMorePlayers}
+        >
+          More ({(r.playerTotal - r.players.length).toLocaleString()} left)
+        </Button>
+      )}
     </div>
   );
 }

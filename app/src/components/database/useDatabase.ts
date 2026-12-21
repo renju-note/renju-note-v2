@@ -93,6 +93,7 @@ export interface DatabaseState {
   openFile: (file: File) => Promise<void>;
   close: () => void;
   loadMore: () => void;
+  loadMorePlayers: () => void;
 }
 
 function year(s: string): number | null {
@@ -176,6 +177,8 @@ export function useDatabase(
       results: filters.results,
       offset: 0,
       limit: PAGE,
+      playerOffset: 0,
+      playerLimit: PAGE,
     };
     // `position` changes with `movesKey` (`queryKey`).
   }, [info, filters, queryKey]);
@@ -215,6 +218,26 @@ export function useDatabase(
         if (n !== seq.current) return;
         setResult((prev) =>
           prev === null ? more : { ...prev, games: [...prev.games, ...more.games] },
+        );
+      })
+      .catch((err) =>
+        toast.error("Could not search the database", {
+          description: errorText(err),
+        }),
+      );
+  }, [client, query, result]);
+
+  const loadMorePlayers = useCallback(() => {
+    if (query === null || result === null) return;
+    const n = seq.current;
+    client
+      .searchDatabase({ ...query, playerOffset: result.players.length })
+      .then((more) => {
+        if (n !== seq.current) return;
+        setResult((prev) =>
+          prev === null
+            ? more
+            : { ...prev, players: [...prev.players, ...more.players] },
         );
       })
       .catch((err) =>
@@ -339,5 +362,6 @@ export function useDatabase(
     openFile,
     close,
     loadMore,
+    loadMorePlayers,
   };
 }
