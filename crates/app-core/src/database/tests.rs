@@ -117,29 +117,6 @@ fn lists_every_game_newest_first() {
 }
 
 #[test]
-fn filters_by_players() {
-    let d = db();
-    let q = |black: &str, white: &str, ignore_colors: bool| {
-        ids(&d
-            .search(&DatabaseQueryDto {
-                black: black.into(),
-                white: white.into(),
-                ignore_colors,
-                ..Default::default()
-            })
-            .unwrap())
-    };
-    assert_eq!(q("yamada", "", false), vec![5, 4, 1]);
-    // Surname first, the native name, the country.
-    assert_eq!(q("YAMADA TARO", "", false), vec![5, 4, 1]);
-    assert_eq!(q("山田", "", false), vec![5, 4, 1]);
-    assert_eq!(q("est", "", false), vec![2]);
-    assert_eq!(q("yamada", "", true), vec![3, 2, 5, 4, 1]);
-    assert_eq!(q("yamada", "meritee", true), vec![2, 1]);
-    assert_eq!(q("meritee", "yamada", false), vec![2]);
-}
-
-#[test]
 fn filters_by_player_and_tournament_ids() {
     let d = db();
     let q = |q: DatabaseQueryDto| ids(&d.search(&q).unwrap());
@@ -204,8 +181,13 @@ fn filters_by_keywords() {
             })
             .unwrap())
     };
-    // A player's name, or the tournament's.
+    // A player's name, in either colour, or the tournament's.
     assert_eq!(q(&["SATO"]), vec![3, 5, 4]);
+    assert_eq!(q(&["meritee"]), vec![2, 1]);
+    // Surname first, the native name, the country.
+    assert_eq!(q(&["YAMADA TARO"]), vec![3, 2, 5, 4, 1]);
+    assert_eq!(q(&["山田"]), vec![3, 2, 5, 4, 1]);
+    assert_eq!(q(&["est"]), vec![2, 1]);
     assert_eq!(q(&["old cup"]), vec![5, 4, 1]);
     // Each keyword must be found.
     assert_eq!(q(&["sato", "new"]), vec![3]);
@@ -262,16 +244,9 @@ fn suggests_players_and_tournaments() {
 }
 
 #[test]
-fn filters_by_tournament_year_rule_and_result() {
+fn filters_by_year_and_rule() {
     let d = db();
     let q = |q: DatabaseQueryDto| ids(&d.search(&q).unwrap());
-    assert_eq!(
-        q(DatabaseQueryDto {
-            tournament: "old cup &".into(),
-            ..Default::default()
-        }),
-        vec![5, 4, 1]
-    );
     assert_eq!(
         q(DatabaseQueryDto {
             year_from: Some(2010),
@@ -295,10 +270,11 @@ fn filters_by_tournament_year_rule_and_result() {
     );
     assert_eq!(
         q(DatabaseQueryDto {
-            result: Some(GameResult::Draw),
+            year_from: Some(2001),
+            year_to: Some(2001),
             ..Default::default()
         }),
-        vec![3]
+        vec![5, 4, 1]
     );
 }
 
@@ -524,8 +500,7 @@ fn real_file() {
     let t = std::time::Instant::now();
     let r = d
         .search(&DatabaseQueryDto {
-            black: "sushkov".into(),
-            ignore_colors: true,
+            keywords: vec!["sushkov".into()],
             ..Default::default()
         })
         .unwrap();

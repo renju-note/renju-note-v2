@@ -27,7 +27,6 @@ declare module "*/wasm-pkg/quintet_ai_wasm" {
     index: number,
     position_json?: string | null,
   ): string;
-  export function database_close(): void;
 }
 
 declare module "*/engine-pkg/quintet_ai_engine_wasm" {

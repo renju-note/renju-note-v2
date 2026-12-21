@@ -8,6 +8,7 @@ mod external;
 mod process;
 mod worker;
 
+use quintet::board::Point;
 use quintet_ai_app_core::database::{
     Database, DatabaseGameDto, DatabaseInfoDto, DatabaseQueryDto, DatabaseSearchDto,
     DatabaseSuggestionDto,
@@ -112,8 +113,7 @@ fn parse_records(text: String) -> Vec<Record> {
 
 #[tauri::command]
 fn format_moves(moves: Vec<PointDto>) -> String {
-    let pts: Vec<_> = moves.into_iter().map(PointDto::to_point).collect();
-    record::format(&pts)
+    record::format(&points(moves))
 }
 
 #[tauri::command]
@@ -135,14 +135,17 @@ fn play_move(
     y: u8,
 ) -> Result<GameSnapshotDto, String> {
     let mut game = game_of(moves, setup)?;
-    game.try_play(quintet::board::Point(x, y))?;
+    game.try_play(Point(x, y))?;
     Ok(game.snapshot())
+}
+
+fn points(moves: Vec<PointDto>) -> Vec<Point> {
+    moves.into_iter().map(PointDto::to_point).collect()
 }
 
 /// The game of `moves` with `setup`'s stones and pass.
 fn game_of(moves: Vec<PointDto>, setup: Option<SetupDto>) -> Result<Game, String> {
-    let pts: Vec<_> = moves.into_iter().map(PointDto::to_point).collect();
-    setup.unwrap_or_default().game(&pts)
+    setup.unwrap_or_default().game(&points(moves))
 }
 
 #[tauri::command]
@@ -152,7 +155,7 @@ fn open_file(path: String) -> Result<String, String> {
 
 #[tauri::command]
 fn save_file(path: String, moves: Vec<PointDto>) -> Result<usize, String> {
-    let pts: Vec<_> = moves.into_iter().map(PointDto::to_point).collect();
+    let pts = points(moves);
     let count = pts.len();
     let text = format!("{}\n", record::format(&pts));
     std::fs::write(&path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
@@ -177,8 +180,7 @@ fn start_search(
     time_ms: Option<u64>,
     on_report: Channel<EngineReportDto>,
 ) -> Result<u64, String> {
-    let pts: Vec<_> = moves.into_iter().map(PointDto::to_point).collect();
-    let game = Game::from_moves(&pts)?;
+    let game = Game::from_moves(&points(moves))?;
     let params = params.unwrap_or_default();
     let engine = match engine_kind.as_str() {
         "external" => EngineConfig::Engine {
@@ -194,23 +196,11 @@ fn start_search(
             params,
         },
     };
-    let job = Job {
-        engine,
-        board: game.board().clone(),
-        turn: game.turn(),
-        limits: Limits {
-            max_nodes,
-            time: time_ms.map(Duration::from_millis),
-        },
+    let limits = Limits {
+        max_nodes,
+        time: time_ms.map(Duration::from_millis),
     };
-    let mut worker = state.worker.lock().map_err(|e| e.to_string())?;
-    let id = worker.submit(
-        job,
-        Box::new(move |report| {
-            let _ = on_report.send(report);
-        }),
-    );
-    Ok(id)
+    submit(&state, engine, &game, limits, on_report)
 }
 
 #[tauri::command]
@@ -222,23 +212,35 @@ fn start_mate(
     on_report: Channel<EngineReportDto>,
 ) -> Result<u64, String> {
     let game = game_of(moves, setup)?;
+    let limits = Limits {
+        max_nodes: query.max_nodes.unwrap_or(u64::MAX),
+        time: query.time_ms.map(Duration::from_millis),
+    };
+    submit(&state, EngineConfig::Mate(query), &game, limits, on_report)
+}
+
+/// Runs `engine` on `game`'s position in place of what runs, its reports
+/// sent to `on_report`: gives the job's id.
+fn submit(
+    state: &AppState,
+    engine: EngineConfig,
+    game: &Game,
+    limits: Limits,
+    on_report: Channel<EngineReportDto>,
+) -> Result<u64, String> {
     let job = Job {
-        engine: EngineConfig::Mate(query),
+        engine,
         board: game.board().clone(),
         turn: game.turn(),
-        limits: Limits {
-            max_nodes: query.max_nodes.unwrap_or(u64::MAX),
-            time: query.time_ms.map(Duration::from_millis),
-        },
+        limits,
     };
     let mut worker = state.worker.lock().map_err(|e| e.to_string())?;
-    let id = worker.submit(
+    Ok(worker.submit(
         job,
         Box::new(move |report| {
             let _ = on_report.send(report);
         }),
-    );
-    Ok(id)
+    ))
 }
 
 #[tauri::command]

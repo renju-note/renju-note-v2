@@ -16,9 +16,22 @@ import {
   rememberedDatabase,
   rememberedFile,
 } from "./remembered";
+import { errorText } from "@/lib/error-text";
 
 /** The rules a search keeps: all, RenjuNet's categories, or one rule's id. */
-export type RuleFilter = "all" | "renju" | "gomoku" | `${number}`;
+export type RuleFilter = "all" | RuleCategory | `${number}`;
+
+type RuleCategory = "renju" | "gomoku";
+
+/** RenjuNet's categories of rules, by their number in its files. */
+export const RULE_CATEGORIES: {
+  value: RuleCategory;
+  label: string;
+  category: number;
+}[] = [
+  { value: "renju", label: "Renju rules", category: 1 },
+  { value: "gomoku", label: "Gomoku rules", category: 2 },
+];
 
 /** The colour a player's tag asks for. */
 export type PlayerColor = "any" | "black" | "white";
@@ -83,17 +96,24 @@ export interface DatabaseState {
   setFilters: (f: DatabaseFilters) => void;
   /** Up to `limit` players and tournaments whose names hold `text`. */
   suggest: (text: string, limit: number) => Promise<DatabaseSuggestionDto[]>;
-  /** The latest search's result, with the position it was for. */
+  /** The latest search's result, if it was for the position searched for
+   * now (or for none, with `usePosition` off): while the conditions alone
+   * change, the last one stays until the next comes. */
   result: DatabaseSearchDto | null;
-  resultKey: string | null;
   searching: boolean;
-  /** The position searched for, in the result's orientation. */
-  position: PointDto[] | null;
   open: () => void;
   openFile: (file: File) => Promise<void>;
   close: () => void;
+  /** The next page of the result's games. */
   loadMore: () => void;
+  /** The next page of the result's players. */
   loadMorePlayers: () => void;
+}
+
+/** A search's result and the position it was for (`queryKey`). */
+interface Found {
+  key: string | null;
+  result: DatabaseSearchDto;
 }
 
 function year(s: string): number | null {
@@ -101,17 +121,12 @@ function year(s: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** The ids of the rules `rule` keeps; none for all. */
 function ruleIds(info: DatabaseInfoDto, rule: RuleFilter): number[] {
-  switch (rule) {
-    case "all":
-      return [];
-    case "renju":
-      return info.rules.filter((r) => r.category === 1).map((r) => r.id);
-    case "gomoku":
-      return info.rules.filter((r) => r.category === 2).map((r) => r.id);
-    default:
-      return [Number(rule)];
-  }
+  if (rule === "all") return [];
+  const category = RULE_CATEGORIES.find((c) => c.value === rule)?.category;
+  if (category === undefined) return [Number(rule)];
+  return info.rules.filter((r) => r.category === category).map((r) => r.id);
 }
 
 /** The ids of the tags of `kind` (and, for players, `color`). */
@@ -125,8 +140,35 @@ function tagIds(
   );
 }
 
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+/** The search of `filters` in the database of `info`: its first page of
+ * games and of players. */
+function queryOf(
+  info: DatabaseInfoDto,
+  filters: DatabaseFilters,
+  position: PointDto[] | null,
+): DatabaseQueryDto {
+  return {
+    position,
+    playerIds: tagIds(filters.tags, "player", "any"),
+    blackIds: tagIds(filters.tags, "player", "black"),
+    whiteIds: tagIds(filters.tags, "player", "white"),
+    tournamentIds: tagIds(filters.tags, "event"),
+    keywords: filters.tags.flatMap((t) =>
+      t.kind === "keyword" ? [t.text] : [],
+    ),
+    yearFrom: year(filters.yearFrom),
+    yearTo: year(filters.yearTo),
+    rules: ruleIds(info, filters.rule),
+    results: filters.results,
+    offset: 0,
+    limit: PAGE,
+    playerOffset: 0,
+    playerLimit: PAGE,
+  };
+}
+
+function searchFailed(err: unknown) {
+  toast.error("Could not search the database", { description: errorText(err) });
 }
 
 /**
@@ -147,41 +189,23 @@ export function useDatabase(
   const [name, setName] = useState("");
   const [opening, setOpening] = useState(false);
   const [filters, setFilters] = useState(DEFAULT_DATABASE_FILTERS);
-  const [result, setResult] = useState<DatabaseSearchDto | null>(null);
-  const [resultKey, setResultKey] = useState<string | null>(null);
+  const [found, setFound] = useState<Found | null>(null);
   const [searching, setSearching] = useState(false);
   /** Each search's number: an answer to an older one is dropped. */
   const seq = useRef(0);
+  /** Whether a next page is being read. */
+  const loadingMore = useRef(false);
 
-  const position = filters.usePosition ? moves : null;
   const queryKey = filters.usePosition ? movesKey : null;
-  const query = useMemo((): DatabaseQueryDto | null => {
-    if (info === null) return null;
-    return {
-      position,
-      black: "",
-      white: "",
-      ignoreColors: true,
-      tournament: "",
-      playerIds: tagIds(filters.tags, "player", "any"),
-      blackIds: tagIds(filters.tags, "player", "black"),
-      whiteIds: tagIds(filters.tags, "player", "white"),
-      tournamentIds: tagIds(filters.tags, "event"),
-      keywords: filters.tags.flatMap((t) =>
-        t.kind === "keyword" ? [t.text] : [],
-      ),
-      yearFrom: year(filters.yearFrom),
-      yearTo: year(filters.yearTo),
-      rules: ruleIds(info, filters.rule),
-      result: null,
-      results: filters.results,
-      offset: 0,
-      limit: PAGE,
-      playerOffset: 0,
-      playerLimit: PAGE,
-    };
-    // `position` changes with `movesKey` (`queryKey`).
-  }, [info, filters, queryKey]);
+  const query = useMemo(
+    () =>
+      info === null
+        ? null
+        : queryOf(info, filters, filters.usePosition ? moves : null),
+    // `moves` changes with `movesKey` (`queryKey`).
+    [info, filters, queryKey],
+  );
+  const result = found !== null && found.key === queryKey ? found.result : null;
 
   useEffect(() => {
     if (query === null || !active) return;
@@ -191,16 +215,12 @@ export function useDatabase(
       client
         .searchDatabase(query)
         .then((r) => {
-          if (n !== seq.current) return;
-          setResult(r);
-          setResultKey(queryKey);
+          if (n === seq.current) setFound({ key: queryKey, result: r });
         })
         .catch((err) => {
           if (n !== seq.current) return;
-          setResult(null);
-          toast.error("Could not search the database", {
-            description: errorText(err),
-          });
+          setFound(null);
+          searchFailed(err);
         })
         .finally(() => {
           if (n === seq.current) setSearching(false);
@@ -209,62 +229,86 @@ export function useDatabase(
     return () => window.clearTimeout(timer);
   }, [client, query, queryKey, active]);
 
-  const loadMore = useCallback(() => {
-    if (query === null || result === null) return;
-    const n = seq.current;
-    client
-      .searchDatabase({ ...query, offset: result.games.length })
-      .then((more) => {
-        if (n !== seq.current) return;
-        setResult((prev) =>
-          prev === null ? more : { ...prev, games: [...prev.games, ...more.games] },
-        );
-      })
-      .catch((err) =>
-        toast.error("Could not search the database", {
-          description: errorText(err),
-        }),
-      );
-  }, [client, query, result]);
-
-  const loadMorePlayers = useCallback(() => {
-    if (query === null || result === null) return;
-    const n = seq.current;
-    client
-      .searchDatabase({ ...query, playerOffset: result.players.length })
-      .then((more) => {
-        if (n !== seq.current) return;
-        setResult((prev) =>
-          prev === null
-            ? more
-            : { ...prev, players: [...prev.players, ...more.players] },
-        );
-      })
-      .catch((err) =>
-        toast.error("Could not search the database", {
-          description: errorText(err),
-        }),
-      );
-  }, [client, query, result]);
+  /** Reads the next page of `result`'s games or players onto it. */
+  const loadNext = useCallback(
+    (page: "games" | "players") => {
+      if (query === null || result === null || searching) return;
+      if (loadingMore.current) return;
+      loadingMore.current = true;
+      const n = seq.current;
+      const next =
+        page === "games"
+          ? { ...query, offset: result.games.length }
+          : { ...query, playerOffset: result.players.length };
+      client
+        .searchDatabase(next)
+        .then((more) => {
+          if (n !== seq.current) return;
+          setFound(
+            (prev) =>
+              prev && {
+                key: prev.key,
+                result:
+                  page === "games"
+                    ? { ...prev.result, games: [...prev.result.games, ...more.games] }
+                    : {
+                        ...prev.result,
+                        players: [...prev.result.players, ...more.players],
+                      },
+              },
+          );
+        })
+        .catch(searchFailed)
+        .finally(() => {
+          loadingMore.current = false;
+        });
+    },
+    [client, query, result, searching],
+  );
+  const loadMore = useCallback(() => loadNext("games"), [loadNext]);
+  const loadMorePlayers = useCallback(() => loadNext("players"), [loadNext]);
 
   const suggest = useCallback(
     (text: string, limit: number) => client.suggestDatabase(text, limit),
     [client],
   );
 
+  /** Shows no database: none open, or the last one let go for another
+   * that could not be read. */
+  const reset = useCallback(() => {
+    seq.current++;
+    setInfo(null);
+    setName("");
+    setFound(null);
+    setSearching(false);
+  }, []);
+
   const opened = useCallback(
     (next: DatabaseInfoDto, fileName: string, again = false) => {
       seq.current++;
-      setResult(null);
-      setResultKey(null);
+      setFound(null);
       setInfo(next);
       setName(fileName);
+      // The players, events and rules picked are the last database's.
+      setFilters((f) => ({
+        ...DEFAULT_DATABASE_FILTERS,
+        usePosition: f.usePosition,
+      }));
       toast.success(
         again ? "Opened the last games database" : "Opened the games database",
         { description: `${fileName}: ${next.games.toLocaleString()} games` },
       );
     },
     [],
+  );
+
+  /** The database could not be read; the one open before is let go too. */
+  const openFailed = useCallback(
+    (err: unknown) => {
+      reset();
+      toast.error("Could not open the database", { description: errorText(err) });
+    },
+    [reset],
   );
 
   /** Whether the database opened last has been opened again, or tried. */
@@ -307,13 +351,12 @@ export function useDatabase(
           }),
         );
       } catch (err) {
-        setInfo(null);
-        toast.error("Could not open the database", { description: errorText(err) });
+        openFailed(err);
       } finally {
         setOpening(false);
       }
     },
-    [client, opened],
+    [client, opened, openFailed],
   );
 
   const open = useCallback(() => {
@@ -329,23 +372,15 @@ export function useDatabase(
         opened(next.info, next.name);
         void rememberPath(next.path, next.name);
       })
-      .catch((err) => {
-        setInfo(null);
-        toast.error("Could not open the database", { description: errorText(err) });
-      })
+      .catch(openFailed)
       .finally(() => setOpening(false));
-  }, [client, opened, pickFile]);
+  }, [client, opened, openFailed, pickFile]);
 
   const close = useCallback(() => {
-    seq.current++;
     void forgetDatabase();
     void client.closeDatabase();
-    setInfo(null);
-    setName("");
-    setResult(null);
-    setResultKey(null);
-    setSearching(false);
-  }, [client]);
+    reset();
+  }, [client, reset]);
 
   return {
     info,
@@ -355,9 +390,7 @@ export function useDatabase(
     setFilters,
     suggest,
     result,
-    resultKey,
     searching,
-    position,
     open,
     openFile,
     close,
