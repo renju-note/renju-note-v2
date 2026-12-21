@@ -13,7 +13,6 @@ import {
   Film,
   Gauge,
   Hash,
-  ListOrdered,
   PanelLeft,
   PanelRight,
   Eraser,
@@ -739,7 +738,7 @@ export function BoardControls({
                         aria-label="Mate on the board"
                         className={PURPLE_BUTTON_CLASS}
                       >
-                        <ListOrdered />
+                        <NumbersIcon />
                       </Button>
                     </DropdownMenuTrigger>
                   </TooltipTrigger>
@@ -806,6 +805,25 @@ export function BoardControls({
         </div>
       </div>
     </div>
+  );
+}
+
+/** lucide's `numbers` icon (ISC), newer than the lucide-react in use. */
+function NumbersIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m10 4 2.6-1.95a.25.25 0 0 1 .4.2V10" />
+      <path d="M16 14.535A4 4 0 0 1 18 14a2 2 0 0 1 0 4 2 2 0 0 1 0 4 4 4 0 0 1-2-.535" />
+      <path d="M8 22H4.5a.5.5 0 0 1-.5-.5c0-2.68 4-2.932 4-5.5a2 2 0 0 0-2-2 2.5 2.5 0 0 0-2 1" />
+    </svg>
   );
 }
 
