@@ -107,7 +107,7 @@ export interface MatePanelProps {
   turn: PlayerDto;
   /** Seconds since the running quintet call started, or `null`. */
   runningSec: number | null;
-  /** The latest call, shown as one card. */
+  /** The latest call, shown when it was on the board's position. */
   run: MateRun | null;
   /** In Mate mode: the current mate line, shown in the card's place, the
    * moves the board has gone past its base, and whether its moves are
@@ -132,16 +132,15 @@ export function MatePanel({
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
 
-  // The line: the current mate line in Mate mode, or else the latest call.
+  // The line: the current mate line in Mate mode, or else the latest call
+  // if it was on the board's position.
   // The moves shown: the current mate line in Mate mode, or else the mate
   // found on the board's position.
   const summary =
     line !== null ? (
-      <RunSummary run={line.line.run} stale={false} mate={line.line.path} />
+      <RunSummary run={line.line.run} mate={line.line.path} />
     ) : (
-      run !== null && (
-        <RunSummary run={run} stale={run.movesKey !== currentKey} />
-      )
+      run !== null && run.movesKey === currentKey && <RunSummary run={run} />
     );
   const moves =
     line !== null
@@ -196,7 +195,7 @@ function ExtraStonesLine({ stones }: { stones: ExtraStoneDto[] }) {
         </span>
       ))}
       <span className="min-w-0 truncate text-muted-foreground">
-        Moves are locked until they are cleared
+        The game's moves are locked in this tab while they are on the board
       </span>
     </div>
   );
@@ -450,11 +449,9 @@ function MateMovesTable({
  * query's limits are in the line's tooltip. */
 function RunSummary({
   run,
-  stale,
   mate,
 }: {
   run: MateRun;
-  stale: boolean;
   /** The current mate line in the answer's place, in Mate mode. */
   mate?: PointDto[];
 }) {
@@ -478,10 +475,7 @@ function RunSummary({
   ].join("\n");
   return (
     <div
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 pl-2 text-sm",
-        stale && "opacity-60",
-      )}
+      className="flex flex-wrap items-center gap-x-3 pl-2 text-sm"
       title={limits}
     >
       <span className="flex items-center gap-1 font-medium">
@@ -498,9 +492,6 @@ function RunSummary({
       <span className="text-muted-foreground tabular-nums">
         {nodesPerSecond(run.nodes, run.elapsedMs).toLocaleString()} nodes/s
       </span>
-      {stale && (
-        <span className="text-muted-foreground">move {run.ply}</span>
-      )}
     </div>
   );
 }

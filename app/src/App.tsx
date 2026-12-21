@@ -1980,11 +1980,18 @@ export function App() {
                         setMateForm((f) => ({ ...f, mode }))
                       }
                       attacker={mateForm.attacker}
-                      // Mate mode ends: it comes back on the attacker chosen
-                      // if a mate is kept for it.
+                      // Mate mode on another attacker ends: it comes back on
+                      // the attacker chosen if a mate is kept for it. On the
+                      // same one (Auto and its colour), it stays as it is.
                       onSelectAttacker={(attacker) => {
                         setMateForm((f) => ({ ...f, attacker }));
-                        if (mateModeRef.current) void exitMateMode();
+                        const line = mateLineRef.current;
+                        if (!mateModeRef.current || !line) return;
+                        const chosen =
+                          attacker === "auto" ? line.run.turn : attacker;
+                        if (chosen !== line.run.query.attacker) {
+                          void exitMateMode();
+                        }
                       }}
                       showParams={showMateParams}
                       onToggleParams={setShowMateParams}
