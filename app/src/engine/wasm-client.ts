@@ -19,6 +19,8 @@ import type {
 import { NO_SETUP } from "./types";
 
 interface PendingReply {
+  /** The worker asked: its replies are lost when it is terminated. */
+  worker: Worker;
   resolve: (value: unknown) => void;
   reject: (err: Error) => void;
 }
@@ -96,6 +98,7 @@ export class WasmEngineClient implements EngineClient {
     const reqId = this.nextReqId++;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(reqId, {
+        worker,
         resolve: resolve as (v: unknown) => void,
         reject,
       });
@@ -103,9 +106,28 @@ export class WasmEngineClient implements EngineClient {
     });
   }
 
+  /** Terminates `worker`, failing what was asked of it: its replies will
+   * never come. */
+  private terminate(worker: Worker, why: string) {
+    worker.terminate();
+    for (const [reqId, entry] of this.pending) {
+      if (entry.worker !== worker) continue;
+      this.pending.delete(reqId);
+      entry.reject(new Error(why));
+    }
+  }
+
+  /** The worker holding the games database, if one is open. */
+  private database(): Worker {
+    if (!this.databaseWorker) throw new Error("no database is open");
+    return this.databaseWorker;
+  }
+
   loadDatabase(bytes: ArrayBuffer): Promise<DatabaseInfoDto> {
     // A fresh worker: the old database's memory goes with the old one.
-    this.databaseWorker?.terminate();
+    if (this.databaseWorker) {
+      this.terminate(this.databaseWorker, "another database was opened");
+    }
     this.databaseWorker = this.spawnWorker();
     return this.call<DatabaseInfoDto>(
       this.databaseWorker,
@@ -114,35 +136,29 @@ export class WasmEngineClient implements EngineClient {
     );
   }
 
-  searchDatabase(query: DatabaseQueryDto): Promise<DatabaseSearchDto> {
-    if (!this.databaseWorker) {
-      return Promise.reject(new Error("no database is open"));
-    }
-    return this.call<DatabaseSearchDto>(this.databaseWorker, {
+  async searchDatabase(query: DatabaseQueryDto): Promise<DatabaseSearchDto> {
+    return this.call<DatabaseSearchDto>(this.database(), {
       op: "databaseSearch",
       query,
     });
   }
 
-  suggestDatabase(text: string, limit: number): Promise<DatabaseSuggestionDto[]> {
-    if (!this.databaseWorker) {
-      return Promise.reject(new Error("no database is open"));
-    }
-    return this.call<DatabaseSuggestionDto[]>(this.databaseWorker, {
+  async suggestDatabase(
+    text: string,
+    limit: number,
+  ): Promise<DatabaseSuggestionDto[]> {
+    return this.call<DatabaseSuggestionDto[]>(this.database(), {
       op: "databaseSuggest",
       text,
       limit,
     });
   }
 
-  databaseGame(
+  async databaseGame(
     index: number,
     position: PointDto[] | null,
   ): Promise<DatabaseGameDto> {
-    if (!this.databaseWorker) {
-      return Promise.reject(new Error("no database is open"));
-    }
-    return this.call<DatabaseGameDto>(this.databaseWorker, {
+    return this.call<DatabaseGameDto>(this.database(), {
       op: "databaseGame",
       index,
       position,
@@ -150,7 +166,9 @@ export class WasmEngineClient implements EngineClient {
   }
 
   async closeDatabase(): Promise<void> {
-    this.databaseWorker?.terminate();
+    if (this.databaseWorker) {
+      this.terminate(this.databaseWorker, "the database was closed");
+    }
     this.databaseWorker = null;
   }
 
@@ -273,7 +291,7 @@ export class WasmEngineClient implements EngineClient {
   async stopSearch(): Promise<void> {
     if (this.reportListeners.size === 0) return;
     this.reportListeners.clear();
-    this.searchWorker.terminate();
+    this.terminate(this.searchWorker, "the search was stopped");
     this.searchWorker = this.spawnWorker();
   }
 }

@@ -25,6 +25,7 @@ import {
   type MateAttacker,
   type MateForm,
 } from "./MatePanel";
+import { errorText } from "@/lib/error-text";
 
 export type MateReport = Extract<EngineReportDto, { kind: "mate" }>;
 
@@ -66,10 +67,6 @@ export interface MateDeps {
   thinkingRef: { readonly current: MateThinking | null };
   stopSearch: () => Promise<void>;
   startMateCall: StartMateCall;
-}
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 function samePoint(a: PointDto, b: PointDto): boolean {

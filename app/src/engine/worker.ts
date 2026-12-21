@@ -8,6 +8,7 @@ import type {
   PointDto,
 } from "./types";
 import { QAI_VERSION, parseQaiLine } from "./types";
+import { errorText } from "../lib/error-text";
 
 type WorkerRequest =
   | { reqId: number; op: "hello" }
@@ -46,7 +47,6 @@ type WorkerRequest =
       index: number;
       position: PointDto[] | null;
     }
-  | { reqId: number; op: "databaseClose" }
   | {
       reqId: number;
       op: "mate";
@@ -113,6 +113,25 @@ function report(report: EngineReportDto) {
   self.postMessage({ kind: "report", report });
 }
 
+/** Answers a job's request with its id at once, then runs it: what it
+ * finds, and why it failed if it did, comes as its reports. */
+async function runJob(
+  msg: { reqId: number; jobId: number },
+  run: () => Promise<void>,
+) {
+  reply(msg.reqId, msg.jobId);
+  try {
+    await run();
+  } catch (err) {
+    report({ kind: "failed", id: msg.jobId, error: errorText(err) });
+  }
+}
+
+/** Calls the GUI's module and parses the JSON it answers. */
+async function guiJson<T>(f: (gui: GuiModule) => string): Promise<T> {
+  return JSON.parse(f(await loadGui())) as T;
+}
+
 /** Runs one search: every offered parameter, the clock, the position,
  * then the engine's lines as reports. */
 async function search(msg: Extract<WorkerRequest, { op: "search" }>) {
@@ -164,6 +183,22 @@ async function search(msg: Extract<WorkerRequest, { op: "search" }>) {
     }
   };
   for (const line of lines) engine.feed(line, onLine);
+  // The engine answers within `feed`: no move by now is none at all.
+  if (!done) report({ kind: "failed", id, error: "the engine gave no move" });
+}
+
+/** Asks quintet's mate solver, which answers in one report. */
+async function mate(msg: Extract<WorkerRequest, { op: "mate" }>) {
+  report(
+    await guiJson<EngineReportDto>((gui) =>
+      gui.run_mate(
+        BigInt(msg.jobId),
+        JSON.stringify(msg.moves),
+        JSON.stringify(msg.setup),
+        JSON.stringify(msg.query),
+      ),
+    ),
+  );
 }
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
@@ -174,16 +209,19 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         reply(msg.reqId, await engineHello());
         break;
       case "parseRecords":
-        reply(msg.reqId, JSON.parse((await loadGui()).parse_records(msg.text)));
+        reply(msg.reqId, await guiJson((gui) => gui.parse_records(msg.text)));
         break;
       case "formatMoves":
-        reply(msg.reqId, (await loadGui()).format_moves(JSON.stringify(msg.moves)));
+        reply(
+          msg.reqId,
+          (await loadGui()).format_moves(JSON.stringify(msg.moves)),
+        );
         break;
       case "gameSnapshot":
         reply(
           msg.reqId,
-          JSON.parse(
-            (await loadGui()).game_snapshot(
+          await guiJson((gui) =>
+            gui.game_snapshot(
               JSON.stringify(msg.allMoves),
               JSON.stringify(msg.setup),
               msg.ply,
@@ -194,8 +232,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       case "playMove":
         reply(
           msg.reqId,
-          JSON.parse(
-            (await loadGui()).play_move(
+          await guiJson((gui) =>
+            gui.play_move(
               JSON.stringify(msg.moves),
               JSON.stringify(msg.setup),
               msg.x,
@@ -205,68 +243,47 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         );
         break;
       case "search":
-        reply(msg.reqId, msg.jobId);
-        try {
-          await search(msg);
-        } catch (err) {
-          report({
-            kind: "failed",
-            id: msg.jobId,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
+        await runJob(msg, () => search(msg));
+        break;
+      case "mate":
+        await runJob(msg, () => mate(msg));
         break;
       case "databaseLoad":
         reply(
           msg.reqId,
-          JSON.parse((await loadGui()).database_load(new Uint8Array(msg.bytes))),
+          await guiJson((gui) => gui.database_load(new Uint8Array(msg.bytes))),
         );
         break;
       case "databaseSearch":
         reply(
           msg.reqId,
-          JSON.parse((await loadGui()).database_search(JSON.stringify(msg.query))),
+          await guiJson((gui) => gui.database_search(JSON.stringify(msg.query))),
         );
         break;
       case "databaseSuggest":
         reply(
           msg.reqId,
-          JSON.parse((await loadGui()).database_suggest(msg.text, msg.limit)),
+          await guiJson((gui) => gui.database_suggest(msg.text, msg.limit)),
         );
         break;
       case "databaseGame":
         reply(
           msg.reqId,
-          JSON.parse(
-            (await loadGui()).database_game(
+          await guiJson((gui) =>
+            gui.database_game(
               msg.index,
               msg.position === null ? undefined : JSON.stringify(msg.position),
             ),
           ),
         );
         break;
-      case "databaseClose":
-        (await loadGui()).database_close();
-        reply(msg.reqId, null);
-        break;
-      case "mate": {
-        reply(msg.reqId, msg.jobId);
-        const json = (await loadGui()).run_mate(
-          BigInt(msg.jobId),
-          JSON.stringify(msg.moves),
-          JSON.stringify(msg.setup),
-          JSON.stringify(msg.query),
-        );
-        report(JSON.parse(json) as EngineReportDto);
-        break;
-      }
     }
   } catch (err) {
     self.postMessage({
       kind: "reply",
       reqId: msg.reqId,
       ok: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: errorText(err),
     });
   }
 };
