@@ -237,7 +237,7 @@ export function App() {
   /** The colour a click on the board adds, outside Mate mode; `null` when
    * clicks play moves. */
   const [placing, setPlacing] = useState<PlayerDto | null>(null);
-  /** How Mate mode shows the mate line on the board. */
+  /** How Mate mode shows the mate on the board. */
   const [mateLineView, setMateLineView] = useState<MateLineView>("fromOne");
   /** The Mate tab shows the solver's parameters under its top row. */
   const [showMateParams, setShowMateParams] = useState(false);
@@ -1341,16 +1341,18 @@ export function App() {
     [shownOverlay, currentAnalysis, shownMateRun, game.turn, game.fourBlock],
   );
   /** In Mate mode, the rest of the mate line from the board's position;
-   * nothing while the solver answers a move off the line, or with the mate
-   * line set to None. */
+   * nothing while the solver answers a move off the line, and only its next
+   * move with Next move. */
   const { line, marks, lineFirst } = useMemo(
     () =>
       mateLine !== null && mateStep !== null
         ? {
-            line:
-              mateDeviating || mateLineView === "none"
-                ? []
-                : mateLine.path.slice(mateStep),
+            line: mateDeviating
+              ? []
+              : mateLine.path.slice(
+                  mateStep,
+                  mateLineView === "next" ? mateStep + 1 : undefined,
+                ),
             marks: [],
             lineFirst: game.turn,
           }
@@ -1371,11 +1373,12 @@ export function App() {
   /** The mate's finish, when the board shows the moves up to it. */
   const mateFinish = useMemo(() => {
     if (mateLine !== null && mateMode) {
-      // With None, only once the board has the mate's moves.
+      // With Next move, only once its next move is the last.
       if (mateDeviating) return [];
       if (
-        mateLineView === "none" &&
-        game.moves.length - mateLine.baseMoves.length < mateLine.path.length
+        mateLineView === "next" &&
+        game.moves.length - mateLine.baseMoves.length <
+          mateLine.path.length - 1
       ) {
         return [];
       }
@@ -1728,10 +1731,14 @@ export function App() {
                         ? stonesOf(databasePreview.moves)
                         : boardStones
                     }
+                    // In Mate mode, only the mate's moves are marked last:
+                    // not the game's own, on the mate's base.
                     lastMove={
                       databasePreview
                         ? (databasePreview.moves.at(-1) ?? null)
-                        : game.lastMove
+                        : mateStep === 0
+                          ? null
+                          : game.lastMove
                     }
                     veil={databasePreview !== null}
                     showNumbers={showNumbers}

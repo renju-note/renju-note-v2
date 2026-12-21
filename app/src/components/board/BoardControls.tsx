@@ -100,20 +100,20 @@ const OVERLAY_ICONS: Record<BoardOverlay, LucideIcon> = {
   candidates: Target,
 };
 
-/** How Mate mode shows the mate line on the board: not at all, or its
- * moves numbered from 1 (the game's own moves unnumbered), or numbered on
- * from the game's moves. */
-export type MateLineView = "none" | "fromOne" | "continued";
+/** How Mate mode shows the mate on the board: only its next move, or all
+ * its moves numbered from 1 (the game's own moves unnumbered), or numbered
+ * on from the game's moves. */
+export type MateLineView = "next" | "fromOne" | "continued";
 
 export const MATE_LINE_VIEWS: readonly { id: MateLineView; label: string }[] =
   [
-    { id: "none", label: "None" },
+    { id: "next", label: "Next move" },
     { id: "fromOne", label: "Mate numbered from 1" },
     { id: "continued", label: "Numbered after the game" },
   ];
 
 export interface MateControls {
-  /** How Mate mode shows the mate line. */
+  /** How Mate mode shows the mate on the board. */
   lineView: MateLineView;
   onSelectLineView: (view: MateLineView) => void;
   /** The Mate tab's settings are valid and nothing runs. */
@@ -732,28 +732,25 @@ export function BoardControls({
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <DropdownMenuTrigger asChild>
-                      {/* Purple while the line is on the board, as the
-                          arrows that walk it. */}
+                      {/* Purple, as the arrows that walk the mate. */}
                       <Button
                         variant="outline"
                         size="icon"
-                        aria-label="Mate line"
-                        className={cn(
-                          mate.lineView !== "none" && PURPLE_BUTTON_CLASS,
-                        )}
+                        aria-label="Mate on the board"
+                        className={PURPLE_BUTTON_CLASS}
                       >
                         <ListOrdered />
                       </Button>
                     </DropdownMenuTrigger>
                   </TooltipTrigger>
                   <TooltipContent>
-                    Mate line:{" "}
+                    Mate on the board:{" "}
                     {MATE_LINE_VIEWS.find((v) => v.id === mate.lineView)?.label}
                   </TooltipContent>
                 </Tooltip>
                 <DropdownMenuContent align="end" side="top">
                   <DropdownMenuGroup>
-                    <DropdownMenuLabel>Mate line</DropdownMenuLabel>
+                    <DropdownMenuLabel>Mate on the board</DropdownMenuLabel>
                     <DropdownMenuRadioGroup
                       value={mate.lineView}
                       onValueChange={(id) =>
