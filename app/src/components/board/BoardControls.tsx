@@ -153,13 +153,9 @@ export interface DatabaseControls {
   onOpenPreview: () => void;
 }
 
-/** Mate mode: the arrows walk the current mate line from its base, and Play
- * and Clear take Solve's place. */
+/** Mate mode: the arrows walk the current mate line from its base, and
+ * Clear takes Solve's place. */
 export interface MateLineControls {
-  /** The mate line has a next move and the solver is not answering. */
-  canPlay: boolean;
-  /** Plays the mate line's next move. */
-  onPlay: () => void;
   /** Clears the mate line, back to Default mode. */
   onClear: () => void;
 }
@@ -507,39 +503,20 @@ export function BoardControls({
         </div>
 
         {mateLine !== null ? (
-          /* The gap between Play and Clear aligns with the board center. */
-          <div className="grid grid-cols-2 gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                {/* A span keeps the tooltip while the button is disabled. */}
-                <span className="flex">
-                  <Button
-                    variant="outline"
-                    className={cn(AUTO_PAIR_BUTTON_CLASS, PLAY_CLASS)}
-                    disabled={!mateLine.canPlay}
-                    onClick={mateLine.onPlay}
-                  >
-                    <Play className="fill-current" />
-                    <span className={NAV_LABEL_CLASS}>Play</span>
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>Play the mate&apos;s next move</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(AUTO_PAIR_BUTTON_CLASS, STOP_CLASS)}
-                  onClick={mateLine.onClear}
-                >
-                  <X />
-                  <span className={NAV_LABEL_CLASS}>Clear</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Clear the mate and leave Mate mode</TooltipContent>
-            </Tooltip>
-          </div>
+          /* The arrows walk the mate: Clear alone, in Solve's place. */
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn("w-28 max-sm:w-24", STOP_CLASS)}
+                onClick={mateLine.onClear}
+              >
+                <X />
+                Clear
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Clear the mate and leave Mate mode</TooltipContent>
+          </Tooltip>
         ) : mate !== null ? (
           mate.solving ? (
             <Tooltip>

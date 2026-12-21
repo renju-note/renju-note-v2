@@ -1808,12 +1808,6 @@ export function App() {
                   mateLine={
                     mateLine !== null && mateStep !== null
                       ? {
-                          canPlay:
-                            !mateDeviating &&
-                            mateStep < mateLine.path.length,
-                          onPlay: () => navigate("redo"),
-                          // The mate goes with Mate mode: the board back as
-                          // it was shows no mate.
                           // The mate is dropped for its position and
                           // attacker: Mate mode does not come back on it.
                           onClear: () => {
