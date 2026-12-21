@@ -20,6 +20,8 @@ export interface AnimationSource {
   moves: PointDto[];
   /** Stones on the board before the first move: the Mate tab's. */
   extra?: ExtraStoneDto[];
+  /** A pass after this many moves: a mate of an attacker not to move. */
+  passAt?: number | null;
   from: number;
   to: number;
 }

@@ -54,6 +54,8 @@ import {
   engineDisplayName,
   mateFinishSegments,
   mateKey,
+  mateLineKey,
+  mateLineSetup,
   movesKey,
   pointToNotation,
   type AnalysisState,
@@ -62,6 +64,7 @@ import {
   type EngineReportDto,
   type ExtraStoneDto,
   type GameSnapshotDto,
+  type SetupDto,
   type MateLine,
   playerFromPreset,
   playerLimits,
@@ -194,11 +197,20 @@ export function App() {
   const [analyses, setAnalyses] = useState<AnalysisState[]>([]);
   /** The latest quintet call of the Mate tab. */
   const [mateRun, setMateRun] = useState<MateRun | null>(null);
-  /** The current mate line: the last mate found with the attacker to move,
-   * kept after leaving Mate mode so that Mate mode comes back on its base
-   * position. */
+  /** The mates found, by their base (its moves and stones added) and
+   * attacker (`mateLineKey`): Mate mode comes back on a base and attacker
+   * that has one. */
+  const [mateLines, setMateLines] = useState<Record<string, MateLine>>({});
+  /** The stones added to a position when a mate was found on it, by its
+   * moves (`movesKey`): the Mate tab puts them back on it. */
+  const [savedExtras, setSavedExtras] = useState<
+    Record<string, ExtraStoneDto[]>
+  >({});
+  /** The mate line Mate mode walks; `null` outside Mate mode. */
   const [mateLine, setMateLineState] = useState<MateLine | null>(null);
   const mateLineRef = useRef<MateLine | null>(null);
+  /** Leaving Mate mode, until the board is given back. */
+  const mateExitingRef = useRef(false);
   /** Mate mode: the board and the arrows walk the mate line from its base. */
   const [mateMode, setMateModeState] = useState(false);
   const mateModeRef = useRef(false);
@@ -606,13 +618,14 @@ export function App() {
   );
 
   /** Asks quintet `query` on the board's position, or on the position after
-   * `moves` when given; the answer goes to `onMate`. */
+   * `moves` (with `setup`) when given; the answer goes to `onMate`. */
   const startMateCall = useCallback(
     async (
       query: MateQueryDto,
       onMate: NonNullable<ThinkingState["onMate"]>,
       deviation = false,
       moves?: PointDto[],
+      setup?: SetupDto,
     ) => {
       const g = gameRef.current;
       if (moves === undefined && g.outcome !== null) return;
@@ -636,7 +649,11 @@ export function App() {
       setThinking(nextThinking);
       try {
         await client.startMate(
-          { moves: asked, extra: extraStonesRef.current, query },
+          {
+            moves: asked,
+            setup: setup ?? { stones: extraStonesRef.current },
+            query,
+          },
           (report) => handleReport(seq, report),
         );
       } catch (err) {
@@ -658,7 +675,7 @@ export function App() {
         const next = await client.gameSnapshot(
           [...line.baseMoves, ...line.path],
           line.baseMoves.length + step,
-          extraStonesRef.current,
+          mateLineSetup(line),
         );
         gameRef.current = next;
         setGame(next);
@@ -677,11 +694,12 @@ export function App() {
         moves: [...gameRef.current.allMoves],
         ply: gameRef.current.moves.length,
       };
+      setMateLine(line);
       setMateMode(true);
       setPlacing(null);
       void mateGoto(line, 0);
     },
-    [mateGoto, setMateMode],
+    [mateGoto, setMateLine, setMateMode],
   );
 
   /** Back to Default mode: the board gets back the game it had on entering
@@ -689,25 +707,28 @@ export function App() {
   const exitMateMode = useCallback(
     async () => {
       if (!mateModeRef.current) return;
+      mateExitingRef.current = true;
       setMateMode(false);
+      setMateLine(null);
       const saved = mateReturnRef.current;
       mateReturnRef.current = null;
-      if (thinkingRef.current?.kind === "mate") await stopSearch();
-      if (!saved) return;
       try {
-        const next = await client.gameSnapshot(
-          saved.moves,
-          saved.ply,
-          extraStonesRef.current,
-        );
+        if (thinkingRef.current?.kind === "mate") await stopSearch();
+        if (!saved) return;
+        const next = await client.gameSnapshot(saved.moves, saved.ply, {
+          stones: extraStonesRef.current,
+        });
         gameRef.current = next;
+        mateExitingRef.current = false;
         setGame(next);
         setStatus("");
       } catch (err) {
         setStatus(errorText(err));
+      } finally {
+        mateExitingRef.current = false;
       }
     },
-    [client, setMateMode, stopSearch],
+    [client, setMateLine, setMateMode, stopSearch],
   );
 
   /** A move on the board in Mate mode: on the mate line, it walks the line.
@@ -734,7 +755,7 @@ export function App() {
           gameRef.current.moves,
           p.x,
           p.y,
-          extraStonesRef.current,
+          mateLineSetup(line),
         );
       } catch (err) {
         setStatus(errorText(err));
@@ -764,6 +785,11 @@ export function App() {
               end: report.answer.end,
             };
             setMateLine(updated);
+            setMateLines((lines) => ({
+              ...lines,
+              [mateLineKey(line.run.movesKey, line.run.query.attacker)]:
+                updated,
+            }));
             void mateGoto(updated, step + 1);
           } else {
             toast.error(
@@ -780,18 +806,21 @@ export function App() {
         },
         true,
         attacking ? before : undefined,
+        mateLineSetup(line),
       );
     },
     [client, mateGoto, setMateLine, startMateCall],
   );
 
-  /** Solve in the Mate tab, for the side to move: a mate found becomes the
-   * current mate line, and Mate mode starts on this position. */
+  /** Solve in the Mate tab: a mate found is kept for this position and
+   * attacker, with the stones added, and Mate mode starts on it while they
+   * are still the Mate tab's. */
   const solveMate = useCallback(
     (query: MateQueryDto) => {
       const g = gameRef.current;
       const moves = [...g.moves];
-      const key = mateKey(moves, extraStonesRef.current);
+      const extra = [...extraStonesRef.current];
+      const key = mateKey(moves, extra);
       void startMateCall(query, (report) => {
         const run: MateRun = {
           movesKey: key,
@@ -803,27 +832,27 @@ export function App() {
           elapsedMs: report.elapsedMs,
         };
         setMateRun(run);
-        if (
-          report.answer.status === "found" &&
-          report.query.attacker === g.turn
-        ) {
+        if (report.answer.status === "found") {
           const line: MateLine = {
             run,
             baseMoves: moves,
+            extra,
             path: report.answer.path,
             end: report.answer.end,
           };
-          setMateLine(line);
-          if (
-            mateKey(gameRef.current.moves, extraStonesRef.current) ===
-            run.movesKey
-          ) {
-            enterMateMode(line);
+          // Mate mode starts on it from the effect below, on this position
+          // and attacker.
+          setMateLines((lines) => ({
+            ...lines,
+            [mateLineKey(key, report.query.attacker)]: line,
+          }));
+          if (extra.length > 0) {
+            setSavedExtras((saved) => ({ ...saved, [movesKey(moves)]: extra }));
           }
         }
       });
     },
-    [enterMateMode, setMateLine, startMateCall],
+    [startMateCall],
   );
 
   /** Sets the stones added to the position, the board then showing the
@@ -848,7 +877,7 @@ export function App() {
             : await client.gameSnapshot(
                 saved.moves.slice(0, saved.ply),
                 saved.ply,
-                next,
+                { stones: next },
               );
         if (seq !== editSeqRef.current) return;
         gameRef.current = snapshot;
@@ -940,6 +969,8 @@ export function App() {
         setAnalyses([]);
         setMateRun(null);
         setMateLine(null);
+        setMateLines({});
+        setSavedExtras({});
         setMateMode(false);
         mateReturnRef.current = null;
         dropExtraStones();
@@ -1146,6 +1177,9 @@ export function App() {
   const currentMateKey = mateKey(game.moves, extraStones);
   /** Stones are added outside Mate mode: the board's moves stay. */
   const editingPosition = !mateMode && extraStones.length > 0;
+  /** Outside Mate mode, the attacker the Mate tab asks for. */
+  const mateAttacker: PlayerDto =
+    mateForm.attacker === "auto" ? game.turn : mateForm.attacker;
   const database = useDatabase(
     client,
     game.moves,
@@ -1189,22 +1223,76 @@ export function App() {
   /** Outside Mate mode, the Mate tab shows a mate found on the board's
    * position that is no mate line. */
   const shownMateRun =
-    tab === "mate" && !mateMode && mateRun?.movesKey === currentMateKey
+    tab === "mate" &&
+    !mateMode &&
+    mateRun?.movesKey === currentMateKey &&
+    mateRun.query.attacker === mateAttacker
       ? mateRun
       : undefined;
+  /** In Mate mode on a mate of an attacker not to move on its base, the
+   * pass after the base: one more in the moves' numbers. */
+  const linePass =
+    mateMode &&
+    mateLine !== null &&
+    mateLine.run.query.attacker !== mateLine.run.turn
+      ? 1
+      : 0;
+  /** The board's snapshot has the stones added: no edit is under way. */
+  const boardHasExtras =
+    game.stones.filter((s) => s.moveNumber === 0).length ===
+    extraStones.length;
 
-  // The Mate tab on the base of the current mate line: Mate mode.
+  // The Mate tab on a position that had stones added when a mate was found
+  // on it: they come back.
   useEffect(() => {
     if (
-      tab === "mate" &&
-      !mateMode &&
-      mateLine !== null &&
-      thinking === null &&
-      currentMateKey === mateLine.run.movesKey
+      tab !== "mate" ||
+      mateMode ||
+      thinking !== null ||
+      extraStones.length > 0 ||
+      editReturnRef.current !== null ||
+      mateExitingRef.current
     ) {
-      enterMateMode(mateLine);
+      return;
     }
-  }, [currentMateKey, enterMateMode, mateLine, mateMode, tab, thinking]);
+    const saved = savedExtras[currentKey];
+    if (saved) void editExtraStones(saved);
+    // `game`: an edit given back reruns it.
+  }, [
+    currentKey,
+    editExtraStones,
+    extraStones.length,
+    game,
+    mateMode,
+    savedExtras,
+    tab,
+    thinking,
+  ]);
+
+  // The Mate tab on a position and attacker that has a mate kept: Mate
+  // mode on it.
+  useEffect(() => {
+    if (
+      tab !== "mate" ||
+      mateMode ||
+      thinking !== null ||
+      !boardHasExtras ||
+      mateExitingRef.current
+    ) {
+      return;
+    }
+    const line = mateLines[mateLineKey(currentMateKey, mateAttacker)];
+    if (line) enterMateMode(line);
+  }, [
+    boardHasExtras,
+    currentMateKey,
+    enterMateMode,
+    mateAttacker,
+    mateLines,
+    mateMode,
+    tab,
+    thinking,
+  ]);
 
   /** The Mate tab shows no overlay: only its own mate; the Database tab
    * only the moves played next. */
@@ -1394,6 +1482,8 @@ export function App() {
     setAnalyses([]);
     setMateRun(null);
     setMateLine(null);
+    setMateLines({});
+    setSavedExtras({});
     setMateMode(false);
     mateReturnRef.current = null;
     dropExtraStones();
@@ -1485,9 +1575,11 @@ export function App() {
   const openAnimationDialog = () => {
     if (mateMode && mateLine !== null) {
       const moves = [...mateLine.baseMoves, ...mateLine.path];
+      const setup = mateLineSetup(mateLine);
       setAnimationSource({
         moves,
-        extra: extraStones,
+        extra: setup.stones,
+        passAt: setup.passAt,
         from: mateLine.baseMoves.length,
         to: moves.length,
       });
@@ -1515,6 +1607,7 @@ export function App() {
       const gif = await boardAnimation({
         moves,
         extra: animationSource?.extra,
+        passAt: animationSource?.passAt,
         from,
         to,
         frameMs,
@@ -1617,7 +1710,11 @@ export function App() {
                     }
                     line={databasePreview ? [] : line}
                     lineFirst={lineFirst}
-                    lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
+                    lineStart={
+                      game.ply +
+                      linePass +
+                      (lineFirst === game.turn ? 1 : 2)
+                    }
                     highlightFirst={
                       shownOverlay === "pv" ||
                       shownMateRun !== undefined ||
@@ -1678,10 +1775,19 @@ export function App() {
                           onPlay: () => navigate("redo"),
                           // The mate goes with Mate mode: the board back as
                           // it was shows no mate.
+                          // The mate is dropped for its position and
+                          // attacker: Mate mode does not come back on it.
                           onClear: () => {
-                            void exitMateMode();
-                            setMateLine(null);
+                            const key = mateLineKey(
+                              mateLine.run.movesKey,
+                              mateLine.run.query.attacker,
+                            );
+                            setMateLines((lines) => {
+                              const { [key]: _dropped, ...rest } = lines;
+                              return rest;
+                            });
                             setMateRun(null);
+                            void exitMateMode();
                           },
                         }
                       : null
@@ -1714,8 +1820,14 @@ export function App() {
                           onSelectPlacing: setPlacing,
                           canPlace: canAddStones,
                           extraStones: extraStones.length,
+                          // Cleared, they no longer come back on this
+                          // position.
                           onClearExtraStones: () => {
                             setPlacing(null);
+                            setSavedExtras((saved) => {
+                              const { [currentKey]: _dropped, ...rest } = saved;
+                              return rest;
+                            });
                             void editExtraStones([]);
                           },
                         }
@@ -1841,9 +1953,12 @@ export function App() {
                         setMateForm((f) => ({ ...f, mode }))
                       }
                       attacker={mateForm.attacker}
-                      onSelectAttacker={(attacker) =>
-                        setMateForm((f) => ({ ...f, attacker }))
-                      }
+                      // Mate mode ends: it comes back on the attacker chosen
+                      // if a mate is kept for it.
+                      onSelectAttacker={(attacker) => {
+                        setMateForm((f) => ({ ...f, attacker }));
+                        if (mateModeRef.current) void exitMateMode();
+                      }}
                       showParams={showMateParams}
                       onToggleParams={setShowMateParams}
                       paramsChanged={mateParamsChanged(mateForm)}
@@ -1861,7 +1976,9 @@ export function App() {
                     runningSec={
                       thinking?.kind === "mate" ? thinkingElapsedSec : null
                     }
-                    run={mateRun}
+                    run={
+                      mateRun?.query.attacker === mateAttacker ? mateRun : null
+                    }
                     line={
                       mateLine !== null && mateStep !== null
                         ? { line: mateLine, step: mateStep }

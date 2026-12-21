@@ -6,18 +6,23 @@ import type { ExtraStoneDto, PointDto, StoneDto } from "@/engine/types";
 import { svgToCanvas } from "@/lib/image";
 
 /** The stones of a game's moves, Black first, after the stones added
- * outside the moves (numbered 0). */
+ * outside the moves (numbered 0); with a pass after `passAt` moves, the
+ * moves after it change colour and their numbers count it. */
 export function stonesOf(
   moves: PointDto[],
   extra: ExtraStoneDto[] = [],
+  passAt: number | null = null,
 ): StoneDto[] {
   return [
     ...extra.map((s) => ({ ...s, moveNumber: 0 })),
-    ...moves.map((point, i) => ({
-      point,
-      player: (i % 2 === 0 ? "black" : "white") as StoneDto["player"],
-      moveNumber: i + 1,
-    })),
+    ...moves.map((point, i) => {
+      const n = i + (passAt !== null && i >= passAt ? 1 : 0);
+      return {
+        point,
+        player: (n % 2 === 0 ? "black" : "white") as StoneDto["player"],
+        moveNumber: n + 1,
+      };
+    }),
   ];
 }
 
@@ -26,6 +31,8 @@ export interface BoardAnimationOptions {
   moves: PointDto[];
   /** Stones on the board before the first move. */
   extra?: ExtraStoneDto[];
+  /** A pass after this many moves. */
+  passAt?: number | null;
   /** The first frame: the position after this many moves. */
   from: number;
   /** The last frame: the position after this many moves. */
@@ -53,6 +60,7 @@ const noop = () => {};
 export async function boardAnimation({
   moves,
   extra = [],
+  passAt = null,
   from,
   to,
   frameMs,
@@ -73,7 +81,7 @@ export async function boardAnimation({
     flushSync(() =>
       root.render(
         <BoardView
-          stones={stonesOf(shown, extra)}
+          stones={stonesOf(shown, extra, passAt)}
           lastMove={shown.at(-1) ?? null}
           showNumbers={showNumbers}
           boardColor={boardColor}

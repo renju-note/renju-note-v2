@@ -18,6 +18,10 @@ pub struct Game {
     /// Stones put on the board before the first move, outside the moves:
     /// the Mate tab's edits of the position. Undo and redo leave them.
     setup: Vec<(Player, Point)>,
+    /// A pass after this many moves: the moves after it change colour, and
+    /// it counts as a move in their numbers. The Mate tab's mate of an
+    /// attacker who is not to move, laid on the board.
+    pass_at: Option<usize>,
     /// Moves played, Black first.
     moves: Vec<Point>,
     /// Moves taken back, most recent last, for redo.
@@ -40,13 +44,19 @@ impl Game {
     /// Replaces the game with `moves` played from the empty board. Stops at
     /// the first illegal move and reports it.
     pub fn from_moves(moves: &[Point]) -> Result<Self, String> {
-        Self::from_setup(&[], moves)
+        Self::from_setup(&[], None, moves)
     }
 
     /// Like [`Self::from_moves`], on a board that has the `setup` stones
-    /// before the first move. The side to move still goes by the moves.
-    pub fn from_setup(setup: &[(Player, Point)], moves: &[Point]) -> Result<Self, String> {
+    /// before the first move, and with a pass after `pass_at` moves if
+    /// given. The side to move goes by the moves and the pass.
+    pub fn from_setup(
+        setup: &[(Player, Point)],
+        pass_at: Option<usize>,
+        moves: &[Point],
+    ) -> Result<Self, String> {
         let mut game = Self::new();
+        game.pass_at = pass_at;
         for &(r, p) in setup {
             if game.board.stone(p).is_some() {
                 return Err(format!("{p} has two stones"));
@@ -71,6 +81,7 @@ impl Game {
         let mut game = Self {
             board: Board::new(),
             setup: vec![],
+            pass_at: None,
             moves: vec![],
             undone: vec![],
             forbiddens: vec![],
@@ -186,14 +197,17 @@ impl Game {
             move_number: 0,
         });
         let stones = setup
-            .chain(self.moves.iter().enumerate().map(|(i, &point)| StoneDto {
-                point: PointDto::from(point),
-                player: if i % 2 == 0 {
-                    PlayerDto::Black
-                } else {
-                    PlayerDto::White
-                },
-                move_number: i + 1,
+            .chain(self.moves.iter().enumerate().map(|(i, &point)| {
+                let n = self.plies_before(i);
+                StoneDto {
+                    point: PointDto::from(point),
+                    player: if n.is_multiple_of(2) {
+                        PlayerDto::Black
+                    } else {
+                        PlayerDto::White
+                    },
+                    move_number: n + 1,
+                }
             }))
             .collect();
         GameSnapshotDto {
@@ -240,8 +254,13 @@ impl Game {
         !self.undone.is_empty()
     }
 
+    /// The plies before move `i` (from 0): the moves and the pass before it.
+    fn plies_before(&self, i: usize) -> usize {
+        i + usize::from(self.pass_at.is_some_and(|k| i >= k))
+    }
+
     pub fn turn(&self) -> Player {
-        if self.moves.len().is_multiple_of(2) {
+        if self.plies_before(self.moves.len()).is_multiple_of(2) {
             Player::Black
         } else {
             Player::White
@@ -378,7 +397,7 @@ mod tests {
             (Player::Black, p("I8")),
             (Player::Black, p("J8")),
         ];
-        let mut g = Game::from_setup(&setup, &["A1", "A2"].map(p)).unwrap();
+        let mut g = Game::from_setup(&setup, None, &["A1", "A2"].map(p)).unwrap();
         assert_eq!(g.turn(), Player::Black);
         g.undo_all();
         assert_eq!(g.board().stone(p("I8")), Some(Player::Black));
@@ -386,8 +405,26 @@ mod tests {
         assert_eq!(snapshot.stones.len(), 3);
         assert!(snapshot.stones.iter().all(|s| s.move_number == 0));
         assert!(g.try_play(p("H8")).is_err());
-        assert!(Game::from_setup(&setup, &["H8"].map(p)).is_err());
-        assert!(Game::from_setup(&[setup[0], setup[0]], &[]).is_err());
+        assert!(Game::from_setup(&setup, None, &["H8"].map(p)).is_err());
+        assert!(Game::from_setup(&[setup[0], setup[0]], None, &[]).is_err());
+    }
+
+    #[test]
+    fn a_pass_changes_the_colours_after_it() {
+        // White to move after H8, I9, H9; a pass after them: Black plays H10.
+        let mut g =
+            Game::from_setup(&[], Some(3), &["H8", "I9", "H9", "H10", "A1"].map(p)).unwrap();
+        assert_eq!(g.board().stone(p("H10")), Some(Player::Black));
+        assert_eq!(g.board().stone(p("A1")), Some(Player::White));
+        assert_eq!(g.turn(), Player::Black);
+        let numbers: Vec<_> = g.snapshot().stones.iter().map(|s| s.move_number).collect();
+        assert_eq!(numbers, [1, 2, 3, 5, 6]);
+        g.goto(3);
+        assert_eq!(g.turn(), Player::Black);
+        g.goto(2);
+        assert_eq!(g.turn(), Player::Black);
+        g.redo();
+        assert_eq!(g.board().stone(p("H9")), Some(Player::Black));
     }
 
     #[test]

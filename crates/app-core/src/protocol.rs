@@ -49,6 +49,25 @@ impl ExtraStoneDto {
     }
 }
 
+/// What a position has besides its moves: stones put before the first
+/// move, and a pass after some move ([`crate::game::Game::from_setup`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupDto {
+    #[serde(default)]
+    pub stones: Vec<ExtraStoneDto>,
+    #[serde(default)]
+    pub pass_at: Option<usize>,
+}
+
+impl SetupDto {
+    /// The game of `moves` with this setup.
+    pub fn game(&self, moves: &[quintet::board::Point]) -> Result<crate::game::Game, String> {
+        let stones: Vec<_> = self.stones.iter().map(|s| s.to_stone()).collect();
+        crate::game::Game::from_setup(&stones, self.pass_at, moves)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameSnapshotDto {

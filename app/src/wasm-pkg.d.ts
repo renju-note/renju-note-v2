@@ -4,12 +4,12 @@ declare module "*/wasm-pkg/quintet_ai_wasm" {
   export function format_moves(moves_json: string): string;
   export function game_snapshot(
     all_moves_json: string,
-    extra_json: string,
+    setup_json: string,
     ply: number,
   ): string;
   export function play_move(
     moves_json: string,
-    extra_json: string,
+    setup_json: string,
     x: number,
     y: number,
   ): string;
@@ -17,7 +17,7 @@ declare module "*/wasm-pkg/quintet_ai_wasm" {
   export function run_mate(
     job_id: bigint,
     moves_json: string,
-    extra_json: string,
+    setup_json: string,
     query_json: string,
   ): string;
   export function database_load(bytes: Uint8Array): string;

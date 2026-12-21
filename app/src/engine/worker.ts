@@ -1,7 +1,7 @@
 import type {
   DatabaseQueryDto,
   EngineReportDto,
-  ExtraStoneDto,
+  SetupDto,
   HelloDto,
   MateQueryDto,
   ParamOverrides,
@@ -17,14 +17,14 @@ type WorkerRequest =
       reqId: number;
       op: "gameSnapshot";
       allMoves: PointDto[];
-      extra: ExtraStoneDto[];
+      setup: SetupDto;
       ply: number;
     }
   | {
       reqId: number;
       op: "playMove";
       moves: PointDto[];
-      extra: ExtraStoneDto[];
+      setup: SetupDto;
       x: number;
       y: number;
     }
@@ -52,7 +52,7 @@ type WorkerRequest =
       op: "mate";
       jobId: number;
       moves: PointDto[];
-      extra: ExtraStoneDto[];
+      setup: SetupDto;
       query: MateQueryDto;
     };
 
@@ -185,7 +185,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
           JSON.parse(
             (await loadGui()).game_snapshot(
               JSON.stringify(msg.allMoves),
-              JSON.stringify(msg.extra),
+              JSON.stringify(msg.setup),
               msg.ply,
             ),
           ),
@@ -197,7 +197,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
           JSON.parse(
             (await loadGui()).play_move(
               JSON.stringify(msg.moves),
-              JSON.stringify(msg.extra),
+              JSON.stringify(msg.setup),
               msg.x,
               msg.y,
             ),
@@ -254,7 +254,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         const json = (await loadGui()).run_mate(
           BigInt(msg.jobId),
           JSON.stringify(msg.moves),
-          JSON.stringify(msg.extra),
+          JSON.stringify(msg.setup),
           JSON.stringify(msg.query),
         );
         report(JSON.parse(json) as EngineReportDto);

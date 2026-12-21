@@ -15,8 +15,7 @@ use quintet_ai_app_core::database::{
 use quintet_ai_app_core::game::Game;
 use quintet_ai_app_core::mate::MateQueryDto;
 use quintet_ai_app_core::protocol::{
-    EngineParamDto, EngineReportDto, ExtraStoneDto, GameSnapshotDto, ParamOverrides, PointDto,
-    PresetDto,
+    EngineParamDto, EngineReportDto, GameSnapshotDto, ParamOverrides, PointDto, PresetDto, SetupDto,
 };
 use quintet_ai_app_core::record::{self, Record};
 use quintet_ai_protocol::Hello;
@@ -120,10 +119,10 @@ fn format_moves(moves: Vec<PointDto>) -> String {
 #[tauri::command]
 fn game_snapshot(
     all_moves: Vec<PointDto>,
-    extra: Option<Vec<ExtraStoneDto>>,
+    setup: Option<SetupDto>,
     ply: usize,
 ) -> Result<GameSnapshotDto, String> {
-    let mut game = game_of(all_moves, extra)?;
+    let mut game = game_of(all_moves, setup)?;
     game.goto(ply);
     Ok(game.snapshot())
 }
@@ -131,25 +130,19 @@ fn game_snapshot(
 #[tauri::command]
 fn play_move(
     moves: Vec<PointDto>,
-    extra: Option<Vec<ExtraStoneDto>>,
+    setup: Option<SetupDto>,
     x: u8,
     y: u8,
 ) -> Result<GameSnapshotDto, String> {
-    let mut game = game_of(moves, extra)?;
+    let mut game = game_of(moves, setup)?;
     game.try_play(quintet::board::Point(x, y))?;
     Ok(game.snapshot())
 }
 
-/// The game of `moves` on a board with the `extra` stones before the first
-/// move.
-fn game_of(moves: Vec<PointDto>, extra: Option<Vec<ExtraStoneDto>>) -> Result<Game, String> {
+/// The game of `moves` with `setup`'s stones and pass.
+fn game_of(moves: Vec<PointDto>, setup: Option<SetupDto>) -> Result<Game, String> {
     let pts: Vec<_> = moves.into_iter().map(PointDto::to_point).collect();
-    let setup: Vec<_> = extra
-        .unwrap_or_default()
-        .into_iter()
-        .map(ExtraStoneDto::to_stone)
-        .collect();
-    Game::from_setup(&setup, &pts)
+    setup.unwrap_or_default().game(&pts)
 }
 
 #[tauri::command]
@@ -224,11 +217,11 @@ fn start_search(
 fn start_mate(
     state: State<'_, AppState>,
     moves: Vec<PointDto>,
-    extra: Option<Vec<ExtraStoneDto>>,
+    setup: Option<SetupDto>,
     query: MateQueryDto,
     on_report: Channel<EngineReportDto>,
 ) -> Result<u64, String> {
-    let game = game_of(moves, extra)?;
+    let game = game_of(moves, setup)?;
     let job = Job {
         engine: EngineConfig::Mate(query),
         board: game.board().clone(),
