@@ -16,6 +16,7 @@ import {
   ListOrdered,
   PanelLeft,
   PanelRight,
+  Pencil,
   type LucideIcon,
   Play,
   Route,
@@ -680,7 +681,7 @@ export function BoardControls({
                               mate.onSelectPlacing(pressed ? color : null)
                             }
                           >
-                            <Stone color={color} className="size-3.5" />
+                            <StonePenIcon color={color} />
                           </Toggle>
                         </span>
                       </TooltipTrigger>
@@ -758,6 +759,20 @@ export function BoardControls({
         </div>
       </div>
     </div>
+  );
+}
+
+/** A stone with a pen over its lower right: adding stones of its colour. */
+function StonePenIcon({ color }: { color: PlayerDto }) {
+  return (
+    <span aria-hidden className="relative inline-flex size-4.5 shrink-0">
+      <Stone color={color} className="absolute top-0 left-0 size-3.5" />
+      {/* The pen's own outline in the button's colour keeps it apart from
+          the stone under it. */}
+      <Pencil
+        className="absolute -right-0.5 -bottom-0.5 size-3! fill-background stroke-[2.5] text-foreground [paint-order:stroke]"
+      />
+    </span>
   );
 }
 
