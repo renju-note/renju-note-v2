@@ -18,6 +18,7 @@ import {
 import {
   nodesPerSecond,
   opponentOf,
+  type ExtraStoneDto,
   pointToNotation,
   solveModeLabel,
   type MateLine,
@@ -29,9 +30,19 @@ import {
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
 
+/** Who attacks: the side to move of the position shown, or a colour. */
+export type MateAttacker = "auto" | PlayerDto;
+
+export const MATE_ATTACKERS: readonly { id: MateAttacker; label: string }[] = [
+  { id: "auto", label: "Auto" },
+  { id: "black", label: "Black" },
+  { id: "white", label: "White" },
+];
+
 /** The Mate tab's form, kept by the caller so that it survives tab switches. */
 export interface MateForm {
   mode: SolveModeDto;
+  attacker: MateAttacker;
   vcfLimit: string;
   vctLimit: string;
   threatLimit: string;
@@ -43,6 +54,7 @@ export interface MateForm {
 
 export const DEFAULT_MATE_FORM: MateForm = {
   mode: "vctDfpns",
+  attacker: "auto",
   vcfLimit: "100",
   vctLimit: "20",
   threatLimit: "5",
@@ -80,7 +92,7 @@ export function mateQueryOf(
   }
   return {
     mode: form.mode,
-    attacker: turn,
+    attacker: form.attacker === "auto" ? turn : form.attacker,
     limit: limit as number,
     threatLimit: threatLimit as number,
     maxNodes: maxNodes as number | null,
@@ -95,12 +107,14 @@ export interface MatePanelProps {
   turn: PlayerDto;
   /** Seconds since the running quintet call started, or `null`. */
   runningSec: number | null;
-  /** The latest call, shown as one card. */
+  /** The latest call, when it was on the board's position and attacker. */
   run: MateRun | null;
-  /** In Mate mode: the current mate line, shown in the card's place, and the
-   * moves the board has gone past its base. */
-  line: { line: MateLine; step: number } | null;
-  currentKey: string;
+  /** In Mate mode: the current mate line, shown in the card's place, the
+   * moves the board has gone past its base, and whether its moves are
+   * numbered from 1 (else on from the game's). */
+  line: { line: MateLine; step: number; fromOne: boolean } | null;
+  /** Outside Mate mode: the stones added to the position. */
+  extraStones: ExtraStoneDto[];
 }
 
 /** The Mate tab: the latest answer in one line, and under it the mate's
@@ -112,32 +126,27 @@ export function MatePanel({
   runningSec,
   run,
   line,
-  currentKey,
+  extraStones,
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
 
-  // The line: the current mate line in Mate mode, or else the latest call.
-  // The moves shown: the current mate line in Mate mode, or else the mate
-  // found on the board's position.
+  // The line and the moves: the current mate line in Mate mode, or else
+  // the latest call's.
   const summary =
     line !== null ? (
-      <RunSummary run={line.line.run} stale={false} mate={line.line.path} />
+      <RunSummary run={line.line.run} mate={line.line.path} />
     ) : (
-      run !== null && (
-        <RunSummary run={run} stale={run.movesKey !== currentKey} />
-      )
+      run !== null && <RunSummary run={run} />
     );
   const moves =
     line !== null
       ? {
           path: line.line.path,
           attacker: line.line.run.query.attacker,
-          firstPly: firstPlyOf(line.line.run),
+          firstPly: line.fromOne ? 1 : firstPlyOf(line.line.run),
           step: line.step,
         }
-      : run !== null &&
-          run.movesKey === currentKey &&
-          run.answer.status === "found"
+      : run !== null && run.answer.status === "found"
         ? {
             path: run.answer.path,
             attacker: run.query.attacker,
@@ -148,6 +157,9 @@ export function MatePanel({
 
   return (
     <div className="flex flex-col gap-3">
+      {extraStones.length > 0 && (
+        <ExtraStonesLine stones={extraStones} />
+      )}
       {summary}
       {runningSec !== null && (
         <p className="text-sm text-muted-foreground">
@@ -158,6 +170,27 @@ export function MatePanel({
         <p className="text-sm text-destructive">{query}</p>
       )}
       {moves !== null && <MateMovesTable {...moves} />}
+    </div>
+  );
+}
+
+/** The stones added to the position, counted by colour. They are cleared
+ * from the toolbar. */
+function ExtraStonesLine({ stones }: { stones: ExtraStoneDto[] }) {
+  const count = (color: PlayerDto) =>
+    stones.filter((s) => s.player === color).length;
+  return (
+    <div className="flex h-9 items-center gap-3 rounded-md border bg-muted/40 px-3 text-sm">
+      <span className="font-medium">Added stones</span>
+      {(["black", "white"] as const).map((color) => (
+        <span key={color} className="flex items-center gap-1 tabular-nums">
+          <Stone color={color} />
+          {count(color)}
+        </span>
+      ))}
+      <span className="min-w-0 truncate text-muted-foreground">
+        The game's moves are locked in this tab while they are on the board
+      </span>
     </div>
   );
 }
@@ -261,9 +294,10 @@ export function mateParamsChanged(form: MateForm): boolean {
   return paramRows(form, () => {}).some(modified);
 }
 
-/** `form` with the parameters back to their defaults, its mode kept. */
+/** `form` with the parameters back to their defaults, its mode and
+ * attacker kept. */
 export function resetMateParams(form: MateForm): MateForm {
-  return { ...DEFAULT_MATE_FORM, mode: form.mode };
+  return { ...DEFAULT_MATE_FORM, mode: form.mode, attacker: form.attacker };
 }
 
 /** The solver's parameters, in a frame under the Mate tab's top row, laid
@@ -409,11 +443,9 @@ function MateMovesTable({
  * query's limits are in the line's tooltip. */
 function RunSummary({
   run,
-  stale,
   mate,
 }: {
   run: MateRun;
-  stale: boolean;
   /** The current mate line in the answer's place, in Mate mode. */
   mate?: PointDto[];
 }) {
@@ -437,10 +469,7 @@ function RunSummary({
   ].join("\n");
   return (
     <div
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 pl-2 text-sm",
-        stale && "opacity-60",
-      )}
+      className="flex flex-wrap items-center gap-x-3 pl-2 text-sm"
       title={limits}
     >
       <span className="flex items-center gap-1 font-medium">
@@ -457,9 +486,6 @@ function RunSummary({
       <span className="text-muted-foreground tabular-nums">
         {nodesPerSecond(run.nodes, run.elapsedMs).toLocaleString()} nodes/s
       </span>
-      {stale && (
-        <span className="text-muted-foreground">move {run.ply}</span>
-      )}
     </div>
   );
 }

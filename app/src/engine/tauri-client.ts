@@ -9,12 +9,14 @@ import type {
   DatabaseSuggestionDto,
   EngineParamDto,
   EngineReportDto,
+  SetupDto,
   GameSnapshotDto,
   PointDto,
   PresetDto,
   RecordDto,
   StartupArgsDto,
 } from "./types";
+import { NO_SETUP } from "./types";
 
 const DATABASE_FILTERS = [
   { name: "RIF database", extensions: ["rif", "gz"] },
@@ -123,12 +125,21 @@ export class TauriEngineClient implements EngineClient {
     return invoke<string>("format_moves", { moves });
   }
 
-  gameSnapshot(allMoves: PointDto[], ply: number): Promise<GameSnapshotDto> {
-    return invoke<GameSnapshotDto>("game_snapshot", { allMoves, ply });
+  gameSnapshot(
+    allMoves: PointDto[],
+    ply: number,
+    setup: SetupDto = NO_SETUP,
+  ): Promise<GameSnapshotDto> {
+    return invoke<GameSnapshotDto>("game_snapshot", { allMoves, setup, ply });
   }
 
-  playMove(moves: PointDto[], x: number, y: number): Promise<GameSnapshotDto> {
-    return invoke<GameSnapshotDto>("play_move", { moves, x, y });
+  playMove(
+    moves: PointDto[],
+    x: number,
+    y: number,
+    setup: SetupDto = NO_SETUP,
+  ): Promise<GameSnapshotDto> {
+    return invoke<GameSnapshotDto>("play_move", { moves, setup, x, y });
   }
 
   openFile(path: string): Promise<string> {
@@ -188,6 +199,7 @@ export class TauriEngineClient implements EngineClient {
     channel.onmessage = onReport;
     return invoke<number>("start_mate", {
       moves: params.moves,
+      setup: params.setup ?? NO_SETUP,
       query: params.query,
       onReport: channel,
     });

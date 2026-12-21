@@ -8,6 +8,7 @@ import type {
   DatabaseSuggestionDto,
   EngineParamDto,
   EngineReportDto,
+  SetupDto,
   GameSnapshotDto,
   HelloDto,
   PointDto,
@@ -15,6 +16,7 @@ import type {
   RecordDto,
   StartupArgsDto,
 } from "./types";
+import { NO_SETUP } from "./types";
 
 interface PendingReply {
   resolve: (value: unknown) => void;
@@ -197,18 +199,29 @@ export class WasmEngineClient implements EngineClient {
     return this.call<string>(this.stateWorker, { op: "formatMoves", moves });
   }
 
-  gameSnapshot(allMoves: PointDto[], ply: number): Promise<GameSnapshotDto> {
+  gameSnapshot(
+    allMoves: PointDto[],
+    ply: number,
+    setup: SetupDto = NO_SETUP,
+  ): Promise<GameSnapshotDto> {
     return this.call<GameSnapshotDto>(this.stateWorker, {
       op: "gameSnapshot",
       allMoves,
+      setup,
       ply,
     });
   }
 
-  playMove(moves: PointDto[], x: number, y: number): Promise<GameSnapshotDto> {
+  playMove(
+    moves: PointDto[],
+    x: number,
+    y: number,
+    setup: SetupDto = NO_SETUP,
+  ): Promise<GameSnapshotDto> {
     return this.call<GameSnapshotDto>(this.stateWorker, {
       op: "playMove",
       moves,
+      setup,
       x,
       y,
     });
@@ -251,6 +264,7 @@ export class WasmEngineClient implements EngineClient {
       op: "mate",
       jobId,
       moves: params.moves,
+      setup: params.setup ?? NO_SETUP,
       query: params.query,
     });
     return jobId;

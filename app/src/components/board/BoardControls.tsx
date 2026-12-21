@@ -13,9 +13,9 @@ import {
   Film,
   Gauge,
   Hash,
-  ListOrdered,
   PanelLeft,
   PanelRight,
+  Eraser,
   type LucideIcon,
   Play,
   Route,
@@ -25,6 +25,17 @@ import {
   Target,
   X,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import {
@@ -48,6 +59,7 @@ import {
   OVERLAY_LABELS,
   OVERLAY_MENU,
   type BoardOverlay,
+  type PlayerDto,
 } from "@/engine/types";
 import { TABS, type TabId } from "@/lib/tabs";
 import {
@@ -72,7 +84,7 @@ export const PURPLE_BUTTON_CLASS =
   "border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-500/20 dark:hover:bg-purple-500/30";
 const MATE_NAV_CLASS = PURPLE_BUTTON_CLASS;
 /** Play's colours, in Auto mode and in Mate mode. */
-/** The mate line's toggle when on: purple, like the arrows in Mate mode. */
+/** A toggle when on: purple, like the arrows in Mate mode. */
 export const MATE_TOGGLE_ON_CLASS =
   "data-[state=on]:border-purple-500/30 data-[state=on]:bg-purple-500/10 data-[state=on]:text-foreground data-[state=on]:hover:bg-purple-500/20 dark:data-[state=on]:border-purple-400/30 dark:data-[state=on]:bg-purple-500/20 dark:data-[state=on]:hover:bg-purple-500/30";
 /** Stop's colours, also Clear's in Mate mode. */
@@ -87,10 +99,22 @@ const OVERLAY_ICONS: Record<BoardOverlay, LucideIcon> = {
   candidates: Target,
 };
 
+/** How Mate mode shows the mate on the board: only its next move, or all
+ * its moves numbered from 1 (the game's own moves unnumbered), or numbered
+ * on from the game's moves. */
+export type MateLineView = "next" | "fromOne" | "continued";
+
+export const MATE_LINE_VIEWS: readonly { id: MateLineView; label: string }[] =
+  [
+    { id: "next", label: "Next move" },
+    { id: "fromOne", label: "Mate numbered from 1" },
+    { id: "continued", label: "Numbered after the game" },
+  ];
+
 export interface MateControls {
-  /** The whole mate line on the board, or only its next move. */
-  showLine: boolean;
-  onToggleShowLine: () => void;
+  /** How Mate mode shows the mate on the board. */
+  lineView: MateLineView;
+  onSelectLineView: (view: MateLineView) => void;
   /** The Mate tab's settings are valid and nothing runs. */
   canSolve: boolean;
   /** The solver is running: Stop is shown. */
@@ -99,6 +123,16 @@ export interface MateControls {
   solveBlocked: string | null;
   onSolve: () => void;
   onStop: () => void;
+  /** Outside Mate mode: the colour a click on the board puts as an added
+   * stone, or `null` when clicks play moves. */
+  placing: PlayerDto | null;
+  onSelectPlacing: (placing: PlayerDto | null) => void;
+  /** Stones can be added now: nothing runs. */
+  canPlace: boolean;
+  /** The stones added to the position. */
+  extraStones: number;
+  /** Takes them all away. */
+  onClearExtraStones: () => void;
 }
 
 /** In the Database tab, in Start's and the overlay's places. */
@@ -119,13 +153,9 @@ export interface DatabaseControls {
   onOpenPreview: () => void;
 }
 
-/** Mate mode: the arrows walk the current mate line from its base, and Play
- * and Clear take Solve's place. */
+/** Mate mode: the arrows walk the current mate line from its base, and
+ * Clear takes Solve's place. */
 export interface MateLineControls {
-  /** The mate line has a next move and the solver is not answering. */
-  canPlay: boolean;
-  /** Plays the mate line's next move. */
-  onPlay: () => void;
   /** Clears the mate line, back to Default mode. */
   onClear: () => void;
 }
@@ -473,39 +503,20 @@ export function BoardControls({
         </div>
 
         {mateLine !== null ? (
-          /* The gap between Play and Clear aligns with the board center. */
-          <div className="grid grid-cols-2 gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                {/* A span keeps the tooltip while the button is disabled. */}
-                <span className="flex">
-                  <Button
-                    variant="outline"
-                    className={cn(AUTO_PAIR_BUTTON_CLASS, PLAY_CLASS)}
-                    disabled={!mateLine.canPlay}
-                    onClick={mateLine.onPlay}
-                  >
-                    <Play className="fill-current" />
-                    <span className={NAV_LABEL_CLASS}>Play</span>
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>Play the mate&apos;s next move</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(AUTO_PAIR_BUTTON_CLASS, STOP_CLASS)}
-                  onClick={mateLine.onClear}
-                >
-                  <X />
-                  <span className={NAV_LABEL_CLASS}>Clear</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Clear the mate and leave Mate mode</TooltipContent>
-            </Tooltip>
-          </div>
+          /* The arrows walk the mate: Clear alone, in Solve's place. */
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn("w-28 max-sm:w-24", STOP_CLASS)}
+                onClick={mateLine.onClear}
+              >
+                <X />
+                Clear
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Clear the mate and leave Mate mode</TooltipContent>
+          </Tooltip>
         ) : mate !== null ? (
           mate.solving ? (
             <Tooltip>
@@ -651,31 +662,86 @@ export function BoardControls({
                   </TooltipContent>
                 </Tooltip>
               </div>
-            ) : mate !== null ? (
+            ) : mate !== null && mateLine === null ? (
               <div className="flex items-center gap-1">
+                {mate.extraStones > 0 && (
+                  <ClearExtraStonesButton
+                    count={mate.extraStones}
+                    disabled={!mate.canPlace}
+                    onClear={mate.onClearExtraStones}
+                  />
+                )}
+                {(["black", "white"] as const).map((color) => {
+                  const on = mate.placing === color;
+                  const name = color === "black" ? "Black" : "White";
+                  return (
+                    <Tooltip key={color}>
+                      <TooltipTrigger asChild>
+                        {/* A span keeps the tooltip's data-state off the
+                            toggle, and the tooltip while it is disabled. */}
+                        <span className="flex">
+                          <Toggle
+                            variant="outline"
+                            className={MATE_TOGGLE_ON_CLASS}
+                            aria-label={`Add ${name.toLowerCase()} stones`}
+                            pressed={on}
+                            disabled={!mate.canPlace}
+                            onPressedChange={(pressed) =>
+                              mate.onSelectPlacing(pressed ? color : null)
+                            }
+                          >
+                            <StonePenIcon color={color} />
+                          </Toggle>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {on
+                          ? `Adding ${name.toLowerCase()} stones: click one again to take it away`
+                          : `Add ${name.toLowerCase()} stones to the position, for the Mate tab only`}
+                      </TooltipContent>
+                    </Tooltip>
+                  );
+                })}
+              </div>
+            ) : mate !== null ? (
+              <DropdownMenu>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    {/* A span keeps the tooltip's data-state off the toggle,
-                        whose own data-state="on" colours it. */}
-                    <span className="flex">
-                      <Toggle
+                    <DropdownMenuTrigger asChild>
+                      {/* Purple, as the arrows that walk the mate. */}
+                      <Button
                         variant="outline"
-                        className={MATE_TOGGLE_ON_CLASS}
-                        aria-label="Mate line"
-                        pressed={mate.showLine}
-                        onPressedChange={mate.onToggleShowLine}
+                        size="icon"
+                        aria-label="Mate on the board"
+                        className={PURPLE_BUTTON_CLASS}
                       >
-                        <ListOrdered />
-                      </Toggle>
-                    </span>
+                        <NumbersIcon />
+                      </Button>
+                    </DropdownMenuTrigger>
                   </TooltipTrigger>
                   <TooltipContent>
-                    {mate.showLine
-                      ? "Mate line: the whole line on the board"
-                      : "Mate line: only its next move on the board"}
+                    Mate on the board:{" "}
+                    {MATE_LINE_VIEWS.find((v) => v.id === mate.lineView)?.label}
                   </TooltipContent>
                 </Tooltip>
-              </div>
+                <DropdownMenuContent align="end" side="top">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Mate on the board</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={mate.lineView}
+                      onValueChange={(id) =>
+                        mate.onSelectLineView(id as MateLineView)
+                      }
+                    >
+                      {MATE_LINE_VIEWS.map((v) => (
+                        <DropdownMenuRadioItem key={v.id} value={v.id}>
+                          {v.label}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
               <DropdownMenu>
                 <Tooltip>
@@ -716,6 +782,114 @@ export function BoardControls({
         </div>
       </div>
     </div>
+  );
+}
+
+/** lucide's `numbers` icon (ISC), newer than the lucide-react in use. */
+function NumbersIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m10 4 2.6-1.95a.25.25 0 0 1 .4.2V10" />
+      <path d="M16 14.535A4 4 0 0 1 18 14a2 2 0 0 1 0 4 2 2 0 0 1 0 4 4 4 0 0 1-2-.535" />
+      <path d="M8 22H4.5a.5.5 0 0 1-.5-.5c0-2.68 4-2.932 4-5.5a2 2 0 0 0-2-2 2.5 2.5 0 0 0-2 1" />
+    </svg>
+  );
+}
+
+/** A stone with a pen's tip on it: adding stones of its colour. Drawn in
+ * lucide's 24-unit square and stroke, to sit among its icons. */
+function StonePenIcon({ color }: { color: PlayerDto }) {
+  // lucide's pencil, scaled to 0.55 and moved so that its tip rests on the
+  // stone; its stroke widened back to the icons' 2.
+  const pencil = (
+    <>
+      <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+      <path d="m15 5 4 4" />
+    </>
+  );
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle
+        cx={9}
+        cy={15}
+        r={7.5}
+        fill={color === "black" ? "currentColor" : "none"}
+        fillOpacity={0.8}
+      />
+      <g transform="translate(10.3 0.5) scale(0.55)" strokeWidth={2 / 0.55}>
+        {/* A halo in the button's colour keeps the pen apart from the
+            stone under it. */}
+        <g stroke="var(--background)" strokeWidth={5.5 / 0.55}>
+          {pencil}
+        </g>
+        <g fill="var(--background)">{pencil}</g>
+      </g>
+    </svg>
+  );
+}
+
+/** Takes the stones added to the position away, once confirmed. */
+function ClearExtraStonesButton({
+  count,
+  disabled,
+  onClear,
+}: {
+  count: number;
+  disabled: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <AlertDialog>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* A span keeps the tooltip while the button is disabled. */}
+          <span className="flex">
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Clear the added stones"
+                disabled={disabled}
+              >
+                <Eraser />
+              </Button>
+            </AlertDialogTrigger>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>Clear the added stones</TooltipContent>
+      </Tooltip>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Clear the added stones?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {count === 1
+              ? "The stone added to the position is taken away"
+              : `The ${count} stones added to the position are taken away`}
+            , and the moves can be walked again.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onClear}>Clear</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

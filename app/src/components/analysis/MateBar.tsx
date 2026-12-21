@@ -7,15 +7,21 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  MATE_ATTACKERS,
+  type MateAttacker,
+} from "@/components/analysis/MatePanel";
 import { SOLVE_MODES, type SolveModeDto } from "@/engine/types";
 import { cn } from "@/lib/utils";
 
-/** The top row of the Mate tab: the solver's mode, and at the right the
- * toggle of its parameters, shown in a frame under the row, and their
- * Reset. */
+/** The top row of the Mate tab: the solver's mode and the attacker, and at
+ * the right the toggle of its parameters, shown in a frame under the row,
+ * and their Reset. */
 export function MateBar({
   mode,
   onSelectMode,
+  attacker,
+  onSelectAttacker,
   showParams,
   onToggleParams,
   paramsChanged,
@@ -23,6 +29,8 @@ export function MateBar({
 }: {
   mode: SolveModeDto;
   onSelectMode: (mode: SolveModeDto) => void;
+  attacker: MateAttacker;
+  onSelectAttacker: (attacker: MateAttacker) => void;
   showParams: boolean;
   onToggleParams: (show: boolean) => void;
   /** Some parameter is off its default. */
@@ -37,6 +45,19 @@ export function MateBar({
         items={SOLVE_MODES.map((m) => ({ value: m.id, label: m.label }))}
         value={mode}
         onValueChange={onSelectMode}
+      />
+      <Segmented
+        aria-label="Attacker"
+        items={MATE_ATTACKERS.map((a) => ({
+          value: a.id,
+          label: a.label,
+          hint:
+            a.id === "auto"
+              ? "The attacker is the side to move"
+              : `${a.label} attacks`,
+        }))}
+        value={attacker}
+        onValueChange={onSelectAttacker}
       />
       <Tooltip>
         <TooltipTrigger asChild>

@@ -440,7 +440,8 @@ export function BoardView({
                   stroke={isBlack ? "#050505" : "#2b2b2b"}
                   strokeWidth={isBlack ? 0.6 : 1.1}
                 />
-                {showNumbers && (
+                {/* Stones added outside the moves (numbered 0) have none. */}
+                {showNumbers && s.moveNumber > 0 && (
                   <text
                     x={cx}
                     y={cy}

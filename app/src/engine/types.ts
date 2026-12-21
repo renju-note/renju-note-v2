@@ -17,6 +17,24 @@ export interface StoneDto {
   moveNumber: number;
 }
 
+/** No stone added, and no pass. */
+export const NO_SETUP: SetupDto = { stones: [] };
+
+/** A stone put on the board outside the moves: the Mate tab's edits of
+ * the position. Snapshots list them first, as stones numbered 0. */
+export interface ExtraStoneDto {
+  point: PointDto;
+  player: PlayerDto;
+}
+
+/** What a position has besides its moves: stones added before the first
+ * move, and a pass after `passAt` moves (the Mate tab's mate of an attacker
+ * not to move, laid on the board). */
+export interface SetupDto {
+  stones: ExtraStoneDto[];
+  passAt?: number | null;
+}
+
 export interface GameSnapshotDto {
   stones: StoneDto[];
   moves: PointDto[];
@@ -150,6 +168,7 @@ export interface MateQueryDto {
 
 /** A finished quintet call, kept with the position it was asked on. */
 export interface MateRun {
+  /** The position's `mateKey`: its moves and the stones added. */
   movesKey: string;
   ply: number;
   turn: PlayerDto;
@@ -166,9 +185,27 @@ export interface MateLine {
   /** The call that found the mate on the base. */
   run: MateRun;
   baseMoves: PointDto[];
+  /** The stones added to the base. */
+  extra: ExtraStoneDto[];
   /** The attacker's move first. */
   path: PointDto[];
   end: MateEndDto;
+}
+
+/** The key a mate line is kept under: its base (a `mateKey`) and its
+ * attacker. */
+export function mateLineKey(positionKey: string, attacker: PlayerDto): string {
+  return `${positionKey}#${attacker}`;
+}
+
+/** The board's setup for walking `line`: its added stones, and a pass after
+ * the base when its attacker is not to move there. */
+export function mateLineSetup(line: MateLine): SetupDto {
+  return {
+    stones: line.extra,
+    passAt:
+      line.run.query.attacker === line.run.turn ? null : line.baseMoves.length,
+  };
 }
 
 export interface PresetDto {
@@ -445,6 +482,17 @@ export function pointsToNotation(pts: PointDto[]): string {
 
 export function movesKey(moves: PointDto[]): string {
   return moves.map((p) => `${p.x},${p.y}`).join(";");
+}
+
+/** The key of a position of the Mate tab: its moves, and the stones added
+ * outside them in any order. With none added, its `movesKey`. */
+export function mateKey(moves: PointDto[], extra: ExtraStoneDto[]): string {
+  if (extra.length === 0) return movesKey(moves);
+  const added = extra
+    .map((s) => `${s.player[0]}${s.point.x},${s.point.y}`)
+    .sort()
+    .join(";");
+  return `${movesKey(moves)}|${added}`;
 }
 
 export function opponentOf(turn: PlayerDto): PlayerDto {

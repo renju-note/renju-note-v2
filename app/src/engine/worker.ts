@@ -1,6 +1,7 @@
 import type {
   DatabaseQueryDto,
   EngineReportDto,
+  SetupDto,
   HelloDto,
   MateQueryDto,
   ParamOverrides,
@@ -12,8 +13,21 @@ type WorkerRequest =
   | { reqId: number; op: "hello" }
   | { reqId: number; op: "parseRecords"; text: string }
   | { reqId: number; op: "formatMoves"; moves: PointDto[] }
-  | { reqId: number; op: "gameSnapshot"; allMoves: PointDto[]; ply: number }
-  | { reqId: number; op: "playMove"; moves: PointDto[]; x: number; y: number }
+  | {
+      reqId: number;
+      op: "gameSnapshot";
+      allMoves: PointDto[];
+      setup: SetupDto;
+      ply: number;
+    }
+  | {
+      reqId: number;
+      op: "playMove";
+      moves: PointDto[];
+      setup: SetupDto;
+      x: number;
+      y: number;
+    }
   | {
       reqId: number;
       op: "search";
@@ -38,6 +52,7 @@ type WorkerRequest =
       op: "mate";
       jobId: number;
       moves: PointDto[];
+      setup: SetupDto;
       query: MateQueryDto;
     };
 
@@ -168,7 +183,11 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         reply(
           msg.reqId,
           JSON.parse(
-            (await loadGui()).game_snapshot(JSON.stringify(msg.allMoves), msg.ply),
+            (await loadGui()).game_snapshot(
+              JSON.stringify(msg.allMoves),
+              JSON.stringify(msg.setup),
+              msg.ply,
+            ),
           ),
         );
         break;
@@ -176,7 +195,12 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         reply(
           msg.reqId,
           JSON.parse(
-            (await loadGui()).play_move(JSON.stringify(msg.moves), msg.x, msg.y),
+            (await loadGui()).play_move(
+              JSON.stringify(msg.moves),
+              JSON.stringify(msg.setup),
+              msg.x,
+              msg.y,
+            ),
           ),
         );
         break;
@@ -230,6 +254,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         const json = (await loadGui()).run_mate(
           BigInt(msg.jobId),
           JSON.stringify(msg.moves),
+          JSON.stringify(msg.setup),
           JSON.stringify(msg.query),
         );
         report(JSON.parse(json) as EngineReportDto);
