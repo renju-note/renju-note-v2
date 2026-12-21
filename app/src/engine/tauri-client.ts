@@ -178,8 +178,6 @@ export class TauriEngineClient implements EngineClient {
     params: SearchParams,
     onReport: (report: EngineReportDto) => void,
   ): Promise<number> {
-    const channel = new Channel<EngineReportDto>();
-    channel.onmessage = onReport;
     return invoke<number>("start_search", {
       moves: params.moves,
       params: params.params,
@@ -187,7 +185,7 @@ export class TauriEngineClient implements EngineClient {
       externalCommand: params.externalCommand ?? null,
       maxNodes: params.maxNodes,
       timeMs: params.timeMs,
-      onReport: channel,
+      onReport: reportChannel(onReport),
     });
   }
 
@@ -195,19 +193,26 @@ export class TauriEngineClient implements EngineClient {
     params: MateParams,
     onReport: (report: EngineReportDto) => void,
   ): Promise<number> {
-    const channel = new Channel<EngineReportDto>();
-    channel.onmessage = onReport;
     return invoke<number>("start_mate", {
       moves: params.moves,
       setup: params.setup ?? NO_SETUP,
       query: params.query,
-      onReport: channel,
+      onReport: reportChannel(onReport),
     });
   }
 
   stopSearch(): Promise<void> {
     return invoke<void>("stop_search");
   }
+}
+
+/** The channel a job's reports come through, each to `onReport`. */
+function reportChannel(
+  onReport: (report: EngineReportDto) => void,
+): Channel<EngineReportDto> {
+  const channel = new Channel<EngineReportDto>();
+  channel.onmessage = onReport;
+  return channel;
 }
 
 function isMobile(): boolean {

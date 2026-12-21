@@ -273,6 +273,13 @@ export function App() {
     [],
   );
 
+  /** Shows what the engine or the mate solver is thinking about, or that
+   * it thinks about nothing, kept in `thinkingRef` too for the callbacks. */
+  const showThinking = useCallback((next: ThinkingState | null) => {
+    thinkingRef.current = next;
+    setThinking(next);
+  }, []);
+
   // Tick elapsed timer while thinking.
   useEffect(() => {
     if (!thinking) {
@@ -289,10 +296,9 @@ export function App() {
   const stopSearch = useCallback(async () => {
     searchSeqRef.current += 1;
     inFlightMoveRef.current = false;
-    thinkingRef.current = null;
-    setThinking(null);
+    showThinking(null);
     await client.stopSearch();
-  }, [client]);
+  }, [client, showThinking]);
 
   const stopAutoPlay = useCallback(() => {
     enginePlaysRef.current = [false, false];
@@ -362,15 +368,13 @@ export function App() {
 
       if (report.kind === "failed") {
         setAnalyses((prev) => prev.filter((a) => a.engine !== engine));
-        thinkingRef.current = null;
-        setThinking(null);
+        showThinking(null);
         setStatus(report.error);
         return;
       }
 
       if (report.kind === "mate") {
-        thinkingRef.current = null;
-        setThinking(null);
+        showThinking(null);
         currentThinking.onMate?.(report);
         return;
       }
@@ -435,16 +439,14 @@ export function App() {
                   if (searchSeqRef.current !== seq) return;
                   gameRef.current = next;
                   inFlightMoveRef.current = false;
-                  thinkingRef.current = null;
                   setGame(next);
-                  setThinking(null);
+                  showThinking(null);
                   setStatus("");
                 })
                 .catch((err) => {
                   if (searchSeqRef.current !== seq) return;
                   inFlightMoveRef.current = false;
-                  thinkingRef.current = null;
-                  setThinking(null);
+                  showThinking(null);
                   setStatus(errorText(err));
                 });
             };
@@ -465,11 +467,27 @@ export function App() {
           }
           setStatus("engine found no move");
         }
-        thinkingRef.current = null;
-        setThinking(null);
+        showThinking(null);
       }
     },
-    [client],
+    [client, showThinking],
+  );
+
+  /** Shows `thinking` and starts its job with `start`: a job that cannot
+   * start ends with its error, unless another has started since. */
+  const runThinking = useCallback(
+    async (thinking: ThinkingState, start: () => Promise<unknown>) => {
+      showThinking(thinking);
+      try {
+        await start();
+      } catch (err) {
+        if (thinkingRef.current?.seq === thinking.seq) {
+          showThinking(null);
+          setStatus(errorText(err));
+        }
+      }
+    },
+    [showThinking],
   );
 
   const startSearch = useCallback(
@@ -493,8 +511,6 @@ export function App() {
         timeMs,
         holdMove: analyzesOnly(player),
       };
-      thinkingRef.current = nextThinking;
-      setThinking(nextThinking);
 
       setAnalyses((prev) => [
         ...prev.filter((a) => a.engine !== name),
@@ -510,8 +526,8 @@ export function App() {
         },
       ]);
 
-      try {
-        await client.startSearch(
+      await runThinking(nextThinking, () =>
+        client.startSearch(
           {
             moves: g.moves,
             engineKind: player.engine,
@@ -521,16 +537,10 @@ export function App() {
             timeMs,
           },
           (report) => handleReport(seq, report),
-        );
-      } catch (err) {
-        if (thinkingRef.current?.seq === seq) {
-          thinkingRef.current = null;
-          setThinking(null);
-          setStatus(errorText(err));
-        }
-      }
+        ),
+      );
     },
-    [client, handleReport, players],
+    [client, handleReport, players, runThinking],
   );
 
   /** Asks quintet `query` on the position after `moves` with `setup`; the
@@ -553,21 +563,13 @@ export function App() {
         onMate,
         deviation,
       };
-      thinkingRef.current = nextThinking;
-      setThinking(nextThinking);
-      try {
-        await client.startMate({ moves, setup, query }, (report) =>
+      await runThinking(nextThinking, () =>
+        client.startMate({ moves, setup, query }, (report) =>
           handleReport(seq, report),
-        );
-      } catch (err) {
-        if (thinkingRef.current?.seq === seq) {
-          thinkingRef.current = null;
-          setThinking(null);
-          setStatus(errorText(err));
-        }
-      }
+        ),
+      );
     },
-    [client, handleReport],
+    [client, handleReport, runThinking],
   );
 
   const showGame = useCallback((next: GameSnapshotDto) => {
