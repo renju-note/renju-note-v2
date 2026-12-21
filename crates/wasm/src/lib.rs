@@ -13,7 +13,7 @@ use quintet::board::Point;
 use quintet_ai_app_core::database::{Database, DatabaseQueryDto};
 use quintet_ai_app_core::game::Game;
 use quintet_ai_app_core::mate::{self, MateQueryDto};
-use quintet_ai_app_core::protocol::{EngineReportDto, PointDto};
+use quintet_ai_app_core::protocol::{EngineReportDto, ExtraStoneDto, PointDto};
 use quintet_ai_app_core::record;
 use wasm_bindgen::prelude::*;
 
@@ -30,32 +30,28 @@ pub fn format_moves(moves_json: &str) -> Result<String, JsValue> {
     Ok(record::format(&pts))
 }
 
-/// Computes a `GameSnapshotDto` for `all_moves_json` positioned at `ply`.
+/// Computes a `GameSnapshotDto` for `all_moves_json` positioned at `ply`,
+/// on a board with the stones of `extra_json` (an `ExtraStoneDto` array)
+/// before the first move.
 #[wasm_bindgen]
-pub fn game_snapshot(all_moves_json: &str, ply: usize) -> Result<String, JsValue> {
-    let pts = parse_points(all_moves_json)?;
-    let mut game = Game::from_moves(&pts).map_err(|e| JsValue::from_str(&e))?;
+pub fn game_snapshot(
+    all_moves_json: &str,
+    extra_json: &str,
+    ply: usize,
+) -> Result<String, JsValue> {
+    let mut game = game_of(all_moves_json, extra_json)?;
     game.goto(ply);
     serde_json::to_string(&game.snapshot()).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
-/// Validates and plays `(x, y)` on top of `moves_json`, returning the updated
-/// `GameSnapshotDto` as JSON or an error message if illegal.
+/// Validates and plays `(x, y)` on top of `moves_json` (on the board of
+/// `extra_json`'s stones), returning the updated `GameSnapshotDto` as JSON
+/// or an error message if illegal.
 #[wasm_bindgen]
-pub fn play_move(moves_json: &str, x: u8, y: u8) -> Result<String, JsValue> {
-    let pts = parse_points(moves_json)?;
-    let mut game = Game::from_moves(&pts).map_err(|e| JsValue::from_str(&e))?;
-    let p = Point(x, y);
-    if game.is_over() {
-        return Err(JsValue::from_str("the game is over"));
-    }
-    if !game.is_legal(p) {
-        if game.board().stone(p).is_some() {
-            return Err(JsValue::from_str(&format!("{p} is occupied")));
-        }
-        return Err(JsValue::from_str(&format!("{p} is forbidden for Black")));
-    }
-    game.play(p);
+pub fn play_move(moves_json: &str, extra_json: &str, x: u8, y: u8) -> Result<String, JsValue> {
+    let mut game = game_of(moves_json, extra_json)?;
+    game.try_play(Point(x, y))
+        .map_err(|e| JsValue::from_str(&e))?;
     serde_json::to_string(&game.snapshot()).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
@@ -71,12 +67,16 @@ pub fn board_lines(moves_json: &str) -> Result<String, JsValue> {
 }
 
 /// Asks quintet's mate solver `query_json` (a `MateQueryDto`) on the
-/// position after `moves_json` and returns an `EngineReportDto::Mate` JSON
-/// string.
+/// position after `moves_json`, on the board of `extra_json`'s stones, and
+/// returns an `EngineReportDto::Mate` JSON string.
 #[wasm_bindgen]
-pub fn run_mate(job_id: u64, moves_json: &str, query_json: &str) -> Result<String, JsValue> {
-    let pts = parse_points(moves_json)?;
-    let game = Game::from_moves(&pts).map_err(|e| JsValue::from_str(&e))?;
+pub fn run_mate(
+    job_id: u64,
+    moves_json: &str,
+    extra_json: &str,
+    query_json: &str,
+) -> Result<String, JsValue> {
+    let game = game_of(moves_json, extra_json)?;
     let query: MateQueryDto =
         serde_json::from_str(query_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
     let start = Date::now();
@@ -91,6 +91,15 @@ pub fn run_mate(job_id: u64, moves_json: &str, query_json: &str) -> Result<Strin
         elapsed_ms: (Date::now() - start).max(0.0) as u64,
     };
     serde_json::to_string(&report).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// The game of `moves_json` on a board with `extra_json`'s stones.
+fn game_of(moves_json: &str, extra_json: &str) -> Result<Game, JsValue> {
+    let pts = parse_points(moves_json)?;
+    let extra: Vec<ExtraStoneDto> =
+        serde_json::from_str(extra_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let setup: Vec<_> = extra.into_iter().map(ExtraStoneDto::to_stone).collect();
+    Game::from_setup(&setup, &pts).map_err(|e| JsValue::from_str(&e))
 }
 
 fn parse_points(moves_json: &str) -> Result<Vec<Point>, JsValue> {

@@ -25,6 +25,7 @@ import {
   Target,
   X,
 } from "lucide-react";
+import { Stone } from "@/components/database/Stone";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import {
@@ -48,6 +49,7 @@ import {
   OVERLAY_LABELS,
   OVERLAY_MENU,
   type BoardOverlay,
+  type PlayerDto,
 } from "@/engine/types";
 import { TABS, type TabId } from "@/lib/tabs";
 import {
@@ -99,6 +101,12 @@ export interface MateControls {
   solveBlocked: string | null;
   onSolve: () => void;
   onStop: () => void;
+  /** Outside Mate mode: the colour a click on the board puts as an added
+   * stone, or `null` when clicks play moves. */
+  placing: PlayerDto | null;
+  onSelectPlacing: (placing: PlayerDto | null) => void;
+  /** Stones can be added now: nothing runs. */
+  canPlace: boolean;
 }
 
 /** In the Database tab, in Start's and the overlay's places. */
@@ -650,6 +658,40 @@ export function BoardControls({
                       : "Next moves: not on the board"}
                   </TooltipContent>
                 </Tooltip>
+              </div>
+            ) : mate !== null && mateLine === null ? (
+              <div className="flex items-center gap-1">
+                {(["black", "white"] as const).map((color) => {
+                  const on = mate.placing === color;
+                  const name = color === "black" ? "Black" : "White";
+                  return (
+                    <Tooltip key={color}>
+                      <TooltipTrigger asChild>
+                        {/* A span keeps the tooltip's data-state off the
+                            toggle, and the tooltip while it is disabled. */}
+                        <span className="flex">
+                          <Toggle
+                            variant="outline"
+                            className={MATE_TOGGLE_ON_CLASS}
+                            aria-label={`Add ${name.toLowerCase()} stones`}
+                            pressed={on}
+                            disabled={!mate.canPlace}
+                            onPressedChange={(pressed) =>
+                              mate.onSelectPlacing(pressed ? color : null)
+                            }
+                          >
+                            <Stone color={color} className="size-3.5" />
+                          </Toggle>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {on
+                          ? `Adding ${name.toLowerCase()} stones: click one again to take it away`
+                          : `Add ${name.toLowerCase()} stones to the position, for the Mate tab only`}
+                      </TooltipContent>
+                    </Tooltip>
+                  );
+                })}
               </div>
             ) : mate !== null ? (
               <div className="flex items-center gap-1">

@@ -34,6 +34,21 @@ pub struct StoneDto {
     pub move_number: usize,
 }
 
+/// A stone put on the board outside the moves (the Mate tab's edits of
+/// the position): see [`crate::game::Game::from_setup`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtraStoneDto {
+    pub point: PointDto,
+    pub player: PlayerDto,
+}
+
+impl ExtraStoneDto {
+    pub fn to_stone(self) -> (quintet::board::Player, quintet::board::Point) {
+        (self.player.to_player(), self.point.to_point())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameSnapshotDto {

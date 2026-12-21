@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Stone } from "@/components/database/Stone";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -18,6 +20,7 @@ import {
 import {
   nodesPerSecond,
   opponentOf,
+  type ExtraStoneDto,
   pointToNotation,
   solveModeLabel,
   type MateLine,
@@ -29,9 +32,19 @@ import {
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
 
+/** Who attacks: the side to move of the position shown, or a colour. */
+export type MateAttacker = "auto" | PlayerDto;
+
+export const MATE_ATTACKERS: readonly { id: MateAttacker; label: string }[] = [
+  { id: "auto", label: "Auto" },
+  { id: "black", label: "Black" },
+  { id: "white", label: "White" },
+];
+
 /** The Mate tab's form, kept by the caller so that it survives tab switches. */
 export interface MateForm {
   mode: SolveModeDto;
+  attacker: MateAttacker;
   vcfLimit: string;
   vctLimit: string;
   threatLimit: string;
@@ -43,6 +56,7 @@ export interface MateForm {
 
 export const DEFAULT_MATE_FORM: MateForm = {
   mode: "vctDfpns",
+  attacker: "auto",
   vcfLimit: "100",
   vctLimit: "20",
   threatLimit: "5",
@@ -80,7 +94,7 @@ export function mateQueryOf(
   }
   return {
     mode: form.mode,
-    attacker: turn,
+    attacker: form.attacker === "auto" ? turn : form.attacker,
     limit: limit as number,
     threatLimit: threatLimit as number,
     maxNodes: maxNodes as number | null,
@@ -101,6 +115,10 @@ export interface MatePanelProps {
    * moves the board has gone past its base. */
   line: { line: MateLine; step: number } | null;
   currentKey: string;
+  /** Outside Mate mode: the stones added to the position. */
+  extraStones: ExtraStoneDto[];
+  /** Takes the added stones away; not given while the solver runs. */
+  onClearExtraStones?: () => void;
 }
 
 /** The Mate tab: the latest answer in one line, and under it the mate's
@@ -113,6 +131,8 @@ export function MatePanel({
   run,
   line,
   currentKey,
+  extraStones,
+  onClearExtraStones,
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
 
@@ -148,6 +168,12 @@ export function MatePanel({
 
   return (
     <div className="flex flex-col gap-3">
+      {extraStones.length > 0 && (
+        <ExtraStonesLine
+          stones={extraStones}
+          onClear={onClearExtraStones}
+        />
+      )}
       {summary}
       {runningSec !== null && (
         <p className="text-sm text-muted-foreground">
@@ -158,6 +184,42 @@ export function MatePanel({
         <p className="text-sm text-destructive">{query}</p>
       )}
       {moves !== null && <MateMovesTable {...moves} />}
+    </div>
+  );
+}
+
+/** The stones added to the position, counted by colour, and their Clear. */
+function ExtraStonesLine({
+  stones,
+  onClear,
+}: {
+  stones: ExtraStoneDto[];
+  onClear: (() => void) | undefined;
+}) {
+  const count = (color: PlayerDto) =>
+    stones.filter((s) => s.player === color).length;
+  return (
+    <div className="flex items-center gap-3 rounded-md border bg-muted/40 py-1 pr-1 pl-3 text-sm">
+      <span className="font-medium">Added stones</span>
+      {(["black", "white"] as const).map((color) => (
+        <span key={color} className="flex items-center gap-1 tabular-nums">
+          <Stone color={color} />
+          {count(color)}
+        </span>
+      ))}
+      <span className="min-w-0 truncate text-muted-foreground">
+        Moves are locked until they are cleared
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="ml-auto h-7 shrink-0"
+        disabled={onClear === undefined}
+        onClick={onClear}
+      >
+        <X />
+        Clear
+      </Button>
     </div>
   );
 }
@@ -261,9 +323,10 @@ export function mateParamsChanged(form: MateForm): boolean {
   return paramRows(form, () => {}).some(modified);
 }
 
-/** `form` with the parameters back to their defaults, its mode kept. */
+/** `form` with the parameters back to their defaults, its mode and
+ * attacker kept. */
 export function resetMateParams(form: MateForm): MateForm {
-  return { ...DEFAULT_MATE_FORM, mode: form.mode };
+  return { ...DEFAULT_MATE_FORM, mode: form.mode, attacker: form.attacker };
 }
 
 /** The solver's parameters, in a frame under the Mate tab's top row, laid

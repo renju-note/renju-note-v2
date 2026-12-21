@@ -17,6 +17,13 @@ export interface StoneDto {
   moveNumber: number;
 }
 
+/** A stone put on the board outside the moves: the Mate tab's edits of
+ * the position. Snapshots list them first, as stones numbered 0. */
+export interface ExtraStoneDto {
+  point: PointDto;
+  player: PlayerDto;
+}
+
 export interface GameSnapshotDto {
   stones: StoneDto[];
   moves: PointDto[];
@@ -150,6 +157,7 @@ export interface MateQueryDto {
 
 /** A finished quintet call, kept with the position it was asked on. */
 export interface MateRun {
+  /** The position's `mateKey`: its moves and the stones added. */
   movesKey: string;
   ply: number;
   turn: PlayerDto;
@@ -445,6 +453,17 @@ export function pointsToNotation(pts: PointDto[]): string {
 
 export function movesKey(moves: PointDto[]): string {
   return moves.map((p) => `${p.x},${p.y}`).join(";");
+}
+
+/** The key of a position of the Mate tab: its moves, and the stones added
+ * outside them in any order. With none added, its `movesKey`. */
+export function mateKey(moves: PointDto[], extra: ExtraStoneDto[]): string {
+  if (extra.length === 0) return movesKey(moves);
+  const added = extra
+    .map((s) => `${s.player[0]}${s.point.x},${s.point.y}`)
+    .sort()
+    .join(";");
+  return `${movesKey(moves)}|${added}`;
 }
 
 export function opponentOf(turn: PlayerDto): PlayerDto {

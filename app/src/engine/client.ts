@@ -8,6 +8,7 @@ import type {
   EngineParamDto,
   ParamOverrides,
   EngineReportDto,
+  ExtraStoneDto,
   GameSnapshotDto,
   MateQueryDto,
   PointDto,
@@ -27,6 +28,8 @@ export interface SearchParams {
 
 export interface MateParams {
   moves: PointDto[];
+  /** Stones on the board before the first move; none when not given. */
+  extra?: ExtraStoneDto[];
   query: MateQueryDto;
 }
 
@@ -37,8 +40,19 @@ export interface EngineClient {
   listEngineParams(): Promise<EngineParamDto[]>;
   parseRecords(text: string): Promise<RecordDto[]>;
   formatMoves(moves: PointDto[]): Promise<string>;
-  gameSnapshot(allMoves: PointDto[], ply: number): Promise<GameSnapshotDto>;
-  playMove(moves: PointDto[], x: number, y: number): Promise<GameSnapshotDto>;
+  /** The game of `allMoves` at `ply`, on a board with the `extra` stones
+   * before the first move when given. */
+  gameSnapshot(
+    allMoves: PointDto[],
+    ply: number,
+    extra?: ExtraStoneDto[],
+  ): Promise<GameSnapshotDto>;
+  playMove(
+    moves: PointDto[],
+    x: number,
+    y: number,
+    extra?: ExtraStoneDto[],
+  ): Promise<GameSnapshotDto>;
   openFile?(path: string): Promise<string>;
   saveFile?(path: string, moves: PointDto[]): Promise<number>;
   /** Asks for a game file with the system's open dialog and reads it, giving

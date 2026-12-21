@@ -15,6 +15,9 @@ pub enum Outcome {
 
 pub struct Game {
     board: Board,
+    /// Stones put on the board before the first move, outside the moves:
+    /// the Mate tab's edits of the position. Undo and redo leave them.
+    setup: Vec<(Player, Point)>,
     /// Moves played, Black first.
     moves: Vec<Point>,
     /// Moves taken back, most recent last, for redo.
@@ -37,7 +40,21 @@ impl Game {
     /// Replaces the game with `moves` played from the empty board. Stops at
     /// the first illegal move and reports it.
     pub fn from_moves(moves: &[Point]) -> Result<Self, String> {
+        Self::from_setup(&[], moves)
+    }
+
+    /// Like [`Self::from_moves`], on a board that has the `setup` stones
+    /// before the first move. The side to move still goes by the moves.
+    pub fn from_setup(setup: &[(Player, Point)], moves: &[Point]) -> Result<Self, String> {
         let mut game = Self::new();
+        for &(r, p) in setup {
+            if game.board.stone(p).is_some() {
+                return Err(format!("{p} has two stones"));
+            }
+            game.board.put(r, p);
+            game.setup.push((r, p));
+        }
+        game.refresh();
         for (i, &p) in moves.iter().enumerate() {
             if game.outcome.is_some() {
                 return Err(format!("move {}: the game is already over", i + 1));
@@ -53,6 +70,7 @@ impl Game {
     pub fn new() -> Self {
         let mut game = Self {
             board: Board::new(),
+            setup: vec![],
             moves: vec![],
             undone: vec![],
             forbiddens: vec![],
@@ -144,13 +162,31 @@ impl Game {
         }
     }
 
+    /// Plays `p` for the side to move if it is legal, or says why not.
+    pub fn try_play(&mut self, p: Point) -> Result<(), String> {
+        if self.is_over() {
+            return Err("the game is over".into());
+        }
+        if !self.is_legal(p) {
+            if self.board.stone(p).is_some() {
+                return Err(format!("{p} is occupied"));
+            }
+            return Err(format!("{p} is forbidden for Black"));
+        }
+        self.play(p);
+        Ok(())
+    }
+
     /// Builds a serialisable snapshot of the current position for the UI.
+    /// The setup stones come first, numbered 0.
     pub fn snapshot(&self) -> GameSnapshotDto {
-        let stones = self
-            .moves
-            .iter()
-            .enumerate()
-            .map(|(i, &point)| StoneDto {
+        let setup = self.setup.iter().map(|&(r, point)| StoneDto {
+            point: PointDto::from(point),
+            player: PlayerDto::from(r),
+            move_number: 0,
+        });
+        let stones = setup
+            .chain(self.moves.iter().enumerate().map(|(i, &point)| StoneDto {
                 point: PointDto::from(point),
                 player: if i % 2 == 0 {
                     PlayerDto::Black
@@ -158,7 +194,7 @@ impl Game {
                     PlayerDto::White
                 },
                 move_number: i + 1,
-            })
+            }))
             .collect();
         GameSnapshotDto {
             stones,
@@ -332,6 +368,26 @@ mod tests {
         .unwrap();
         assert_eq!(g.turn(), Player::White);
         assert_eq!(g.four_block(), None);
+    }
+
+    #[test]
+    fn setup_stones_stay_through_undo() {
+        // Black's H8-J8 set up: Black to move, with an open three.
+        let setup = [
+            (Player::Black, p("H8")),
+            (Player::Black, p("I8")),
+            (Player::Black, p("J8")),
+        ];
+        let mut g = Game::from_setup(&setup, &["A1", "A2"].map(p)).unwrap();
+        assert_eq!(g.turn(), Player::Black);
+        g.undo_all();
+        assert_eq!(g.board().stone(p("I8")), Some(Player::Black));
+        let snapshot = g.snapshot();
+        assert_eq!(snapshot.stones.len(), 3);
+        assert!(snapshot.stones.iter().all(|s| s.move_number == 0));
+        assert!(g.try_play(p("H8")).is_err());
+        assert!(Game::from_setup(&setup, &["H8"].map(p)).is_err());
+        assert!(Game::from_setup(&[setup[0], setup[0]], &[]).is_err());
     }
 
     #[test]

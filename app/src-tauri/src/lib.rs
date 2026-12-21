@@ -15,7 +15,8 @@ use quintet_ai_app_core::database::{
 use quintet_ai_app_core::game::Game;
 use quintet_ai_app_core::mate::MateQueryDto;
 use quintet_ai_app_core::protocol::{
-    EngineParamDto, EngineReportDto, GameSnapshotDto, ParamOverrides, PointDto, PresetDto,
+    EngineParamDto, EngineReportDto, ExtraStoneDto, GameSnapshotDto, ParamOverrides, PointDto,
+    PresetDto,
 };
 use quintet_ai_app_core::record::{self, Record};
 use quintet_ai_protocol::Hello;
@@ -117,29 +118,38 @@ fn format_moves(moves: Vec<PointDto>) -> String {
 }
 
 #[tauri::command]
-fn game_snapshot(all_moves: Vec<PointDto>, ply: usize) -> Result<GameSnapshotDto, String> {
-    let pts: Vec<_> = all_moves.into_iter().map(PointDto::to_point).collect();
-    let mut game = Game::from_moves(&pts)?;
+fn game_snapshot(
+    all_moves: Vec<PointDto>,
+    extra: Option<Vec<ExtraStoneDto>>,
+    ply: usize,
+) -> Result<GameSnapshotDto, String> {
+    let mut game = game_of(all_moves, extra)?;
     game.goto(ply);
     Ok(game.snapshot())
 }
 
 #[tauri::command]
-fn play_move(moves: Vec<PointDto>, x: u8, y: u8) -> Result<GameSnapshotDto, String> {
-    let pts: Vec<_> = moves.into_iter().map(PointDto::to_point).collect();
-    let mut game = Game::from_moves(&pts)?;
-    let p = quintet::board::Point(x, y);
-    if game.is_over() {
-        return Err("the game is over".into());
-    }
-    if !game.is_legal(p) {
-        if game.board().stone(p).is_some() {
-            return Err(format!("{p} is occupied"));
-        }
-        return Err(format!("{p} is forbidden for Black"));
-    }
-    game.play(p);
+fn play_move(
+    moves: Vec<PointDto>,
+    extra: Option<Vec<ExtraStoneDto>>,
+    x: u8,
+    y: u8,
+) -> Result<GameSnapshotDto, String> {
+    let mut game = game_of(moves, extra)?;
+    game.try_play(quintet::board::Point(x, y))?;
     Ok(game.snapshot())
+}
+
+/// The game of `moves` on a board with the `extra` stones before the first
+/// move.
+fn game_of(moves: Vec<PointDto>, extra: Option<Vec<ExtraStoneDto>>) -> Result<Game, String> {
+    let pts: Vec<_> = moves.into_iter().map(PointDto::to_point).collect();
+    let setup: Vec<_> = extra
+        .unwrap_or_default()
+        .into_iter()
+        .map(ExtraStoneDto::to_stone)
+        .collect();
+    Game::from_setup(&setup, &pts)
 }
 
 #[tauri::command]
@@ -214,11 +224,11 @@ fn start_search(
 fn start_mate(
     state: State<'_, AppState>,
     moves: Vec<PointDto>,
+    extra: Option<Vec<ExtraStoneDto>>,
     query: MateQueryDto,
     on_report: Channel<EngineReportDto>,
 ) -> Result<u64, String> {
-    let pts: Vec<_> = moves.into_iter().map(PointDto::to_point).collect();
-    let game = Game::from_moves(&pts)?;
+    let game = game_of(moves, extra)?;
     let job = Job {
         engine: EngineConfig::Mate(query),
         board: game.board().clone(),

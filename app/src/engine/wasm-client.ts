@@ -8,6 +8,7 @@ import type {
   DatabaseSuggestionDto,
   EngineParamDto,
   EngineReportDto,
+  ExtraStoneDto,
   GameSnapshotDto,
   HelloDto,
   PointDto,
@@ -197,18 +198,29 @@ export class WasmEngineClient implements EngineClient {
     return this.call<string>(this.stateWorker, { op: "formatMoves", moves });
   }
 
-  gameSnapshot(allMoves: PointDto[], ply: number): Promise<GameSnapshotDto> {
+  gameSnapshot(
+    allMoves: PointDto[],
+    ply: number,
+    extra: ExtraStoneDto[] = [],
+  ): Promise<GameSnapshotDto> {
     return this.call<GameSnapshotDto>(this.stateWorker, {
       op: "gameSnapshot",
       allMoves,
+      extra,
       ply,
     });
   }
 
-  playMove(moves: PointDto[], x: number, y: number): Promise<GameSnapshotDto> {
+  playMove(
+    moves: PointDto[],
+    x: number,
+    y: number,
+    extra: ExtraStoneDto[] = [],
+  ): Promise<GameSnapshotDto> {
     return this.call<GameSnapshotDto>(this.stateWorker, {
       op: "playMove",
       moves,
+      extra,
       x,
       y,
     });
@@ -251,6 +263,7 @@ export class WasmEngineClient implements EngineClient {
       op: "mate",
       jobId,
       moves: params.moves,
+      extra: params.extra ?? [],
       query: params.query,
     });
     return jobId;

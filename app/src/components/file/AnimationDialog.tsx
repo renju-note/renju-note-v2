@@ -9,11 +9,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { pointToNotation, type PointDto } from "@/engine/types";
+import {
+  pointToNotation,
+  type ExtraStoneDto,
+  type PointDto,
+} from "@/engine/types";
 
 /** The moves an animation is made of, and the range offered first. */
 export interface AnimationSource {
   moves: PointDto[];
+  /** Stones on the board before the first move: the Mate tab's. */
+  extra?: ExtraStoneDto[];
   from: number;
   to: number;
 }
