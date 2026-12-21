@@ -949,6 +949,9 @@ export interface DatabaseQueryDto {
   keywords?: string[];
   offset: number;
   limit: number;
+  /** The page of players wanted. */
+  playerOffset?: number;
+  playerLimit?: number;
 }
 
 /** A player or a tournament whose name holds what was typed. */
@@ -996,6 +999,24 @@ export interface DatabaseSearchDto {
   nextMoves: DatabaseNextMoveDto[];
   /** With a position: the games found that end in it. */
   ended: number;
+  /** The players of the games found. */
+  playerTotal: number;
+  /** The page asked for, the most games first. */
+  players: DatabasePlayerStatsDto[];
+}
+
+/** A player's games among those a search found. */
+export interface DatabasePlayerStatsDto {
+  id: number;
+  name: string;
+  /** The country's abbreviation, or empty. */
+  country: string;
+  games: number;
+  /** The games played with Black. */
+  blackGames: number;
+  wins: number;
+  draws: number;
+  losses: number;
 }
 
 /** One game of the database, its moves ready for the board. */

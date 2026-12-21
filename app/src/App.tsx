@@ -1766,6 +1766,7 @@ export function App() {
                     onLoadGame={(row) => void previewDatabaseGame(row)}
                     previewIndex={databasePreview?.row.index ?? null}
                     onLoadMore={database.loadMore}
+                    onLoadMorePlayers={database.loadMorePlayers}
                   />
                 </TabsContent>
               </Tabs>
