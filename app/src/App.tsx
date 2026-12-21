@@ -202,11 +202,6 @@ export function App() {
    * attacker (`mateLineKey`): Mate mode comes back on a base and attacker
    * that has one. */
   const [mateLines, setMateLines] = useState<Record<string, MateLine>>({});
-  /** The stones added to a position when a mate was found on it, by its
-   * moves (`movesKey`): the Mate tab puts them back on it. */
-  const [savedExtras, setSavedExtras] = useState<
-    Record<string, ExtraStoneDto[]>
-  >({});
   /** The mate line Mate mode walks; `null` outside Mate mode. */
   const [mateLine, setMateLineState] = useState<MateLine | null>(null);
   const mateLineRef = useRef<MateLine | null>(null);
@@ -222,14 +217,17 @@ export function App() {
     null,
   );
   const [mateForm, setMateForm] = useState<MateForm>(DEFAULT_MATE_FORM);
-  /** Stones added to the position in the Mate tab, outside the moves: the
-   * board's snapshots, Solve and Mate mode go by the board with them. They
-   * go when the Mate tab is left, and while there are any the board's moves
-   * stay as they are. */
+  /** Stones added in the Mate tab, outside the moves: one set, kept apart
+   * from the game. In the Mate tab they are on the board, over whatever
+   * position it shows, and the board's snapshots, Solve and Mate mode go by
+   * them; while there are any, the board's moves stay as they are. Other
+   * tabs show the game without them. */
   const [extraStones, setExtraStonesState] = useState<ExtraStoneDto[]>([]);
   const extraStonesRef = useRef<ExtraStoneDto[]>([]);
-  /** The game as it was before the first stone was added, its moves and the
-   * board's place in them: given back when the last one goes. */
+  /** The game as it was before the stones added were put on the board, its
+   * moves and the board's place in them: given back when they are taken
+   * off (the last one cleared, or the Mate tab left). `null` while they are
+   * not on the board. */
   const editReturnRef = useRef<{ moves: PointDto[]; ply: number } | null>(
     null,
   );
@@ -333,14 +331,13 @@ export function App() {
     extraStonesRef.current = extra;
     setExtraStonesState(extra);
   }, []);
-  /** Lets the added stones go without giving the game back: a game loaded
-   * or reset takes the board's place. */
-  const dropExtraStones = useCallback(() => {
+  /** A game loaded or reset takes the board's place: the stones added are
+   * no longer on it, and are put on the new position from the effect
+   * below while in the Mate tab. */
+  const forgetExtraStonesBoard = useCallback(() => {
     editSeqRef.current++;
     editReturnRef.current = null;
-    setExtraStones([]);
-    setPlacing(null);
-  }, [setExtraStones]);
+  }, []);
 
   const setEnginePlays = useCallback(
     (
@@ -846,9 +843,6 @@ export function App() {
             ...lines,
             [mateLineKey(key, report.query.attacker)]: line,
           }));
-          if (extra.length > 0) {
-            setSavedExtras((saved) => ({ ...saved, [movesKey(moves)]: extra }));
-          }
         }
       });
     },
@@ -890,6 +884,24 @@ export function App() {
     },
     [client, setExtraStones],
   );
+
+  /** Takes the stones added off the board, the game back as it was, while
+   * keeping them for the Mate tab's return. */
+  const takeExtraStonesOff = useCallback(async () => {
+    const saved = editReturnRef.current;
+    if (saved === null) return;
+    const seq = ++editSeqRef.current;
+    try {
+      const snapshot = await client.gameSnapshot(saved.moves, saved.ply);
+      if (seq !== editSeqRef.current) return;
+      gameRef.current = snapshot;
+      editReturnRef.current = null;
+      setGame(snapshot);
+      setStatus("");
+    } catch (err) {
+      if (seq === editSeqRef.current) setStatus(errorText(err));
+    }
+  }, [client]);
 
   /** A click on the board while adding stones of `color`: a stone of that
    * colour on an empty point, or taken away from where one was added; on a
@@ -935,7 +947,7 @@ export function App() {
         void mateGoto(line, target);
         return true;
       }
-      if (extraStonesRef.current.length > 0) return false;
+      if (editReturnRef.current !== null) return false;
       const g = gameRef.current;
       if ((kind === "first" || kind === "undo") && !g.canUndo) return false;
       if ((kind === "redo" || kind === "last") && !g.canRedo) return false;
@@ -970,10 +982,9 @@ export function App() {
         setMateRun(null);
         setMateLine(null);
         setMateLines({});
-        setSavedExtras({});
         setMateMode(false);
         mateReturnRef.current = null;
-        dropExtraStones();
+        forgetExtraStonesBoard();
         setStatus(
           next.ply === next.allMoves.length
             ? `loaded ${next.ply} moves (${rec.label})`
@@ -989,7 +1000,7 @@ export function App() {
     },
     [
       client,
-      dropExtraStones,
+      forgetExtraStonesBoard,
       setMateLine,
       setMateMode,
       stopAutoPlay,
@@ -1176,7 +1187,8 @@ export function App() {
   /** The Mate tab's key of the board's position: with the stones added. */
   const currentMateKey = mateKey(game.moves, extraStones);
   /** Stones are added outside Mate mode: the board's moves stay. */
-  const editingPosition = !mateMode && extraStones.length > 0;
+  const editingPosition =
+    tab === "mate" && !mateMode && extraStones.length > 0;
   /** Outside Mate mode, the attacker the Mate tab asks for. */
   const mateAttacker: PlayerDto =
     mateForm.attacker === "auto" ? game.turn : mateForm.attacker;
@@ -1258,32 +1270,35 @@ export function App() {
     game.stones.filter((s) => s.moveNumber === 0).length ===
     extraStones.length;
 
-  // The Mate tab on a position that had stones added when a mate was found
-  // on it: they come back.
+  // The Mate tab with stones added that are not on the board (the tab
+  // entered, or a game loaded): they are put on the position shown. Those
+  // on the game's stones are taken away.
   useEffect(() => {
     if (
       tab !== "mate" ||
       mateMode ||
       thinking !== null ||
-      extraStones.length > 0 ||
+      extraStones.length === 0 ||
       editReturnRef.current !== null ||
       mateExitingRef.current
     ) {
       return;
     }
-    const saved = savedExtras[currentKey];
-    if (saved) void editExtraStones(saved);
-    // `game`: an edit given back reruns it.
-  }, [
-    currentKey,
-    editExtraStones,
-    extraStones.length,
-    game,
-    mateMode,
-    savedExtras,
-    tab,
-    thinking,
-  ]);
+    const taken = gameRef.current.stones;
+    const free = extraStones.filter(
+      (e) => !taken.some((s) => samePoint(s.point, e.point)),
+    );
+    if (free.length < extraStones.length) {
+      const n = extraStones.length - free.length;
+      toast.info(
+        n === 1
+          ? "An added stone was on a stone of the game: it is taken away"
+          : `${n} added stones were on stones of the game: they are taken away`,
+      );
+    }
+    void editExtraStones(free);
+    // `game`: a board given back or loaded reruns it.
+  }, [editExtraStones, extraStones, game, mateMode, tab, thinking]);
 
   // The Mate tab on a position and attacker that has a mate kept: Mate
   // mode on it.
@@ -1403,9 +1418,9 @@ export function App() {
     if (tab === "mate") {
       if (thinkingRef.current?.kind === "mate") void stopSearch();
       setPlacing(null);
-      // The stones added go with the tab, once Mate mode has given the
-      // board back.
-      void exitMateMode().then(() => editExtraStones([]));
+      // The stones added come off the board, kept for the tab's return,
+      // once Mate mode has given the board back.
+      void exitMateMode().then(takeExtraStonesOff);
     }
     if (next !== "database") closeDatabasePreview();
     setTab(next);
@@ -1500,10 +1515,9 @@ export function App() {
     setMateRun(null);
     setMateLine(null);
     setMateLines({});
-    setSavedExtras({});
     setMateMode(false);
     mateReturnRef.current = null;
-    dropExtraStones();
+    forgetExtraStonesBoard();
     setStatus("");
     setGameFile(null);
     setSavedMoves([]);
@@ -1603,7 +1617,7 @@ export function App() {
     } else {
       setAnimationSource({
         moves: game.allMoves,
-        extra: extraStones,
+        extra: editingPosition ? extraStones : [],
         from: 0,
         to: game.allMoves.length,
       });
@@ -1838,14 +1852,8 @@ export function App() {
                           onSelectPlacing: setPlacing,
                           canPlace: canAddStones,
                           extraStones: extraStones.length,
-                          // Cleared, they no longer come back on this
-                          // position.
                           onClearExtraStones: () => {
                             setPlacing(null);
-                            setSavedExtras((saved) => {
-                              const { [currentKey]: _dropped, ...rest } = saved;
-                              return rest;
-                            });
                             void editExtraStones([]);
                           },
                         }
