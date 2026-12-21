@@ -107,13 +107,12 @@ export interface MatePanelProps {
   turn: PlayerDto;
   /** Seconds since the running quintet call started, or `null`. */
   runningSec: number | null;
-  /** The latest call, shown when it was on the board's position. */
+  /** The latest call, when it was on the board's position and attacker. */
   run: MateRun | null;
   /** In Mate mode: the current mate line, shown in the card's place, the
    * moves the board has gone past its base, and whether its moves are
    * numbered from 1 (else on from the game's). */
   line: { line: MateLine; step: number; fromOne: boolean } | null;
-  currentKey: string;
   /** Outside Mate mode: the stones added to the position. */
   extraStones: ExtraStoneDto[];
 }
@@ -127,20 +126,17 @@ export function MatePanel({
   runningSec,
   run,
   line,
-  currentKey,
   extraStones,
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
 
-  // The line: the current mate line in Mate mode, or else the latest call
-  // if it was on the board's position.
-  // The moves shown: the current mate line in Mate mode, or else the mate
-  // found on the board's position.
+  // The line and the moves: the current mate line in Mate mode, or else
+  // the latest call's.
   const summary =
     line !== null ? (
       <RunSummary run={line.line.run} mate={line.line.path} />
     ) : (
-      run !== null && run.movesKey === currentKey && <RunSummary run={run} />
+      run !== null && <RunSummary run={run} />
     );
   const moves =
     line !== null
@@ -150,9 +146,7 @@ export function MatePanel({
           firstPly: line.fromOne ? 1 : firstPlyOf(line.line.run),
           step: line.step,
         }
-      : run !== null &&
-          run.movesKey === currentKey &&
-          run.answer.status === "found"
+      : run !== null && run.answer.status === "found"
         ? {
             path: run.answer.path,
             attacker: run.query.attacker,
