@@ -765,8 +765,8 @@ export function BoardControls({
 /** A stone with a pen's tip on it: adding stones of its colour. */
 function StonePenIcon({ color }: { color: PlayerDto }) {
   return (
-    <span aria-hidden className="relative inline-flex size-5 shrink-0">
-      <Stone color={color} className="absolute bottom-0 left-0 size-3.5" />
+    <span aria-hidden className="relative inline-flex size-5.5 shrink-0">
+      <Stone color={color} className="absolute bottom-0 left-0 size-4.5" />
       {/* The pen from the upper right, its tip on the stone; its own outline
           in the button's colour keeps it apart from the stone under it. */}
       <Pencil className="absolute top-0 right-0 size-3.5! fill-background stroke-[2.5] text-foreground [paint-order:stroke]" />
