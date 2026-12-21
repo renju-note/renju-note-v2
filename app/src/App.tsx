@@ -1713,6 +1713,11 @@ export function App() {
                           placing,
                           onSelectPlacing: setPlacing,
                           canPlace: canAddStones,
+                          extraStones: extraStones.length,
+                          onClearExtraStones: () => {
+                            setPlacing(null);
+                            void editExtraStones([]);
+                          },
                         }
                       : null
                   }
@@ -1864,14 +1869,6 @@ export function App() {
                     }
                     currentKey={currentMateKey}
                     extraStones={mateMode ? [] : extraStones}
-                    onClearExtraStones={
-                      thinking === null
-                        ? () => {
-                            setPlacing(null);
-                            void editExtraStones([]);
-                          }
-                        : undefined
-                    }
                   />
                 </TabsContent>
 

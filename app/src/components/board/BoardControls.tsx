@@ -16,7 +16,7 @@ import {
   ListOrdered,
   PanelLeft,
   PanelRight,
-  Pencil,
+  Eraser,
   type LucideIcon,
   Play,
   Route,
@@ -26,7 +26,17 @@ import {
   Target,
   X,
 } from "lucide-react";
-import { Stone } from "@/components/database/Stone";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import {
@@ -108,6 +118,10 @@ export interface MateControls {
   onSelectPlacing: (placing: PlayerDto | null) => void;
   /** Stones can be added now: nothing runs. */
   canPlace: boolean;
+  /** The stones added to the position. */
+  extraStones: number;
+  /** Takes them all away. */
+  onClearExtraStones: () => void;
 }
 
 /** In the Database tab, in Start's and the overlay's places. */
@@ -662,6 +676,13 @@ export function BoardControls({
               </div>
             ) : mate !== null && mateLine === null ? (
               <div className="flex items-center gap-1">
+                {mate.extraStones > 0 && (
+                  <ClearExtraStonesButton
+                    count={mate.extraStones}
+                    disabled={!mate.canPlace}
+                    onClear={mate.onClearExtraStones}
+                  />
+                )}
                 {(["black", "white"] as const).map((color) => {
                   const on = mate.placing === color;
                   const name = color === "black" ? "Black" : "White";
@@ -762,15 +783,92 @@ export function BoardControls({
   );
 }
 
-/** A stone with a pen's tip on it: adding stones of its colour. */
+/** A stone with a pen's tip on it: adding stones of its colour. Drawn in
+ * lucide's 24-unit square and stroke, to sit among its icons. */
 function StonePenIcon({ color }: { color: PlayerDto }) {
+  // lucide's pencil, scaled to 0.55 and moved so that its tip rests on the
+  // stone; its stroke widened back to the icons' 2.
+  const pencil = (
+    <>
+      <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+      <path d="m15 5 4 4" />
+    </>
+  );
   return (
-    <span aria-hidden className="relative inline-flex size-5.5 shrink-0">
-      <Stone color={color} className="absolute bottom-0 left-0 size-4.5" />
-      {/* The pen from the upper right, its tip on the stone; its own outline
-          in the button's colour keeps it apart from the stone under it. */}
-      <Pencil className="absolute top-0 right-0 size-3.5! fill-background stroke-[2.5] text-foreground [paint-order:stroke]" />
-    </span>
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle
+        cx={9}
+        cy={15}
+        r={7.5}
+        fill={color === "black" ? "currentColor" : "none"}
+        fillOpacity={0.8}
+      />
+      <g transform="translate(10.3 0.5) scale(0.55)" strokeWidth={2 / 0.55}>
+        {/* A halo in the button's colour keeps the pen apart from the
+            stone under it. */}
+        <g stroke="var(--background)" strokeWidth={5.5 / 0.55}>
+          {pencil}
+        </g>
+        <g fill="var(--background)">{pencil}</g>
+      </g>
+    </svg>
+  );
+}
+
+/** Takes the stones added to the position away, once confirmed. */
+function ClearExtraStonesButton({
+  count,
+  disabled,
+  onClear,
+}: {
+  count: number;
+  disabled: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <AlertDialog>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* A span keeps the tooltip while the button is disabled. */}
+          <span className="flex">
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Clear the added stones"
+                disabled={disabled}
+              >
+                <Eraser />
+              </Button>
+            </AlertDialogTrigger>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>Clear the added stones</TooltipContent>
+      </Tooltip>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Clear the added stones?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {count === 1
+              ? "The stone added to the position is taken away"
+              : `The ${count} stones added to the position are taken away`}
+            , and the moves can be walked again.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onClear}>Clear</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

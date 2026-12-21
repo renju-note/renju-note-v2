@@ -1,6 +1,4 @@
 import { useEffect, useRef } from "react";
-import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Stone } from "@/components/database/Stone";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -117,8 +115,6 @@ export interface MatePanelProps {
   currentKey: string;
   /** Outside Mate mode: the stones added to the position. */
   extraStones: ExtraStoneDto[];
-  /** Takes the added stones away; not given while the solver runs. */
-  onClearExtraStones?: () => void;
 }
 
 /** The Mate tab: the latest answer in one line, and under it the mate's
@@ -132,7 +128,6 @@ export function MatePanel({
   line,
   currentKey,
   extraStones,
-  onClearExtraStones,
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
 
@@ -169,10 +164,7 @@ export function MatePanel({
   return (
     <div className="flex flex-col gap-3">
       {extraStones.length > 0 && (
-        <ExtraStonesLine
-          stones={extraStones}
-          onClear={onClearExtraStones}
-        />
+        <ExtraStonesLine stones={extraStones} />
       )}
       {summary}
       {runningSec !== null && (
@@ -188,18 +180,13 @@ export function MatePanel({
   );
 }
 
-/** The stones added to the position, counted by colour, and their Clear. */
-function ExtraStonesLine({
-  stones,
-  onClear,
-}: {
-  stones: ExtraStoneDto[];
-  onClear: (() => void) | undefined;
-}) {
+/** The stones added to the position, counted by colour. They are cleared
+ * from the toolbar. */
+function ExtraStonesLine({ stones }: { stones: ExtraStoneDto[] }) {
   const count = (color: PlayerDto) =>
     stones.filter((s) => s.player === color).length;
   return (
-    <div className="flex items-center gap-3 rounded-md border bg-muted/40 py-1 pr-1 pl-3 text-sm">
+    <div className="flex h-9 items-center gap-3 rounded-md border bg-muted/40 px-3 text-sm">
       <span className="font-medium">Added stones</span>
       {(["black", "white"] as const).map((color) => (
         <span key={color} className="flex items-center gap-1 tabular-nums">
@@ -210,16 +197,6 @@ function ExtraStonesLine({
       <span className="min-w-0 truncate text-muted-foreground">
         Moves are locked until they are cleared
       </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="ml-auto h-7 shrink-0"
-        disabled={onClear === undefined}
-        onClick={onClear}
-      >
-        <X />
-        Clear
-      </Button>
     </div>
   );
 }
