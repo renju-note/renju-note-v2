@@ -16,6 +16,7 @@ import type {
   RecordDto,
   StartupArgsDto,
 } from "./types";
+import type { Notebook } from "../lib/notebook";
 
 export interface SearchParams {
   moves: PointDto[];
@@ -40,6 +41,10 @@ export interface EngineClient {
   listEngineParams(): Promise<EngineParamDto[]>;
   parseRecords(text: string): Promise<RecordDto[]>;
   formatMoves(moves: PointDto[]): Promise<string>;
+  /** Reads a notebook file's text; the error says what is wrong with it. */
+  parseNotebook(text: string): Promise<Notebook>;
+  /** A notebook file's text. */
+  formatNotebook(notebook: Notebook): Promise<string>;
   /** The game of `allMoves` at `ply`, with `setup` when given. */
   gameSnapshot(
     allMoves: PointDto[],

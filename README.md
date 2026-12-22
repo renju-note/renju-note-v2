@@ -11,6 +11,7 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 - **Browser**: two WebAssembly modules in Web Workers, the GUI's own (`crates/wasm`) and the engine's.
 - **`crates/protocol`**: piskvork's pieces and its `QAI` extension, the JSON lines (`MESSAGE QAI <json>`) through which an engine reports its analysis. A manager that never sends `QAI HELLO` sees a plain piskvork engine.
 - **`crates/app-core`**: the game, records and quintet calls the frontend uses.
+- **Notebook file** (`crates/app-core/src/notebook.rs`): the JSON format for a game with its metadata and, by position, comments, engine results and mates. Its [JSON Schema](app/public/schemas/notebook-v1.schema.json) is generated from the Rust types; after changing them, update it with `UPDATE_SCHEMA=1 cargo test -p quintet-ai-app-core schema`.
 
 ## Installing
 

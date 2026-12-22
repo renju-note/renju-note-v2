@@ -9,6 +9,7 @@
 pub mod database;
 pub mod game;
 pub mod mate;
+pub mod notebook;
 pub mod protocol;
 pub mod record;
 

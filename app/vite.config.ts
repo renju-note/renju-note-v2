@@ -42,6 +42,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,wasm,svg,png,ico}"],
+        // The notebook file's schema is a page of its own, not the app's.
+        navigateFallbackDenylist: [/^\/schemas\//],
         // The engine's WebAssembly module is a few MB.
         maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
       },

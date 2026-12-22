@@ -17,6 +17,7 @@ import type {
   StartupArgsDto,
 } from "./types";
 import { NO_SETUP } from "./types";
+import type { Notebook } from "../lib/notebook";
 
 const DATABASE_FILTERS = [
   { name: "RIF database", extensions: ["rif", "gz"] },
@@ -123,6 +124,14 @@ export class TauriEngineClient implements EngineClient {
 
   formatMoves(moves: PointDto[]): Promise<string> {
     return invoke<string>("format_moves", { moves });
+  }
+
+  parseNotebook(text: string): Promise<Notebook> {
+    return invoke<Notebook>("parse_notebook", { text });
+  }
+
+  formatNotebook(notebook: Notebook): Promise<string> {
+    return invoke<string>("format_notebook", { notebook });
   }
 
   gameSnapshot(

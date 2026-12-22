@@ -2,6 +2,8 @@ declare module "*/wasm-pkg/quintet_ai_wasm" {
   export default function init(): Promise<unknown>;
   export function parse_records(text: string): string;
   export function format_moves(moves_json: string): string;
+  export function parse_notebook(text: string): string;
+  export function format_notebook(notebook_json: string): string;
   export function game_snapshot(
     all_moves_json: string,
     setup_json: string,

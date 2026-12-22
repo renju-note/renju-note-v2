@@ -15,6 +15,7 @@ use quintet_ai_app_core::database::{
 };
 use quintet_ai_app_core::game::Game;
 use quintet_ai_app_core::mate::MateQueryDto;
+use quintet_ai_app_core::notebook::{self, Notebook};
 use quintet_ai_app_core::protocol::{
     EngineParamDto, EngineReportDto, GameSnapshotDto, ParamOverrides, PointDto, PresetDto, SetupDto,
 };
@@ -72,6 +73,8 @@ pub fn run() {
             list_engine_params,
             parse_records,
             format_moves,
+            parse_notebook,
+            format_notebook,
             game_snapshot,
             play_move,
             open_file,
@@ -114,6 +117,16 @@ fn parse_records(text: String) -> Vec<Record> {
 #[tauri::command]
 fn format_moves(moves: Vec<PointDto>) -> String {
     record::format(&points(moves))
+}
+
+#[tauri::command]
+fn parse_notebook(text: String) -> Result<Notebook, String> {
+    notebook::parse(&text)
+}
+
+#[tauri::command]
+fn format_notebook(notebook: Notebook) -> Result<String, String> {
+    notebook::format(notebook)
 }
 
 #[tauri::command]
