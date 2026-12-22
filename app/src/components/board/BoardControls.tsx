@@ -894,7 +894,7 @@ function ClearExtraStonesButton({
 }
 
 /** The tab switcher of portrait, where the tab bar is hidden: the current
- * tab's icon and name on a grey trigger, opening the list of tabs. It keeps
+ * tab's icon and name on a round grey trigger, opening the list of tabs. It keeps
  * to its column, clear of the button at the toolbar's centre: the narrowest
  * phones drop the icon, and a name still too long is cut short. */
 function TabMenu({ tabs }: { tabs: TabControls }) {
@@ -907,7 +907,7 @@ function TabMenu({ tabs }: { tabs: TabControls }) {
         <NavigationMenuItem className="min-w-0">
           <NavigationMenuTrigger
             aria-label={`Tab: ${current.label}`}
-            className="max-w-full gap-1.5 rounded-md bg-secondary pr-2 pl-2.5 text-secondary-foreground hover:bg-secondary/80 focus:bg-secondary/80 data-[state=open]:bg-secondary/80 data-[state=open]:hover:bg-secondary/80 data-[state=open]:focus:bg-secondary/80 @max-[22rem]:pl-2 [&>svg]:shrink-0 [&>svg:last-child]:ml-0"
+            className="max-w-full gap-1.5 rounded-full bg-secondary pr-2 pl-2.5 text-secondary-foreground hover:bg-secondary/80 focus:bg-secondary/80 data-[state=open]:bg-secondary/80 data-[state=open]:hover:bg-secondary/80 data-[state=open]:focus:bg-secondary/80 @max-[22rem]:pl-2 [&>svg]:shrink-0 [&>svg:last-child]:ml-0"
           >
             <Icon className="size-4 @max-[22rem]:hidden" />
             <span className="truncate">{current.label}</span>
