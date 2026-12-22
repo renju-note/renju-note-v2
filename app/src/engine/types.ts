@@ -285,7 +285,11 @@ const SHOWN_PRESETS: {
   label?: string;
   summary?: string;
 }[] = [
-  { engineName: "analyze", summary: "Analysis: searches until stopped" },
+  {
+    engineName: "analyze",
+    label: "∞",
+    summary: "Analysis: searches until stopped",
+  },
   {
     engineName: "measure",
     name: "2s",

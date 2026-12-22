@@ -35,7 +35,7 @@ export function PresetBar({
   onSelectCustom,
 }: PresetBarProps) {
   return (
-    <div className="flex items-center gap-2 max-sm:gap-1.5">
+    <div className="flex items-center gap-2 max-sm:gap-1">
       <Segmented
         aria-label="Time control"
         items={presets.map((p) => ({
@@ -51,11 +51,10 @@ export function PresetBar({
       />
       <label
         title="Read every candidate's exact value, not only the best move's"
-        // Below sm the row is short: the name goes under the switch.
-        className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground max-sm:flex-col max-sm:gap-0.5 max-sm:text-[10px] max-sm:leading-none"
+        className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground max-sm:gap-0.5 max-sm:text-xs"
       >
+        Multi PV
         <Switch checked={multipv} onCheckedChange={onMultipvChange} />
-        multipv
       </label>
       <Tooltip>
         <TooltipTrigger asChild>
