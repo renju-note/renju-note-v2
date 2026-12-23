@@ -973,8 +973,11 @@ export function App() {
   // Keyboard navigation shortcuts.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      // A select (`ui/select.tsx`), closed or open.
+      if (target?.closest?.("[role=combobox],[role=listbox]")) return;
       // A game found is shown over the board: the board stays as it is.
       if (databasePreviewRef.current) {
         if (e.key === "Escape") closeDatabasePreview();
