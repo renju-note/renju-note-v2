@@ -1596,7 +1596,17 @@ export function App() {
                   onToggleVariations={() => setShowVariations((v) => !v)}
                   onSelectBoardColor={setBoardColor}
                   onStartAuto={startEngine}
-                  notebook={tab === "notebook"}
+                  notebook={
+                    tab === "notebook"
+                      ? {
+                          onMate: () => {
+                            mate.solveOnEntry();
+                            changeTab("mate");
+                          },
+                          onDatabase: () => changeTab("database"),
+                        }
+                      : null
+                  }
                   onStopAuto={stopAutoPlay}
                   onPlayNow={() => {
                     if (playNowMove) void applyPlayMove(playNowMove);

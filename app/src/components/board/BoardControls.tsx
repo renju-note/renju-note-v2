@@ -20,7 +20,6 @@ import {
   Eraser,
   type LucideIcon,
   Play,
-  Rocket,
   Route,
   SkipBack,
   SkipForward,
@@ -156,6 +155,14 @@ export interface DatabaseControls {
   onOpenPreview: () => void;
 }
 
+/** In the Notebook tab, in Start's place: buttons to the other tabs, the
+ * Engine one being Start. */
+export interface NotebookControls {
+  /** Goes to the Mate tab and solves the board's position there. */
+  onMate: () => void;
+  onDatabase: () => void;
+}
+
 /** Mate mode: the arrows walk the current mate line from its base, and
  * Clear takes Solve's place. */
 export interface MateLineControls {
@@ -207,9 +214,9 @@ export interface BoardControlsProps {
   /** In the Database tab: Top Move (plays the next move played most) takes
    * Start's place, and the next moves' toggle the overlay menu's. */
   database: DatabaseControls | null;
-  /** In the Notebook tab: Start is Engine, which starts it in the Engine tab,
-   * and there is no overlay menu, the engine being unused there. */
-  notebook: boolean;
+  /** In the Notebook tab: buttons to the other tabs take Start's place, and
+   * there is no overlay menu, the engine being unused there. */
+  notebook: NotebookControls | null;
   /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
   /** The colours the engine plays after Start (not set to Manual). */
@@ -633,6 +640,28 @@ export function BoardControls({
                 : `Play the next move played most: ${database.mostPlayed}`}
             </TooltipContent>
           </Tooltip>
+        ) : notebook !== null ? (
+          <div className="grid grid-cols-3 gap-1">
+            <OpenTabButton
+              tab="engine"
+              besideTabMenu={tabs !== null}
+              tooltip={startTooltip}
+              disabled={!engineSides[0] && !engineSides[1]}
+              onClick={onStartAuto}
+            />
+            <OpenTabButton
+              tab="mate"
+              besideTabMenu={tabs !== null}
+              tooltip="Look for a mate with the Mate tab's settings"
+              onClick={notebook.onMate}
+            />
+            <OpenTabButton
+              tab="database"
+              besideTabMenu={tabs !== null}
+              tooltip="Look the position up in the database"
+              onClick={notebook.onDatabase}
+            />
+          </div>
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -643,8 +672,8 @@ export function BoardControls({
                   disabled={!engineSides[0] && !engineSides[1]}
                   onClick={onStartAuto}
                 >
-                  {notebook ? <Rocket /> : <Play />}
-                  {notebook ? "Engine" : "Start"}
+                  <Play />
+                  Start
                 </Button>
               </span>
             </TooltipTrigger>
@@ -759,7 +788,7 @@ export function BoardControls({
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-            ) : notebook ? null : (
+            ) : notebook !== null ? null : (
               <DropdownMenu>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -799,6 +828,51 @@ export function BoardControls({
         </div>
       </div>
     </div>
+  );
+}
+
+/** In the Notebook tab, a button to another tab, with the tab's icon and
+ * name; the icon alone where the toolbar is narrow. */
+function OpenTabButton({
+  tab,
+  besideTabMenu,
+  tooltip,
+  disabled,
+  onClick,
+}: {
+  tab: Exclude<TabId, "notebook">;
+  /** The tab menu is in the row too, and needs room for its label. */
+  besideTabMenu: boolean;
+  tooltip: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  const { label, icon: Icon } = TABS.find((t) => t.id === tab)!;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* A span keeps the tooltip while the button is disabled. */}
+        <span className="flex">
+          <Button
+            variant="outline"
+            className={cn("w-9", besideTabMenu ? "@min-[38rem]:w-28" : "@md:w-28")}
+            disabled={disabled}
+            onClick={onClick}
+          >
+            <Icon />
+            <span
+              className={cn(
+                "sr-only",
+                besideTabMenu ? "@min-[38rem]:not-sr-only" : "@md:not-sr-only",
+              )}
+            >
+              {label}
+            </span>
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
   );
 }
 
