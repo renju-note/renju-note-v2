@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
+import { CommentInput } from "@/components/notebook/CommentInput";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
-import { Textarea } from "@/components/ui/textarea";
 import {
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -18,10 +18,10 @@ const RESULTS: { value: Result; label: string; hint: string }[] = [
   { value: "unknown", label: "?", hint: "Unknown" },
 ];
 
+/** The texts after the result. */
 const TEXTS = [
   { key: "tournament", label: "Tournament" },
   { key: "round", label: "Round" },
-  { key: "date", label: "Date" },
   { key: "rule", label: "Rule" },
   { key: "opening", label: "Opening" },
 ] as const;
@@ -58,6 +58,23 @@ export function GameInfo({
       ...game,
       [color]: name === "" ? undefined : { ...game[color], name },
     });
+  const textField = (
+    key: "date" | (typeof TEXTS)[number]["key"],
+    label: string,
+  ) => (
+    <Field key={key} label={label}>
+      {(id) => (
+        <Input
+          id={id}
+          className="text-foreground"
+          value={game[key] ?? ""}
+          onChange={(e) =>
+            onChange({ ...game, [key]: e.target.value || undefined })
+          }
+        />
+      )}
+    </Field>
+  );
   return (
     <TraceCollapsible
       open={open}
@@ -84,20 +101,7 @@ export function GameInfo({
               )}
             </Field>
           ))}
-          {TEXTS.map(({ key, label }) => (
-            <Field key={key} label={label}>
-              {(id) => (
-                <Input
-                  id={id}
-                  className="text-foreground"
-                  value={game[key] ?? ""}
-                  onChange={(e) =>
-                    onChange({ ...game, [key]: e.target.value || undefined })
-                  }
-                />
-              )}
-            </Field>
-          ))}
+          {textField("date", "Date")}
           <div className="flex flex-col gap-1 text-xs">
             Result
             <Segmented
@@ -108,12 +112,12 @@ export function GameInfo({
               onValueChange={(result) => onChange({ ...game, result })}
             />
           </div>
+          {TEXTS.map(({ key, label }) => textField(key, label))}
           <div className="col-span-2">
             <Field label="Note">
               {(id) => (
-                <Textarea
+                <CommentInput
                   id={id}
-                  className="text-foreground"
                   value={game.note ?? ""}
                   onChange={(e) =>
                     onChange({ ...game, note: e.target.value || undefined })

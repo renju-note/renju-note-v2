@@ -495,6 +495,33 @@ export function useMate({
     });
   }, [gameRef, keepLine, query, startMateCall]);
 
+  /** Solve is to start once the Mate tab is entered (`solveOnEntry`). */
+  const solvePendingRef = useRef(false);
+
+  /** Has the Mate tab, entered next, start Solve on the board's position. */
+  const solveOnEntry = useCallback(() => {
+    solvePendingRef.current = true;
+  }, []);
+
+  // The Mate tab entered to solve: once the stones added are on the board,
+  // unless Mate mode comes back on a mate kept, or Solve is off.
+  useEffect(() => {
+    if (!solvePendingRef.current || !active || busy || !boardHasExtras) return;
+    solvePendingRef.current = false;
+    if (mode || lines[mateLineKey(currentKey, attacker)]) return;
+    if (solveBlocked === null) solve();
+  }, [
+    active,
+    attacker,
+    boardHasExtras,
+    busy,
+    currentKey,
+    lines,
+    mode,
+    solve,
+    solveBlocked,
+  ]);
+
   /** A new attacker: Mate mode on another one ends, and comes back on the
    * one chosen if a mate is kept for it. On the same one (Auto and its
    * colour), it stays as it is. */
@@ -668,6 +695,7 @@ export function useMate({
   /** Leaving the Mate tab: the solver stops, Mate mode ends and the stones
    * added come off the board, kept for the tab's return. */
   const leave = useCallback(() => {
+    solvePendingRef.current = false;
     if (thinkingRef.current?.kind === "mate") void stopSearch();
     setPlacing(null);
     void exitMode().then(takeExtraStonesOff);
@@ -718,6 +746,7 @@ export function useMate({
     solveBlocked,
     solving: thinking?.kind === "mate",
     solve,
+    solveOnEntry,
     selectAttacker,
     clearLine,
     clearExtraStones,

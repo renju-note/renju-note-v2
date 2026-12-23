@@ -14,9 +14,9 @@ import {
   MessageSquareText,
   RotateCcw,
   Save,
-  Trash2,
 } from "lucide-react";
 import { GameInfo } from "@/components/notebook/GameInfo";
+import { MoveMenu } from "@/components/notebook/MoveMenu";
 import { PositionNotes } from "@/components/notebook/PositionNotes";
 import { ConfirmButton } from "@/components/notebook/ConfirmButton";
 import { Stone } from "@/components/database/Stone";
@@ -71,6 +71,8 @@ export interface NotebookPanelProps {
   data: NotebookData;
   onChangeGame: (game: NotebookGame) => void;
   onChangeComment: (moves: PointDto[], comment: string) => void;
+  /** Analyses the position of `moves` in the Engine tab. */
+  onAnalyze: (moves: PointDto[]) => void;
   /** Shows a mate kept for a position of the game in the Mate tab. */
   onShowMate: (line: MateLine) => void;
   onSelectMoves: (moves: PointDto[]) => void;
@@ -105,6 +107,7 @@ export function NotebookPanel({
   data,
   onChangeGame,
   onChangeComment,
+  onAnalyze,
   onShowMate,
   onSelectMoves,
   onSetMainLine,
@@ -258,32 +261,19 @@ export function NotebookPanel({
                 onSelect={() => onSelectMoves(at)}
                 position={position}
                 onChangeComment={(comment) => onChangeComment(at, comment)}
+                onAnalyze={() => onAnalyze(at)}
                 onShowMate={(mate) => onShowMate(mateLineOf(at, mate))}
                 hasLine={(l) => hasMoves(data, [...at, ...l.map(parsePoint)])}
                 onAddLine={(l) => onAddVariation(at, l.map(parsePoint))}
                 actions={
-                  openKey === key &&
                   i > 0 && (
-                    <div className="flex items-center gap-1.5">
-                      {!main && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onSetMainLine(at)}
-                        >
-                          Make main line
-                        </Button>
-                      )}
-                      <ConfirmButton
-                        icon={<Trash2 />}
-                        label="Delete"
-                        tooltip="Delete this move and those after it"
-                        title="Delete the moves from here?"
-                        description="This move, every move and variation after it, and their comments, engine results and mates are deleted."
-                        asks={hasNotesFrom(data, at)}
-                        onConfirm={() => onDeleteMoves(at)}
-                      />
-                    </div>
+                    <MoveMenu
+                      onSetMainLine={
+                        main ? undefined : () => onSetMainLine(at)
+                      }
+                      asksToDelete={() => hasNotesFrom(data, at)}
+                      onDelete={() => onDeleteMoves(at)}
+                    />
                   )
                 }
               />
@@ -355,6 +345,7 @@ interface NotebookRowProps {
   onSelect: () => void;
   position: NotebookPosition | undefined;
   onChangeComment: (comment: string) => void;
+  onAnalyze: () => void;
   onShowMate: (mate: NotebookMate) => void;
   hasLine: (line: NotebookPoint[]) => boolean;
   onAddLine: (line: NotebookPoint[]) => void;
@@ -374,6 +365,7 @@ function NotebookRow({
   onSelect,
   position,
   onChangeComment,
+  onAnalyze,
   onShowMate,
   hasLine,
   onAddLine,
@@ -427,6 +419,7 @@ function NotebookRow({
           ply={ply}
           position={position}
           onChangeComment={onChangeComment}
+          onAnalyze={onAnalyze}
           onShowMate={onShowMate}
           hasLine={hasLine}
           onAddLine={onAddLine}

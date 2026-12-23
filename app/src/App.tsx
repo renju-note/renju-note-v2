@@ -1328,6 +1328,14 @@ export function App() {
     });
   };
 
+  /** Starts the engine on the position after `moves`, in the Engine tab. */
+  const analyzePosition = async (moves: PointDto[]) => {
+    await showMoves(moves);
+    // With both colours set to Manual there is no engine to start.
+    if (engineSides[0] || engineSides[1]) startEngine();
+    else changeTab("engine");
+  };
+
   /** Shows a mate kept for a position of the game in the Mate tab. */
   const showMate = async (line: MateLine) => {
     await showMoves(line.baseMoves);
@@ -1588,7 +1596,17 @@ export function App() {
                   onToggleVariations={() => setShowVariations((v) => !v)}
                   onSelectBoardColor={setBoardColor}
                   onStartAuto={startEngine}
-                  notebook={tab === "notebook"}
+                  notebook={
+                    tab === "notebook"
+                      ? {
+                          onMate: () => {
+                            mate.solveOnEntry();
+                            changeTab("mate");
+                          },
+                          onDatabase: () => changeTab("database"),
+                        }
+                      : null
+                  }
                   onStopAuto={stopAutoPlay}
                   onPlayNow={() => {
                     if (playNowMove) void applyPlayMove(playNowMove);
@@ -1630,6 +1648,7 @@ export function App() {
                     data={notebook.data}
                     onChangeGame={notebook.setGame}
                     onChangeComment={notebook.setComment}
+                    onAnalyze={(moves) => void analyzePosition(moves)}
                     onShowMate={(line) => void showMate(line)}
                     onSelectMoves={(moves) => void showMoves(moves)}
                     onSetMainLine={handleSetMainLine}

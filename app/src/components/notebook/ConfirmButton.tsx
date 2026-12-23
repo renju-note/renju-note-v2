@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/tooltip";
 
 /** An icon button whose action discards something: it asks in a dialog
- * first, unless `asks` is false. */
+ * first. */
 export function ConfirmButton({
   icon,
   label,
@@ -26,7 +26,6 @@ export function ConfirmButton({
   title,
   description,
   disabled,
-  asks = true,
   onConfirm,
 }: {
   icon: ReactNode;
@@ -37,7 +36,6 @@ export function ConfirmButton({
   title: string;
   description: string;
   disabled?: boolean;
-  asks?: boolean;
   onConfirm: () => void;
 }) {
   const button = (
@@ -46,7 +44,6 @@ export function ConfirmButton({
       size="icon"
       aria-label={label}
       disabled={disabled}
-      onClick={asks ? undefined : onConfirm}
     >
       {icon}
     </Button>
@@ -57,25 +54,44 @@ export function ConfirmButton({
         <TooltipTrigger asChild>
           {/* A span keeps the tooltip while the button is disabled. */}
           <span className="flex">
-            {asks ? (
-              <AlertDialogTrigger asChild>{button}</AlertDialogTrigger>
-            ) : (
-              button
-            )}
+            <AlertDialogTrigger asChild>{button}</AlertDialogTrigger>
           </span>
         </TooltipTrigger>
         <TooltipContent>{tooltip}</TooltipContent>
       </Tooltip>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{label}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+      <ConfirmContent
+        label={label}
+        title={title}
+        description={description}
+        onConfirm={onConfirm}
+      />
     </AlertDialog>
+  );
+}
+
+/** The dialog that asks, within an `AlertDialog`. */
+export function ConfirmContent({
+  label,
+  title,
+  description,
+  onConfirm,
+}: {
+  /** Names the button that goes ahead. */
+  label: string;
+  title: string;
+  description: string;
+  onConfirm: () => void;
+}) {
+  return (
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{title}</AlertDialogTitle>
+        <AlertDialogDescription>{description}</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogAction onClick={onConfirm}>{label}</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
   );
 }

@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
+import { GitBranch, Goal, Rocket } from "lucide-react";
+import { ActionMenu } from "@/components/notebook/ActionMenu";
+import { CommentInput } from "@/components/notebook/CommentInput";
 import { Stone } from "@/components/database/Stone";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/ui/card";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { formatWinRate, solveModeLabel } from "@/engine/types";
 import {
   blackWinRate,
@@ -18,6 +21,7 @@ export function PositionNotes({
   ply,
   position,
   onChangeComment,
+  onAnalyze,
   onShowMate,
   hasLine,
   onAddLine,
@@ -26,6 +30,8 @@ export function PositionNotes({
   ply: number;
   position: NotebookPosition | undefined;
   onChangeComment: (comment: string) => void;
+  /** Analyses the position in the Engine tab. */
+  onAnalyze: () => void;
   /** Shows a mate in the Mate tab. */
   onShowMate: (mate: NotebookMate) => void;
   /** Whether a line from the position is among the game's variations. */
@@ -36,31 +42,38 @@ export function PositionNotes({
   actions?: ReactNode;
 }) {
   const addLine = (line: NotebookPoint[]) => (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={hasLine(line)}
-      onClick={() => onAddLine(line)}
-    >
-      Add as variation
-    </Button>
+    <ActionMenu label="Result actions" variant="ghost">
+      <DropdownMenuItem
+        disabled={hasLine(line)}
+        onSelect={() => onAddLine(line)}
+      >
+        <GitBranch />
+        Add as variation
+      </DropdownMenuItem>
+    </ActionMenu>
   );
   return (
     // Room for the comment's focus ring, which the fold clips.
     <div className="flex flex-col gap-3 p-1 text-xs">
-      <Textarea
-        aria-label="Comment"
-        className="text-foreground"
-        placeholder="Comment"
-        value={position?.comment ?? ""}
-        onChange={(e) => onChangeComment(e.target.value)}
-      />
+      <div className="flex items-start gap-1.5">
+        <CommentInput
+          aria-label="Comment"
+          placeholder="Comment"
+          value={position?.comment ?? ""}
+          onChange={(e) => onChangeComment(e.target.value)}
+        />
+        {/* As high as the comment's first line, to be centered on it. */}
+        {actions && (
+          <div className="flex h-10.5 items-center md:h-9.5">{actions}</div>
+        )}
+      </div>
       {position?.analyses?.map((a) => (
         <AnalysisNote
           key={`${a.engine.name} ${a.engine.version}`}
           analysis={a}
           ply={ply}
-          action={a.pv.length > 0 && addLine(a.pv)}
+          onAnalyze={onAnalyze}
+          menu={a.pv.length > 0 && addLine(a.pv)}
         />
       ))}
       {position?.mates?.map((m, i) => (
@@ -69,15 +82,47 @@ export function PositionNotes({
           mate={m}
           onShow={() => onShowMate(m)}
           // Only a mate that can be played from the position is a variation.
-          action={
+          menu={
             m.attacker === turnAt(ply) &&
             m.addedStones.black.length + m.addedStones.white.length === 0 &&
             addLine(m.line)
           }
         />
       ))}
-      {actions}
     </div>
+  );
+}
+
+/** One result, an engine's or a mate: a click anywhere but on the menu
+ * opens it. */
+function ResultCard({
+  label,
+  title,
+  onOpen,
+  menu,
+  children,
+}: {
+  /** What a click does. */
+  label: string;
+  title?: string;
+  onOpen: () => void;
+  /** At the top right. */
+  menu: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="relative min-w-0 flex-row items-start gap-2 rounded-md p-3 text-muted-foreground shadow-none transition-colors has-[>button:hover]:bg-accent">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
+      {/* Over the whole card but the menu, which cannot be within it. */}
+      <button
+        type="button"
+        aria-label={label}
+        title={title}
+        className="absolute inset-0 cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        onClick={onOpen}
+      />
+      {menu && <div className="relative -mt-1.5 -mr-1.5 flex">{menu}</div>}
+    </Card>
   );
 }
 
@@ -100,11 +145,13 @@ function evaluationText(a: NotebookAnalysis, ply: number): string {
 function AnalysisNote({
   analysis: a,
   ply,
-  action,
+  onAnalyze,
+  menu,
 }: {
   analysis: NotebookAnalysis;
   ply: number;
-  action: ReactNode;
+  onAnalyze: () => void;
+  menu: ReactNode;
 }) {
   const figures = [
     a.nodes > 0 && `${a.nodes.toLocaleString()} nodes`,
@@ -112,37 +159,36 @@ function AnalysisNote({
     a.depth > 0 && `depth ${a.depth}`,
   ].filter(Boolean);
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="font-medium text-foreground">
-        {a.engine.name}
-        {a.engine.version !== null && ` ${a.engine.version}`}
+    <ResultCard
+      label="Analyze in the Engine tab"
+      title={
+        a.analyzedAt && `Found ${new Date(a.analyzedAt).toLocaleString()}`
+      }
+      onOpen={onAnalyze}
+      menu={menu}
+    >
+      <span className="flex items-center gap-1 font-medium text-foreground">
+        <Rocket aria-hidden="true" className="size-3.5 shrink-0" />
+        {[a.engine.name, a.engine.version].filter(Boolean).join(" ")}
       </span>
       <span className="tabular-nums">
         {evaluationText(a, ply)}
         {a.best !== undefined && ` · best ${a.best}`}
       </span>
-      <span
-        className="tabular-nums"
-        title={
-          a.analyzedAt && `Found ${new Date(a.analyzedAt).toLocaleString()}`
-        }
-      >
-        {figures.join(" · ")}
-      </span>
+      <span className="tabular-nums">{figures.join(" · ")}</span>
       {a.pv.length > 1 && <span>{a.pv.join(" ")}</span>}
-      {action && <div className="mt-1">{action}</div>}
-    </div>
+    </ResultCard>
   );
 }
 
 function MateNote({
   mate,
   onShow,
-  action,
+  menu,
 }: {
   mate: NotebookMate;
   onShow: () => void;
-  action: ReactNode;
+  menu: ReactNode;
 }) {
   const { black, white } = mate.addedStones;
   const added = [
@@ -150,24 +196,19 @@ function MateNote({
     white.length > 0 && `White ${white.join(" ")}`,
   ].filter(Boolean);
   return (
-    <div className="flex items-start gap-2">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-1 font-medium text-foreground">
-          <Stone color={mate.attacker} />
-          {solveModeLabel(mate.query.mode)}, {mate.line.length}{" "}
-          {mate.line.length === 1 ? "move" : "moves"}
-        </span>
-        {added.length > 0 && <span>With {added.join(", ")} added</span>}
-        <span className="tabular-nums">
-          {mate.nodes.toLocaleString()} nodes ·{" "}
-          {(mate.elapsedMs / 1000).toFixed(1)} s
-        </span>
-        <span>{mate.line.join(" ")}</span>
-        {action && <div className="mt-1">{action}</div>}
-      </div>
-      <Button variant="outline" size="sm" onClick={onShow}>
-        Show
-      </Button>
-    </div>
+    <ResultCard label="Show in the Mate tab" onOpen={onShow} menu={menu}>
+      <span className="flex items-center gap-1 font-medium text-foreground">
+        <Goal aria-hidden="true" className="size-3.5 shrink-0" />
+        <Stone color={mate.attacker} />
+        {solveModeLabel(mate.query.mode)}, {mate.line.length}{" "}
+        {mate.line.length === 1 ? "move" : "moves"}
+      </span>
+      {added.length > 0 && <span>With {added.join(", ")} added</span>}
+      <span className="tabular-nums">
+        {mate.nodes.toLocaleString()} nodes ·{" "}
+        {(mate.elapsedMs / 1000).toFixed(1)} s
+      </span>
+      <span>{mate.line.join(" ")}</span>
+    </ResultCard>
   );
 }
