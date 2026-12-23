@@ -1,11 +1,20 @@
-import { useEffect, useState } from "react";
 import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import {
+  CornerLeftUp,
   FileX,
   FolderOpen,
+  GitBranch,
   Goal,
   MessageSquareText,
   RotateCcw,
   Save,
+  Trash2,
 } from "lucide-react";
 import { GameInfo } from "@/components/notebook/GameInfo";
 import { PositionNotes } from "@/components/notebook/PositionNotes";
@@ -37,24 +46,40 @@ import {
   blackEvaluation,
   latestAnalysis,
   mateLineOf,
+  parsePoint,
   positionKey,
+  turnAt,
   type NotebookData,
   type NotebookGame,
   type NotebookMate,
+  type NotebookPoint,
   type NotebookPosition,
 } from "@/lib/notebook";
+import {
+  hasMoves,
+  hasNotesFrom,
+  startsWithMoves,
+  treeRows,
+} from "@/lib/variations";
 import { cn } from "@/lib/utils";
 
 export interface NotebookPanelProps {
-  /** Every move of the game, including those after the current ply. */
-  allMoves: PointDto[];
-  ply: number;
+  /** The moves that lead to the board's position. */
+  moves: PointDto[];
+  /** The line the board is on: `moves` and those the arrows go on to. */
+  line: PointDto[];
   data: NotebookData;
   onChangeGame: (game: NotebookGame) => void;
   onChangeComment: (moves: PointDto[], comment: string) => void;
   /** Shows a mate kept for a position of the game in the Mate tab. */
   onShowMate: (line: MateLine) => void;
-  onSelectPly: (ply: number) => void;
+  onSelectMoves: (moves: PointDto[]) => void;
+  /** Makes the line through the position of `moves` the game's. */
+  onSetMainLine: (moves: PointDto[]) => void;
+  /** Deletes the last of `moves` and what follows it. */
+  onDeleteMoves: (moves: PointDto[]) => void;
+  /** Adds `line`, from the position of `moves`, as a variation. */
+  onAddVariation: (moves: PointDto[], line: PointDto[]) => void;
   /** The game's file, as a path or a name; null for a game from no file. */
   file: string | null;
   /** The notebook has changed since it was opened, saved or reset. */
@@ -72,15 +97,19 @@ export interface NotebookPanelProps {
 
 /** The Notebook tab: the game's file in one row, the game's metadata, then
  * the start position and one line per move, opened for what is known about
- * the position after it. */
+ * the position after it, with the variations under the moves they are played
+ * instead of. */
 export function NotebookPanel({
-  allMoves,
-  ply,
+  moves,
+  line,
   data,
   onChangeGame,
   onChangeComment,
   onShowMate,
-  onSelectPly,
+  onSelectMoves,
+  onSetMainLine,
+  onDeleteMoves,
+  onAddVariation,
   file,
   changed,
   canSave,
@@ -89,10 +118,13 @@ export function NotebookPanel({
   onOpenFile,
   onSaveFile,
 }: NotebookPanelProps) {
-  /** The ply whose line is open: one at a time, the board's position's once
-   * the board moves to another. */
-  const [openPly, setOpenPly] = useState<number | null>(ply);
-  useEffect(() => setOpenPly(ply), [ply]);
+  const currentKey = positionKey(moves);
+  /** The position whose row is open: one at a time, the board's once the
+   * board moves to another. */
+  const [openKey, setOpenKey] = useState<string | null>(currentKey);
+  useEffect(() => setOpenKey(currentKey), [currentKey]);
+  const rows = useMemo(() => treeRows(data, line), [data, line]);
+  const top = rows[0];
   const [infoOpen, setInfoOpen] = useState(false);
   return (
     <div className="flex flex-col gap-3">
@@ -173,33 +205,136 @@ export function NotebookPanel({
         onOpenChange={setInfoOpen}
       />
       <Trace className="rounded-md border p-3">
-        {Array.from({ length: allMoves.length + 1 }, (_, i) => {
-          const move = i > 0 ? allMoves[i - 1] : null;
-          const moves = allMoves.slice(0, i);
-          const position = data.positions[positionKey(moves)];
+        {top.moves.length > 0 && (
+          <button
+            type="button"
+            className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            onClick={() => onSelectMoves(top.moves.slice(0, -1))}
+          >
+            <CornerLeftUp className="size-3" />
+            Back to where this variation starts
+          </button>
+        )}
+        {rows.map(({ moves: at, depth, main, folded }) => {
+          const key = positionKey(at);
+          const i = at.length;
+          const move = at.at(-1);
+          const label = move ? `${i}. ${pointToNotation(move)}` : "Start position";
+          const player = move ? turnAt(i - 1) : null;
+          const position = data.positions[key];
           const latest = latestAnalysis(position);
+          const evaluation = (latest && blackEvaluation(latest, i)) ?? "—";
+          const indent = { marginLeft: `${depth * 1.25}rem` };
+          if (folded) {
+            return (
+              <FoldedVariation
+                key={key}
+                label={label}
+                player={player}
+                evaluation={evaluation}
+                length={folded.length}
+                commented={folded.commented}
+                style={indent}
+                onSelect={() => onSelectMoves(at)}
+              />
+            );
+          }
           return (
-            <NotebookRow
-              key={i}
-              ply={i}
-              label={move ? `${i}. ${pointToNotation(move)}` : "Start position"}
-              player={move ? (i % 2 === 1 ? "black" : "white") : null}
-              evaluation={(latest && blackEvaluation(latest, i)) ?? "—"}
-              current={i === ply}
-              ahead={i > ply}
-              open={openPly === i}
-              onOpenChange={(open) =>
-                setOpenPly((prev) => (open ? i : prev === i ? null : prev))
-              }
-              onSelect={() => onSelectPly(i)}
-              position={position}
-              onChangeComment={(comment) => onChangeComment(moves, comment)}
-              onShowMate={(mate) => onShowMate(mateLineOf(moves, mate))}
-            />
+            <div key={key} style={indent} className="min-w-0">
+              <NotebookRow
+                ply={i}
+                label={label}
+                player={player}
+                variation={!main}
+                evaluation={evaluation}
+                current={key === currentKey}
+                ahead={!startsWithMoves(moves, at)}
+                open={openKey === key}
+                onOpenChange={(open) =>
+                  setOpenKey((prev) =>
+                    open ? key : prev === key ? null : prev,
+                  )
+                }
+                onSelect={() => onSelectMoves(at)}
+                position={position}
+                onChangeComment={(comment) => onChangeComment(at, comment)}
+                onShowMate={(mate) => onShowMate(mateLineOf(at, mate))}
+                hasLine={(l) => hasMoves(data, [...at, ...l.map(parsePoint)])}
+                onAddLine={(l) => onAddVariation(at, l.map(parsePoint))}
+                actions={
+                  openKey === key &&
+                  i > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      {!main && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onSetMainLine(at)}
+                        >
+                          Make main line
+                        </Button>
+                      )}
+                      <ConfirmButton
+                        icon={<Trash2 />}
+                        label="Delete"
+                        tooltip="Delete this move and those after it"
+                        title="Delete the moves from here?"
+                        description="This move, every move and variation after it, and their comments, engine results and mates are deleted."
+                        asks={hasNotesFrom(data, at)}
+                        onConfirm={() => onDeleteMoves(at)}
+                      />
+                    </div>
+                  )
+                }
+              />
+            </div>
           );
         })}
       </Trace>
     </div>
+  );
+}
+
+/** A variation the board is not on, as its first move: a click shows it. */
+function FoldedVariation({
+  label,
+  player,
+  evaluation,
+  length,
+  commented,
+  style,
+  onSelect,
+}: {
+  label: string;
+  player: PlayerDto | null;
+  evaluation: string;
+  length: number;
+  commented: boolean;
+  style: CSSProperties;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      style={style}
+      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md text-left text-sm text-muted-foreground tabular-nums outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      onClick={onSelect}
+    >
+      <GitBranch className="size-3.5 shrink-0" aria-label="Variation" />
+      {player && <Stone color={player} />}
+      <span className="shrink-0">{label}</span>
+      <span className="shrink-0 text-xs opacity-70">
+        {length} {length === 1 ? "move" : "moves"}
+      </span>
+      {commented && (
+        <MessageSquareText
+          aria-label="With comments"
+          className="size-3 shrink-0 opacity-70"
+        />
+      )}
+      {/* In line with the open rows', which have an arrow at the end. */}
+      <span className="ml-auto pr-5">{evaluation}</span>
+    </button>
   );
 }
 
@@ -208,10 +343,12 @@ interface NotebookRowProps {
   label: string;
   /** Who played the move; null for the start position. */
   player: PlayerDto | null;
+  /** The move is on a variation. */
+  variation: boolean;
   /** The evaluation for Black of the position after the move. */
   evaluation: string;
   current: boolean;
-  /** After the current ply: a move that can be redone. */
+  /** Not among the moves that lead to the board's position. */
   ahead: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -219,12 +356,16 @@ interface NotebookRowProps {
   position: NotebookPosition | undefined;
   onChangeComment: (comment: string) => void;
   onShowMate: (mate: NotebookMate) => void;
+  hasLine: (line: NotebookPoint[]) => boolean;
+  onAddLine: (line: NotebookPoint[]) => void;
+  actions: ReactNode;
 }
 
 function NotebookRow({
   ply,
   label,
   player,
+  variation,
   evaluation,
   current,
   ahead,
@@ -234,6 +375,9 @@ function NotebookRow({
   position,
   onChangeComment,
   onShowMate,
+  hasLine,
+  onAddLine,
+  actions,
 }: NotebookRowProps) {
   return (
     <TraceCollapsible open={open} onOpenChange={onOpenChange}>
@@ -255,6 +399,12 @@ function NotebookRow({
           </TraceIcon>
           <TraceTitle className="flex flex-1 items-center justify-between gap-4">
             <span className="flex min-w-0 items-center gap-2 tabular-nums">
+              {variation && (
+                <GitBranch
+                  aria-label="Variation"
+                  className="size-3 shrink-0 opacity-70"
+                />
+              )}
               <span className="shrink-0">{label}</span>
               {position?.comment && (
                 <span className="flex min-w-0 items-center gap-1 text-xs opacity-70">
@@ -278,6 +428,9 @@ function NotebookRow({
           position={position}
           onChangeComment={onChangeComment}
           onShowMate={onShowMate}
+          hasLine={hasLine}
+          onAddLine={onAddLine}
+          actions={actions}
         />
       </TraceCollapsibleContent>
     </TraceCollapsible>

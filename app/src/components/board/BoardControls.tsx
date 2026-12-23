@@ -13,6 +13,7 @@ import {
   Eye,
   Film,
   Gauge,
+  GitBranch,
   Hash,
   PanelLeft,
   PanelRight,
@@ -187,6 +188,7 @@ export interface BoardControlsProps {
   canRedo: boolean;
   showNumbers: boolean;
   showForbiddens: boolean;
+  showVariations: boolean;
   boardColor: BoardColor;
   /** In landscape, the choice of the board's side; `null` in portrait, where
    * the board stands above the tabs. */
@@ -220,6 +222,7 @@ export interface BoardControlsProps {
   onLast: () => void;
   onToggleNumbers: () => void;
   onToggleForbiddens: () => void;
+  onToggleVariations: () => void;
   onSelectBoardColor: (color: BoardColor) => void;
   onStartAuto: () => void;
   onStopAuto: () => void;
@@ -259,6 +262,7 @@ export function BoardControls({
   canRedo,
   showNumbers,
   showForbiddens,
+  showVariations,
   boardColor,
   layout,
   tabs,
@@ -276,6 +280,7 @@ export function BoardControls({
   onLast,
   onToggleNumbers,
   onToggleForbiddens,
+  onToggleVariations,
   onSelectBoardColor,
   onStartAuto,
   onStopAuto,
@@ -389,6 +394,13 @@ export function BoardControls({
                   >
                     <X />
                     Forbidden points
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={showVariations}
+                    onCheckedChange={onToggleVariations}
+                  >
+                    <GitBranch />
+                    Variations
                   </DropdownMenuCheckboxItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />

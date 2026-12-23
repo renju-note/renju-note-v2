@@ -582,7 +582,7 @@
   "$id": "https://v2.renju-note.com/schemas/notebook-v1.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": true,
-  "description": "A Renju Note notebook: a game with its metadata and, by position,\ncomments, engine results and mates. Properties that are not described\nhere are allowed, and kept by the app.",
+  "description": "A Renju Note notebook: a game with its metadata, its variations and, by\nposition, comments, engine results and mates. Properties that are not described\nhere are allowed, and kept by the app.",
   "properties": {
     "$schema": {
       "description": "The URL of this schema.",
@@ -610,9 +610,19 @@
     },
     "positions": {
       "default": [],
-      "description": "The positions that have a comment, an engine result or a mate, those\noff the game's moves included.",
+      "description": "The positions that have a comment, an engine result or a mate. The\nmoves of one on none of the lines are a variation.",
       "items": {
         "$ref": "#/$defs/Position"
+      },
+      "type": "array"
+    },
+    "variations": {
+      "description": "The variations: lines that leave the game's moves, or go on after\ntheir end. Each is every move from the empty board, Black first. The\nlines make a tree with the game's moves; of the moves that follow a\nposition, the one whose line comes first is the first.",
+      "items": {
+        "items": {
+          "$ref": "#/$defs/Point"
+        },
+        "type": "array"
       },
       "type": "array"
     },

@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/tooltip";
 
 /** An icon button whose action discards something: it asks in a dialog
- * first. */
+ * first, unless `asks` is false. */
 export function ConfirmButton({
   icon,
   label,
@@ -26,6 +26,7 @@ export function ConfirmButton({
   title,
   description,
   disabled,
+  asks = true,
   onConfirm,
 }: {
   icon: ReactNode;
@@ -36,24 +37,31 @@ export function ConfirmButton({
   title: string;
   description: string;
   disabled?: boolean;
+  asks?: boolean;
   onConfirm: () => void;
 }) {
+  const button = (
+    <Button
+      variant="outline"
+      size="icon"
+      aria-label={label}
+      disabled={disabled}
+      onClick={asks ? undefined : onConfirm}
+    >
+      {icon}
+    </Button>
+  );
   return (
     <AlertDialog>
       <Tooltip>
         <TooltipTrigger asChild>
           {/* A span keeps the tooltip while the button is disabled. */}
           <span className="flex">
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label={label}
-                disabled={disabled}
-              >
-                {icon}
-              </Button>
-            </AlertDialogTrigger>
+            {asks ? (
+              <AlertDialogTrigger asChild>{button}</AlertDialogTrigger>
+            ) : (
+              button
+            )}
           </span>
         </TooltipTrigger>
         <TooltipContent>{tooltip}</TooltipContent>
