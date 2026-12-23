@@ -1,0 +1,174 @@
+import type { ReactNode } from "react";
+import type { DatabaseTabState } from "@/app/useDatabaseTab";
+import type { EngineState } from "@/app/useEngine";
+import type { MateState } from "@/components/analysis/useMate";
+import {
+  ActionsMenu,
+  type ActionsMenuProps,
+} from "@/components/board/ActionsMenu";
+import { BoardControls } from "@/components/board/BoardControls";
+import {
+  NextMovesToggle,
+  PreviewActions,
+  PreviewLine,
+  TopMoveButton,
+} from "@/components/board/DatabaseControls";
+import { EngineControls, OverlayMenu } from "@/components/board/EngineControls";
+import {
+  MateMainButton,
+  MateSideControls,
+} from "@/components/board/MateControls";
+import { NotebookControls } from "@/components/board/NotebookControls";
+import {
+  OptionsMenu,
+  type DisplayOptions,
+} from "@/components/board/OptionsMenu";
+import { TabMenu } from "@/components/board/TabMenu";
+import type {
+  DatabaseGameDto,
+  GameSnapshotDto,
+  PointDto,
+} from "@/engine/types";
+import type { BoardOverlay } from "@/lib/board-marks";
+import type { NavKind } from "@/lib/navigation";
+import type { TabId } from "@/lib/tabs";
+
+/** The toolbar under the board, with the controls of the tab shown. */
+export function BoardToolbar({
+  tab,
+  onSelectTab,
+  portrait,
+  game,
+  engine,
+  engineSides,
+  onStartEngine,
+  mate,
+  onOpenMate,
+  database,
+  onPlayMove,
+  replaceFirst,
+  onReplaceGame,
+  onAddGame,
+  onNavigate,
+  options,
+  onChangeOptions,
+  overlay,
+  onSelectOverlay,
+  actions,
+}: {
+  tab: TabId;
+  onSelectTab: (tab: TabId) => void;
+  portrait: boolean;
+  game: GameSnapshotDto;
+  engine: EngineState;
+  /** The colours the engine plays after Start (not set to Manual). */
+  engineSides: [boolean, boolean];
+  onStartEngine: () => void;
+  mate: MateState;
+  /** Goes to the Mate tab and solves the board's position there. */
+  onOpenMate: () => void;
+  database: DatabaseTabState;
+  onPlayMove: (p: PointDto) => void;
+  /** Whether Replace is the main thing to do with a game found. */
+  replaceFirst: boolean;
+  /** Puts a game found in place of the notebook's. */
+  onReplaceGame: (game: DatabaseGameDto) => void;
+  /** Adds a game found to the notebook as a variation. */
+  onAddGame: (game: DatabaseGameDto) => void;
+  onNavigate: (kind: NavKind) => void;
+  options: DisplayOptions;
+  onChangeOptions: (options: DisplayOptions) => void;
+  overlay: BoardOverlay;
+  onSelectOverlay: (overlay: BoardOverlay) => void;
+  actions: ActionsMenuProps;
+}) {
+  const { preview } = database;
+  const { playNowMove } = engine;
+
+  /** The tab's main buttons and its other controls. */
+  const controls: Record<TabId, { main: ReactNode; side: ReactNode }> = {
+    notebook: {
+      main: (
+        <NotebookControls
+          engineSides={engineSides}
+          besideTabMenu={portrait}
+          onEngine={onStartEngine}
+          onMate={onOpenMate}
+          onDatabase={() => onSelectTab("database")}
+        />
+      ),
+      side: null,
+    },
+    engine: {
+      main: (
+        <EngineControls
+          autoPlaying={engine.autoPlaying}
+          engineSides={engineSides}
+          canPlayNow={playNowMove !== null}
+          onStart={onStartEngine}
+          onStop={engine.stop}
+          onPlayNow={() => {
+            if (playNowMove) void engine.playMove(playNowMove);
+          }}
+        />
+      ),
+      side: <OverlayMenu overlay={overlay} onSelect={onSelectOverlay} />,
+    },
+    mate: {
+      main: (
+        <MateMainButton mate={mate} onStop={() => void engine.stopSearch()} />
+      ),
+      side: <MateSideControls mate={mate} />,
+    },
+    database: {
+      main: preview ? (
+        <PreviewActions
+          replaceFirst={replaceFirst}
+          onReplace={() => onReplaceGame(preview)}
+          onAdd={() => onAddGame(preview)}
+        />
+      ) : (
+        <TopMoveButton move={database.topMove} onPlay={onPlayMove} />
+      ),
+      side: (
+        <NextMovesToggle
+          shown={database.showMarks}
+          onChange={database.setShowMarks}
+        />
+      ),
+    },
+  };
+
+  // The arrows walk the mate in Mate mode, and nothing while stones are
+  // added.
+  const { step, line } = mate;
+  const canUndo = step !== null ? step > 0 : !mate.editing && game.canUndo;
+  const canRedo =
+    line !== null && step !== null
+      ? !mate.deviating && step < line.path.length
+      : !mate.editing && game.canRedo;
+
+  return (
+    <BoardControls
+      canUndo={canUndo}
+      canRedo={canRedo}
+      walksMate={mate.mode}
+      onNavigate={onNavigate}
+      options={
+        <OptionsMenu
+          options={options}
+          onChange={onChangeOptions}
+          offersSide={!portrait}
+        />
+      }
+      actions={<ActionsMenu {...actions} />}
+      preview={
+        preview && (
+          <PreviewLine game={preview} onClose={database.closePreview} />
+        )
+      }
+      tabMenu={portrait && <TabMenu tab={tab} onSelectTab={onSelectTab} />}
+      {...controls[tab]}
+    />
+  );
+}

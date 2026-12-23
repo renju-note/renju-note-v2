@@ -1,47 +1,16 @@
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import {
-  CornerLeftUp,
-  FileX,
-  FolderOpen,
-  GitBranch,
-  Goal,
-  MessageSquareText,
-  RotateCcw,
-  Save,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CornerLeftUp } from "lucide-react";
+import { FileBar, type FileBarProps } from "@/components/notebook/FileBar";
 import { GameInfo } from "@/components/notebook/GameInfo";
 import { MoveMenu } from "@/components/notebook/MoveMenu";
-import { PositionNotes } from "@/components/notebook/PositionNotes";
-import { ConfirmButton } from "@/components/notebook/ConfirmButton";
-import { Stone } from "@/components/database/Stone";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from "@/components/ui/trace";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  pointToNotation,
-  type MateLine,
-  type PlayerDto,
-  type PointDto,
-} from "@/engine/types";
+  FoldedVariation,
+  NotebookRow,
+} from "@/components/notebook/NotebookRow";
+import { Trace } from "@/components/ui/trace";
+import type { PointDto } from "@/engine/types";
+import type { MateLine } from "@/lib/mate";
+import { pointToNotation } from "@/lib/points";
 import {
   blackEvaluation,
   latestAnalysis,
@@ -51,9 +20,6 @@ import {
   turnAt,
   type NotebookData,
   type NotebookGame,
-  type NotebookMate,
-  type NotebookPoint,
-  type NotebookPosition,
 } from "@/lib/notebook";
 import {
   hasMoves,
@@ -61,9 +27,8 @@ import {
   startsWithMoves,
   treeRows,
 } from "@/lib/variations";
-import { cn } from "@/lib/utils";
 
-export interface NotebookPanelProps {
+export interface NotebookPanelProps extends FileBarProps {
   /** The moves that lead to the board's position. */
   moves: PointDto[];
   /** The line the board is on: `moves` and those the arrows go on to. */
@@ -82,19 +47,6 @@ export interface NotebookPanelProps {
   onDeleteMoves: (moves: PointDto[]) => void;
   /** Adds `line`, from the position of `moves`, as a variation. */
   onAddVariation: (moves: PointDto[], line: PointDto[]) => void;
-  /** The game's file, as a path or a name; null for a game from no file. */
-  file: string | null;
-  /** The notebook has changed since it was opened, saved or reset. */
-  changed: boolean;
-  canSave: boolean;
-  /** Closes the file and clears the moves and all that is noted of them. */
-  onClose: () => void;
-  /** Goes back to the notebook as recorded in its file. */
-  onReset: () => void;
-  /** Opens a game file. */
-  onOpenFile: () => void;
-  /** Saves the notebook to a file. */
-  onSaveFile: () => void;
 }
 
 /** The Notebook tab: the game's file in one row, the game's metadata, then
@@ -131,76 +83,15 @@ export function NotebookPanel({
   const [infoOpen, setInfoOpen] = useState(false);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-1.5">
-        <ConfirmButton
-          icon={<FileX />}
-          label={file !== null ? "Close" : "Clear"}
-          tooltip={
-            file !== null
-              ? "Close the file and clear the board"
-              : "Clear the board"
-          }
-          title={file !== null ? "Close the file?" : "Clear the board?"}
-          description={
-            file === null || changed
-              ? "The moves and their notes are cleared. What is not saved is lost."
-              : "The moves and their notes are cleared. The file stays as it is."
-          }
-          disabled={file === null && !canSave}
-          onConfirm={onClose}
-        />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Open"
-              onClick={onOpenFile}
-            >
-              <FolderOpen />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Open a notebook or a game record</TooltipContent>
-        </Tooltip>
-        <Input
-          readOnly
-          value={file ?? ""}
-          placeholder="No file"
-          title={file ?? undefined}
-          aria-label="The game's file"
-          // Focused, a thicker border as the Database tab's search box: a
-          // ring would be cut off at the tab's edge. The padding gives way.
-          className="min-w-0 flex-1 text-muted-foreground focus-visible:border-2 focus-visible:px-[11px] focus-visible:py-[3px] focus-visible:ring-0"
-        />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            {/* A span keeps the tooltip while the button is disabled. */}
-            <span className="flex">
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Save"
-                disabled={!canSave}
-                onClick={onSaveFile}
-              >
-                <Save />
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            {file === null ? "Save the notebook to a file" : "Save the notebook"}
-          </TooltipContent>
-        </Tooltip>
-        <ConfirmButton
-          icon={<RotateCcw />}
-          label="Reset"
-          tooltip="Back to the game as saved in its file"
-          title="Go back to the saved game?"
-          description="The changes since the file was opened or saved are discarded."
-          disabled={file === null || !changed}
-          onConfirm={onReset}
-        />
-      </div>
+      <FileBar
+        file={file}
+        changed={changed}
+        canSave={canSave}
+        onClose={onClose}
+        onReset={onReset}
+        onOpenFile={onOpenFile}
+        onSaveFile={onSaveFile}
+      />
       <GameInfo
         game={data.rest.game}
         onChange={onChangeGame}
@@ -222,7 +113,9 @@ export function NotebookPanel({
           const key = positionKey(at);
           const i = at.length;
           const move = at.at(-1);
-          const label = move ? `${i}. ${pointToNotation(move)}` : "Start position";
+          const label = move
+            ? `${i}. ${pointToNotation(move)}`
+            : "Start position";
           const player = move ? turnAt(i - 1) : null;
           const position = data.positions[key];
           const latest = latestAnalysis(position);
@@ -268,9 +161,7 @@ export function NotebookPanel({
                 actions={
                   i > 0 && (
                     <MoveMenu
-                      onSetMainLine={
-                        main ? undefined : () => onSetMainLine(at)
-                      }
+                      onSetMainLine={main ? undefined : () => onSetMainLine(at)}
                       asksToDelete={() => hasNotesFrom(data, at)}
                       onDelete={() => onDeleteMoves(at)}
                     />
@@ -282,150 +173,5 @@ export function NotebookPanel({
         })}
       </Trace>
     </div>
-  );
-}
-
-/** A variation the board is not on, as its first move: a click shows it. */
-function FoldedVariation({
-  label,
-  player,
-  evaluation,
-  length,
-  commented,
-  style,
-  onSelect,
-}: {
-  label: string;
-  player: PlayerDto | null;
-  evaluation: string;
-  length: number;
-  commented: boolean;
-  style: CSSProperties;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      style={style}
-      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md text-left pointer-coarse:py-1.5 text-sm text-muted-foreground tabular-nums outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-      onClick={onSelect}
-    >
-      <GitBranch className="size-3.5 shrink-0" aria-label="Variation" />
-      {player && <Stone color={player} />}
-      <span className="shrink-0">{label}</span>
-      <span className="shrink-0 text-xs opacity-70">
-        {length} {length === 1 ? "move" : "moves"}
-      </span>
-      {commented && (
-        <MessageSquareText
-          aria-label="With comments"
-          className="size-3 shrink-0 opacity-70"
-        />
-      )}
-      {/* In line with the open rows', which have an arrow at the end. */}
-      <span className="ml-auto pr-5">{evaluation}</span>
-    </button>
-  );
-}
-
-interface NotebookRowProps {
-  ply: number;
-  label: string;
-  /** Who played the move; null for the start position. */
-  player: PlayerDto | null;
-  /** The move is on a variation. */
-  variation: boolean;
-  /** The evaluation for Black of the position after the move. */
-  evaluation: string;
-  current: boolean;
-  /** Not among the moves that lead to the board's position. */
-  ahead: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSelect: () => void;
-  position: NotebookPosition | undefined;
-  onChangeComment: (comment: string) => void;
-  onAnalyze: () => void;
-  onShowMate: (mate: NotebookMate) => void;
-  hasLine: (line: NotebookPoint[]) => boolean;
-  onAddLine: (line: NotebookPoint[]) => void;
-  actions: ReactNode;
-}
-
-function NotebookRow({
-  ply,
-  label,
-  player,
-  variation,
-  evaluation,
-  current,
-  ahead,
-  open,
-  onOpenChange,
-  onSelect,
-  position,
-  onChangeComment,
-  onAnalyze,
-  onShowMate,
-  hasLine,
-  onAddLine,
-  actions,
-}: NotebookRowProps) {
-  return (
-    <TraceCollapsible open={open} onOpenChange={onOpenChange}>
-      <TraceCollapsibleTrigger
-        className="w-full pointer-coarse:py-1.5"
-        aria-current={current ? "step" : undefined}
-        onClick={onSelect}
-      >
-        <TraceLine
-          status={ahead ? "pending" : undefined}
-          className={cn("w-full", current && "font-medium text-foreground")}
-        >
-          <TraceIcon>
-            {player ? (
-              <Stone color={player} />
-            ) : (
-              <span className="size-3 rounded-full border border-dashed border-foreground/50" />
-            )}
-          </TraceIcon>
-          <TraceTitle className="flex flex-1 items-center justify-between gap-4">
-            <span className="flex min-w-0 items-center gap-2 tabular-nums">
-              {variation && (
-                <GitBranch
-                  aria-label="Variation"
-                  className="size-3 shrink-0 opacity-70"
-                />
-              )}
-              <span className="shrink-0">{label}</span>
-              {position?.comment && (
-                <span className="flex min-w-0 items-center gap-1 text-xs opacity-70">
-                  <MessageSquareText className="size-3 shrink-0" />
-                  <span className="truncate">{position.comment}</span>
-                </span>
-              )}
-            </span>
-            <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
-              {(position?.mates?.length ?? 0) > 0 && (
-                <Goal aria-label="Mate found" className="size-3 shrink-0" />
-              )}
-              {evaluation}
-            </span>
-          </TraceTitle>
-        </TraceLine>
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>
-        <PositionNotes
-          ply={ply}
-          position={position}
-          onChangeComment={onChangeComment}
-          onAnalyze={onAnalyze}
-          onShowMate={onShowMate}
-          hasLine={hasLine}
-          onAddLine={onAddLine}
-          actions={actions}
-        />
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
   );
 }

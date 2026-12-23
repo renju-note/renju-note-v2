@@ -1,13 +1,13 @@
+import type { HelloDto } from "@/engine/qai";
 import type {
   DatabaseQueryDto,
   EngineReportDto,
   SetupDto,
-  HelloDto,
   MateQueryDto,
   ParamOverrides,
   PointDto,
-} from "./types";
-import { QAI_VERSION, parseQaiLine } from "./types";
+} from "@/engine/types";
+import { QAI_VERSION, parseQaiLine } from "@/engine/qai";
 import { errorText } from "../lib/error-text";
 import type { Notebook } from "../lib/notebook";
 
@@ -170,13 +170,23 @@ async function search(msg: Extract<WorkerRequest, { op: "search" }>) {
     }
     switch (m.type) {
       case "root":
-        report({ kind: "root", id, analysis: m.analysis, elapsedMs: m.elapsedMs });
+        report({
+          kind: "root",
+          id,
+          analysis: m.analysis,
+          elapsedMs: m.elapsedMs,
+        });
         break;
       case "rootMoves":
         report({ kind: "rootMoves", id, moves: m.moves });
         break;
       case "iteration":
-        report({ kind: "progress", id, result: m.result, elapsedMs: m.elapsedMs });
+        report({
+          kind: "progress",
+          id,
+          result: m.result,
+          elapsedMs: m.elapsedMs,
+        });
         break;
       case "result":
         result = { kind: "done", id, result: m.result, elapsedMs: m.elapsedMs };
@@ -270,7 +280,9 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       case "databaseSearch":
         reply(
           msg.reqId,
-          await guiJson((gui) => gui.database_search(JSON.stringify(msg.query))),
+          await guiJson((gui) =>
+            gui.database_search(JSON.stringify(msg.query)),
+          ),
         );
         break;
       case "databaseSuggest":

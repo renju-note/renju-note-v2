@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { GitMerge, Trash2 } from "lucide-react";
 import { ActionMenu } from "@/components/notebook/ActionMenu";
-import { ConfirmContent } from "@/components/notebook/ConfirmButton";
+import { ConfirmContent } from "@/components/common/ConfirmButton";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
@@ -33,7 +33,7 @@ export function MoveMenu({
           onSelect={() => (asksToDelete() ? setConfirming(true) : onDelete())}
         >
           <Trash2 />
-          Delete this move...
+          Delete this move
         </DropdownMenuItem>
       </ActionMenu>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>

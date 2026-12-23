@@ -31,7 +31,10 @@ declare module "gifenc" {
   export function quantize(
     rgba: Uint8Array | Uint8ClampedArray,
     maxColors: number,
-    opts?: { format?: "rgb565" | "rgb444" | "rgba4444"; oneBitAlpha?: boolean | number },
+    opts?: {
+      format?: "rgb565" | "rgb444" | "rgba4444";
+      oneBitAlpha?: boolean | number;
+    },
   ): Palette;
 
   export function applyPalette(
