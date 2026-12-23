@@ -2,7 +2,7 @@ import { formatCount, nodesPerSecond } from "@/engine/types";
 
 /** A search's time, nodes and speed, at the right end of a one-line
  * summary: the same order and units in the Engine and Mate tabs and on the
- * notebook's cards. */
+ * notebook's cards. On a narrow screen, "nodes" is cut to "n". */
 export function SearchStats({
   elapsedMs,
   nodes,
@@ -17,13 +17,21 @@ export function SearchStats({
   /** The nodes' tooltip. */
   nodesTitle?: string;
 }) {
+  const unit = (
+    <>
+      <span className="sm:hidden">n</span>
+      <span className="max-sm:hidden">nodes</span>
+    </>
+  );
   return (
     <span className="ml-auto flex items-center gap-x-3 whitespace-nowrap text-muted-foreground tabular-nums">
       <span>{(elapsedMs / 1000).toFixed(secondsDigits)} s</span>
       {nodes !== null && (
         <>
-          <span title={nodesTitle}>{formatCount(nodes)} nodes</span>
-          <span>{formatCount(nodesPerSecond(nodes, elapsedMs))} nodes/s</span>
+          <span title={nodesTitle}>{formatCount(nodes)} {unit}</span>
+          <span>
+            {formatCount(nodesPerSecond(nodes, elapsedMs))} {unit}/s
+          </span>
         </>
       )}
     </span>
