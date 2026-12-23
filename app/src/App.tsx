@@ -964,7 +964,7 @@ export function App() {
     [showDatabaseMarks, databaseNextMoves, game.turn],
   );
   /** On the Database tab, the next move played most in the board's
-   * position: what the toolbar's Play Top Move plays. */
+   * position: what the toolbar's Top Move plays. */
   const databaseMostPlayed = databaseNextMoves?.[0]?.point ?? null;
   /** The engine's overlay is the Engine tab's alone: the Mate tab shows only
    * its own mate, the Database tab only the moves played next. */

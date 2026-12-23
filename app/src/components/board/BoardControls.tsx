@@ -8,6 +8,7 @@ import {
   ChevronUp,
   ClipboardPaste,
   Copy,
+  Crown,
   EllipsisVertical,
   Eye,
   Film,
@@ -18,12 +19,12 @@ import {
   Eraser,
   type LucideIcon,
   Play,
+  Rocket,
   Route,
   SkipBack,
   SkipForward,
   Square,
   Target,
-  TrendingUp,
   X,
 } from "lucide-react";
 import {
@@ -77,8 +78,6 @@ import { BOARD_COLORS, type BoardColor } from "./BoardView";
 /** Play and Stop share a width so the gap between them sits at the center;
  * on narrow screens they drop their labels like the navigation buttons. */
 const AUTO_PAIR_BUTTON_CLASS = "w-22 max-sm:w-12";
-/** The buttons at the toolbar's centre whose labels are longer than Start. */
-const WIDE_BUTTON_CLASS = "w-40 max-sm:w-32 max-sm:has-[>svg]:px-0 max-sm:gap-1.5";
 /** On narrow screens (phones held upright) the labels drop to keep one row. */
 const NAV_LABEL_CLASS = "max-sm:sr-only";
 /** Purple: in Mate mode, the arrows that can walk the mate line; and a
@@ -203,11 +202,11 @@ export interface BoardControlsProps {
   mate: MateControls | null;
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
-  /** In the Database tab: Play Top Move (the next move played most) takes
+  /** In the Database tab: Top Move (plays the next move played most) takes
    * Start's place, and the next moves' toggle the overlay menu's. */
   database: DatabaseControls | null;
-  /** In the Notebook tab: Start says that it starts the engine, in the Engine
-   * tab, and there is no overlay menu, the engine being unused there. */
+  /** In the Notebook tab: Start is Engine, which starts it in the Engine tab,
+   * and there is no overlay menu, the engine being unused there. */
   notebook: boolean;
   /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
@@ -607,12 +606,12 @@ export function BoardControls({
               {/* A span keeps the tooltip while the button is disabled. */}
               <span>
                 <Button
-                  className={WIDE_BUTTON_CLASS}
+                  className="w-28 max-sm:w-24 max-sm:gap-1"
                   disabled={database.mostPlayed === null}
                   onClick={database.onPlayMostPlayed}
                 >
-                  <TrendingUp />
-                  Play Top Move
+                  <Crown />
+                  Top Move
                 </Button>
               </span>
             </TooltipTrigger>
@@ -628,12 +627,12 @@ export function BoardControls({
               {/* A span keeps the tooltip while the button is disabled. */}
               <span>
                 <Button
-                  className={notebook ? WIDE_BUTTON_CLASS : "w-28 max-sm:w-24"}
+                  className="w-28 max-sm:w-24"
                   disabled={!engineSides[0] && !engineSides[1]}
                   onClick={onStartAuto}
                 >
-                  <Play />
-                  {notebook ? "Start Engine" : "Start"}
+                  {notebook ? <Rocket /> : <Play />}
+                  {notebook ? "Engine" : "Start"}
                 </Button>
               </span>
             </TooltipTrigger>
@@ -901,8 +900,8 @@ function ClearExtraStonesButton({
 
 /** The tab switcher of portrait, where the tab bar is hidden: the current
  * tab's icon and name on a round grey trigger, opening the list of tabs. It keeps
- * to its column, clear of the button at the toolbar's centre: phones drop the
- * icon, and a name still too long is cut short. */
+ * to its column, clear of the button at the toolbar's centre: the narrowest
+ * phones drop the icon, and a name still too long is cut short. */
 function TabMenu({ tabs }: { tabs: TabControls }) {
   const current = TABS.find((t) => t.id === tabs.tab) ?? TABS[0];
   const Icon = current.icon;
@@ -915,7 +914,7 @@ function TabMenu({ tabs }: { tabs: TabControls }) {
             aria-label={`Tab: ${current.label}`}
             className="max-w-full gap-1.5 rounded-full bg-secondary pr-2 pl-2.5 text-secondary-foreground hover:bg-secondary/80 focus:bg-secondary/80 data-[state=open]:bg-secondary/80 data-[state=open]:hover:bg-secondary/80 data-[state=open]:focus:bg-secondary/80 @max-[22rem]:pl-2 [&>svg]:shrink-0 [&>svg:last-child]:ml-0"
           >
-            <Icon className="size-4 @max-md:hidden" />
+            <Icon className="size-4 @max-[22rem]:hidden" />
             <span className="truncate">{current.label}</span>
           </NavigationMenuTrigger>
           {/* Above the trigger, as the toolbar's other menus open. */}
