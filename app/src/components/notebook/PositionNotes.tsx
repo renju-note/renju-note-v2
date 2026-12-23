@@ -4,10 +4,11 @@ import { BestMove } from "@/components/analysis/BestMove";
 import { SearchStats } from "@/components/analysis/SearchStats";
 import { ActionMenu } from "@/components/notebook/ActionMenu";
 import { CommentInput } from "@/components/notebook/CommentInput";
-import { Stone } from "@/components/database/Stone";
+import { Stone } from "@/components/common/Stone";
 import { Card } from "@/components/ui/card";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { formatValueBare, formatWinRate, solveModeLabel } from "@/engine/types";
+import { formatValueBare, formatWinRate } from "@/lib/evaluation";
+import { solveModeLabel } from "@/lib/mate";
 import {
   blackWinRate,
   turnAt,
@@ -17,6 +18,7 @@ import {
   type NotebookPoint,
   type NotebookPosition,
 } from "@/lib/notebook";
+import { colorName } from "@/lib/points";
 import { countOf } from "@/lib/format";
 
 /** What the notebook has of one position: the comment, the engines' results
@@ -190,9 +192,7 @@ function AnalysisNote({
           ) : (
             <>
               <Stone color={evaluation.color} />
-              <span className="sr-only">
-                {evaluation.color === "black" ? "Black" : "White"}
-              </span>
+              <span className="sr-only">{colorName(evaluation.color)}</span>
               {evaluation.text}
             </>
           )}

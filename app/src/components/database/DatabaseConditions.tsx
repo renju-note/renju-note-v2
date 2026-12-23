@@ -1,4 +1,4 @@
-import { MATE_TOGGLE_ON_CLASS } from "@/components/board/BoardControls";
+import { TOGGLE_ON_CLASS } from "@/components/common/button-styles";
 import {
   Select,
   SelectContent,
@@ -11,7 +11,7 @@ import {
 import { Toggle } from "@/components/ui/toggle";
 import type { DatabaseInfoDto } from "@/engine/types";
 import { cn } from "@/lib/utils";
-import { Stone } from "./Stone";
+import { Stone } from "@/components/common/Stone";
 import {
   DEFAULT_DATABASE_FILTERS,
   RULE_CATEGORIES,
@@ -118,7 +118,7 @@ export function DatabaseConditions({
             key={r.value}
             variant="outline"
             size="sm"
-            className={cn("min-w-0 flex-1 px-2", GROUPED, MATE_TOGGLE_ON_CLASS)}
+            className={cn("min-w-0 flex-1 px-2", GROUPED, TOGGLE_ON_CLASS)}
             aria-label={r.label}
             pressed={f.results.includes(r.value)}
             onPressedChange={(on) =>

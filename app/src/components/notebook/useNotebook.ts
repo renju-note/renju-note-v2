@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { MateLine, PointDto } from "@/engine/types";
+import type { PointDto } from "@/engine/types";
+import type { MateLine } from "@/lib/mate";
 import {
   EMPTY_NOTEBOOK,
   mateLines,
@@ -104,11 +105,11 @@ export function useNotebook() {
    * `added` it gives. */
   const addGame = useCallback(
     (moves: PointDto[], game: NotebookGame) => {
-      const { data: next, at, added } = withGameAsVariation(
-        dataRef.current,
-        moves,
-        game,
-      );
+      const {
+        data: next,
+        at,
+        added,
+      } = withGameAsVariation(dataRef.current, moves, game);
       if (added) {
         change(() => next);
         setWritten(true);
@@ -187,10 +188,11 @@ export function useNotebook() {
     dropMate,
     changed,
     /** Whether Save has something to write. */
-    canSave:
-      changed || (file?.notebook !== true && data !== EMPTY_NOTEBOOK),
+    canSave: changed || (file?.notebook !== true && data !== EMPTY_NOTEBOOK),
     /** Whether to ask before another game takes the notebook's place: for
      * what the user wrote, and for any change of a file's game. */
     asksBeforeLeaving: written || (file !== null && changed),
   };
 }
+
+export type NotebookState = ReturnType<typeof useNotebook>;

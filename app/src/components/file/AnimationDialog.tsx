@@ -9,11 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  pointToNotation,
-  type ExtraStoneDto,
-  type PointDto,
-} from "@/engine/types";
+import type { ExtraStoneDto, PointDto } from "@/engine/types";
+import { pointToNotation } from "@/lib/points";
 
 /** The moves an animation is made of, and the range offered first. */
 export interface AnimationSource {

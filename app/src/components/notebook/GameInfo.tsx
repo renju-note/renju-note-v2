@@ -8,6 +8,7 @@ import {
   TraceCollapsibleTrigger,
 } from "@/components/ui/trace";
 import type { NotebookGame } from "@/lib/notebook";
+import { colorName } from "@/lib/points";
 
 type Result = NonNullable<NotebookGame["result"]>;
 
@@ -91,7 +92,7 @@ export function GameInfo({
         {/* Room for the inputs' focus rings, which the fold clips. */}
         <div className="grid grid-cols-2 gap-2 p-1">
           {(["black", "white"] as const).map((color) => (
-            <Field key={color} label={color === "black" ? "Black" : "White"}>
+            <Field key={color} label={colorName(color)}>
               {(id) => (
                 <Input
                   id={id}

@@ -15,8 +15,8 @@ import type {
   PresetDto,
   RecordDto,
   StartupArgsDto,
-} from "./types";
-import { NO_SETUP } from "./types";
+} from "@/engine/types";
+import { NO_SETUP } from "@/engine/types";
 import type { Notebook } from "../lib/notebook";
 
 const DATABASE_FILTERS = [
@@ -173,7 +173,10 @@ export class TauriEngineClient implements EngineClient {
     return invoke<DatabaseSearchDto>("database_search", { query });
   }
 
-  suggestDatabase(text: string, limit: number): Promise<DatabaseSuggestionDto[]> {
+  suggestDatabase(
+    text: string,
+    limit: number,
+  ): Promise<DatabaseSuggestionDto[]> {
     return invoke<DatabaseSuggestionDto[]>("database_suggest", { text, limit });
   }
 

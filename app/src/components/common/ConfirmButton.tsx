@@ -22,6 +22,7 @@ import {
 export function ConfirmButton({
   icon,
   label,
+  name = label,
   tooltip,
   title,
   description,
@@ -29,8 +30,10 @@ export function ConfirmButton({
   onConfirm,
 }: {
   icon: ReactNode;
-  /** Names the button, and the dialog's button that goes ahead. */
+  /** Names the dialog's button that goes ahead. */
   label: string;
+  /** Names the button itself, if by more than `label`. */
+  name?: string;
   tooltip: string;
   /** The dialog's question, and what happens on yes. */
   title: string;
@@ -39,12 +42,7 @@ export function ConfirmButton({
   onConfirm: () => void;
 }) {
   const button = (
-    <Button
-      variant="outline"
-      size="icon"
-      aria-label={label}
-      disabled={disabled}
-    >
+    <Button variant="outline" size="icon" aria-label={name} disabled={disabled}>
       {icon}
     </Button>
   );

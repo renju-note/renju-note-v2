@@ -1,4 +1,6 @@
-import { pointToNotation, type BoardMark, type PointDto } from "../engine/types";
+import type { PointDto } from "@/engine/types";
+import type { BoardMark } from "@/lib/board-marks";
+import { pointToNotation } from "@/lib/points";
 import {
   gameComment,
   parsePoint,
@@ -18,9 +20,7 @@ import {
 type Line = NotebookPoint[];
 
 function startsWith(line: Line, start: Line): boolean {
-  return (
-    line.length >= start.length && start.every((p, i) => p === line[i])
-  );
+  return line.length >= start.length && start.every((p, i) => p === line[i]);
 }
 
 /** Whether `moves` begin with `start`. */
@@ -228,7 +228,9 @@ export function withoutMoves(
     moves: main,
     variations: wholeLines(main, data.variations.map(shorten)),
     positions: Object.fromEntries(
-      Object.entries(data.positions).filter(([, p]) => !startsWith(p.moves, cut)),
+      Object.entries(data.positions).filter(
+        ([, p]) => !startsWith(p.moves, cut),
+      ),
     ),
   };
 }

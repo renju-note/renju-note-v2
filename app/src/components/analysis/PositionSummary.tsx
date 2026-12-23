@@ -1,12 +1,9 @@
 import { BestMove } from "@/components/analysis/BestMove";
 import { SearchStats } from "@/components/analysis/SearchStats";
-import { Stone } from "@/components/database/Stone";
-import {
-  formatValueBare,
-  pointToNotation,
-  summaryStats,
-  type AnalysisState,
-} from "@/engine/types";
+import { Stone } from "@/components/common/Stone";
+import type { AnalysisState } from "@/lib/analyses";
+import { formatValueBare, summaryStats } from "@/lib/evaluation";
+import { pointToNotation } from "@/lib/points";
 
 export interface PositionSummaryProps {
   current: AnalysisState | undefined;

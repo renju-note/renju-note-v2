@@ -1,20 +1,20 @@
+import type {
+  DatabaseGameDto,
+  ExtraStoneDto,
+  MateEndDto,
+  PlayerDto,
+  PointDto,
+  RootAnalysisDto,
+  SearchResultDto,
+} from "@/engine/types";
 import {
   formatWinRate,
-  mateKey,
-  mateLineKey,
-  pointToNotation,
   resultMateDistance,
-  resultText,
   resultWinRate,
-  type DatabaseGameDto,
-  type ExtraStoneDto,
-  type MateEndDto,
-  type MateLine,
-  type PlayerDto,
-  type PointDto,
-  type RootAnalysisDto,
-  type SearchResultDto,
-} from "../engine/types";
+} from "@/lib/evaluation";
+import { resultText } from "@/lib/format";
+import { mateKey, mateLineKey, type MateLine } from "@/lib/mate";
+import { pointToNotation } from "@/lib/points";
 
 /** The notebook file (`crates/app-core/src/notebook.rs`, which describes
  * each property, and its schema in `public/schemas/`). Properties the app
@@ -171,7 +171,10 @@ export function toNotebook(data: NotebookData): Notebook {
 
 /** Whether `text` is JSON, and so a notebook rather than a move list. */
 export function looksLikeNotebook(text: string): boolean {
-  return text.replace(/^\uFEFF/, "").trimStart().startsWith("{");
+  return text
+    .replace(/^\uFEFF/, "")
+    .trimStart()
+    .startsWith("{");
 }
 
 /** The name a notebook is saved under: `file`'s (a path or a name of a text

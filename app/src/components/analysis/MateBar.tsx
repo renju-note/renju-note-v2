@@ -1,17 +1,13 @@
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
-import { PURPLE_BUTTON_CLASS } from "@/components/board/BoardControls";
-import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
   MATE_ATTACKERS,
   type MateAttacker,
-} from "@/components/analysis/MatePanel";
-import { SOLVE_MODES, type SolveModeDto } from "@/engine/types";
+} from "@/components/analysis/mate-form";
+import { PURPLE_BUTTON_CLASS } from "@/components/common/button-styles";
+import { IconButton } from "@/components/common/TooltipButton";
+import type { SolveModeDto } from "@/engine/types";
+import { SOLVE_MODES } from "@/lib/mate";
 import { cn } from "@/lib/utils";
 
 /** The top row of the Mate tab: the solver's mode and the attacker, and at
@@ -37,7 +33,6 @@ export function MateBar({
   paramsChanged: boolean;
   onResetParams: () => void;
 }) {
-  const paramsTooltip = showParams ? "Hide the parameters" : "Parameters";
   return (
     <div className="@container">
       <div className="flex items-center gap-1.5 @max-[21rem]:gap-1 @max-[21rem]:[&_[role=radio]]:px-1">
@@ -60,39 +55,24 @@ export function MateBar({
           value={attacker}
           onValueChange={onSelectAttacker}
         />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={paramsTooltip}
-              aria-expanded={showParams}
-              // Purple while some parameter is off its default, open or not.
-              className={cn("ml-auto", paramsChanged && PURPLE_BUTTON_CLASS)}
-              onClick={() => onToggleParams(!showParams)}
-            >
-              <SlidersHorizontal />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{paramsTooltip}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            {/* A span keeps the tooltip while the button is disabled. */}
-            <span className="flex">
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Reset the parameters"
-                disabled={!paramsChanged}
-                onClick={onResetParams}
-              >
-                <RotateCcw />
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>Reset the parameters</TooltipContent>
-        </Tooltip>
+        <div className="ml-auto flex items-center gap-[inherit]">
+          <IconButton
+            tooltip={showParams ? "Hide the parameters" : "Parameters"}
+            aria-expanded={showParams}
+            // Purple while some parameter is off its default, open or not.
+            className={cn(paramsChanged && PURPLE_BUTTON_CLASS)}
+            onClick={() => onToggleParams(!showParams)}
+          >
+            <SlidersHorizontal />
+          </IconButton>
+          <IconButton
+            tooltip="Reset the parameters"
+            disabled={!paramsChanged}
+            onClick={onResetParams}
+          >
+            <RotateCcw />
+          </IconButton>
+        </div>
       </div>
     </div>
   );

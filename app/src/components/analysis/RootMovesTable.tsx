@@ -7,16 +7,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { PointDto, RootMoveDto } from "@/engine/types";
 import {
   compareRootMoves,
   dotMoveFn,
-  formatCount,
   formatMoveValue,
   formatWinRate,
-  pointToNotation,
-  type PointDto,
-  type RootMoveDto,
-} from "@/engine/types";
+} from "@/lib/evaluation";
+import { formatCount } from "@/lib/format";
+import { pointToNotation } from "@/lib/points";
 import { canHover } from "@/lib/pointer";
 import { cn } from "@/lib/utils";
 
@@ -116,11 +115,19 @@ export function RootMovesTable({
       >
         <TableHeader className="sticky top-0 z-10 bg-background">
           <TableRow className="hover:bg-transparent">
-            <TableHead className="w-[8%] @max-md:w-[7%] text-right">#</TableHead>
+            <TableHead className="w-[8%] @max-md:w-[7%] text-right">
+              #
+            </TableHead>
             <TableHead className="w-[12%] @max-md:w-[12%]">Move</TableHead>
-            <TableHead className="w-[11%] @max-md:w-[13%] text-right">Depth</TableHead>
-            <TableHead className="w-[15%] @max-md:w-[17%] text-right">Rate</TableHead>
-            <TableHead className="w-[16%] @max-md:w-[17%] text-right">Value</TableHead>
+            <TableHead className="w-[11%] @max-md:w-[13%] text-right">
+              Depth
+            </TableHead>
+            <TableHead className="w-[15%] @max-md:w-[17%] text-right">
+              Rate
+            </TableHead>
+            <TableHead className="w-[16%] @max-md:w-[17%] text-right">
+              Value
+            </TableHead>
             <TableHead className="w-[19%] @max-md:w-[17%] text-right">
               <NodesLabel of="tr" />
             </TableHead>
@@ -228,7 +235,9 @@ function CandidateCells({ row }: { row: Row }) {
       <TableCell className="text-right text-muted-foreground">
         {row.rank}
       </TableCell>
-      <TableCell className="font-medium">{pointToNotation(row.point)}</TableCell>
+      <TableCell className="font-medium">
+        {pointToNotation(row.point)}
+      </TableCell>
       <TableCell className="text-right">{m.depth}</TableCell>
       <TableCell className="text-right">
         {formatWinRate(m.winRate, m.upperBound)}%

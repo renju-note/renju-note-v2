@@ -10,15 +10,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { EngineParamDto, PresetDto } from "@/engine/types";
 import {
   isPresetPlayer,
   maxMultipv,
   swapPresetParams,
   timePresetOf,
-  type EngineParamDto,
   type PlayerSettings,
-  type PresetDto,
-} from "@/engine/types";
+} from "@/lib/players";
 import { cn } from "@/lib/utils";
 
 export interface SettingsPanelProps {

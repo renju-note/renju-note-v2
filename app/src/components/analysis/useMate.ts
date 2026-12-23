@@ -1,31 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { MateLineView } from "@/components/board/BoardControls";
+import type { MateLineView } from "@/components/board/mate-line-view";
 import type { AnimationSource } from "@/components/file/AnimationDialog";
 import type { EngineClient } from "@/engine/client";
+import type {
+  EngineReportDto,
+  ExtraStoneDto,
+  GameSnapshotDto,
+  MateQueryDto,
+  PlayerDto,
+  PointDto,
+  SetupDto,
+  StoneDto,
+} from "@/engine/types";
 import {
   mateFinishSegments,
   mateKey,
   mateLineKey,
   mateLineSetup,
-  type EngineReportDto,
-  type ExtraStoneDto,
-  type GameSnapshotDto,
   type MateLine,
-  type MateQueryDto,
   type MateRun,
-  type PlayerDto,
-  type PointDto,
-  type SetupDto,
-  type StoneDto,
-} from "@/engine/types";
+} from "@/lib/mate";
 import {
   DEFAULT_MATE_FORM,
   mateQueryOf,
   type MateAttacker,
   type MateForm,
-} from "./MatePanel";
+} from "@/components/analysis/mate-form";
 import { errorText } from "@/lib/error-text";
+import { navTarget, type NavKind } from "@/lib/navigation";
+import { samePoint } from "@/lib/points";
 
 export type MateReport = Extract<EngineReportDto, { kind: "mate" }>;
 
@@ -45,8 +49,6 @@ export type StartMateCall = (
   onMate: (report: MateReport) => void,
   deviation?: boolean,
 ) => Promise<void>;
-
-export type NavKind = "first" | "undo" | "redo" | "last";
 
 /** A game and the board's place in it, given back later. */
 interface SavedBoard {
@@ -75,24 +77,6 @@ export interface MateDeps {
   keepLine: (line: MateLine) => void;
   /** Drops the mate of `line`'s base and attacker. */
   dropLine: (line: MateLine) => void;
-}
-
-function samePoint(a: PointDto, b: PointDto): boolean {
-  return a.x === b.x && a.y === b.y;
-}
-
-/** The step of `kind` from `step` on a line of `length` moves. */
-export function navTarget(kind: NavKind, step: number, length: number): number {
-  switch (kind) {
-    case "first":
-      return 0;
-    case "undo":
-      return step - 1;
-    case "redo":
-      return step + 1;
-    case "last":
-      return length;
-  }
 }
 
 /**

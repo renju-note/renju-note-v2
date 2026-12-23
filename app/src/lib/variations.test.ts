@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pointToNotation, type PointDto } from "../engine/types";
+import type { PointDto } from "@/engine/types";
+import { pointToNotation } from "@/lib/points";
 import {
   EMPTY_NOTEBOOK,
   parsePoint,
@@ -157,7 +158,10 @@ describe("a game added as a variation", () => {
   });
 
   it("leaves out of the comment what is not known", () => {
-    const r = add(EMPTY_NOTEBOOK, "H8", { white: { name: "W" }, result: "unknown" });
+    const r = add(EMPTY_NOTEBOOK, "H8", {
+      white: { name: "W" },
+      result: "unknown",
+    });
     expect(r.data.positions["H8"].comment).toBe("White: W");
   });
 });
@@ -232,19 +236,40 @@ describe("the list", () => {
   );
 
   it("folds the variations the board is not on", () => {
-    expect(rows(d, "H8 H9 J9")).toEqual(["-", "H8", "H9", ".I9+2c", "J9", ".B1+1"]);
+    expect(rows(d, "H8 H9 J9")).toEqual([
+      "-",
+      "H8",
+      "H9",
+      ".I9+2c",
+      "J9",
+      ".B1+1",
+    ]);
   });
 
   it("opens those it is on", () => {
     expect(rows(d, "H8 I9 K8 A1")).toEqual([
-      "-", "H8", "H9", ".I9", ".J8", "..K8", "..A1", "J9", ".B1+1",
+      "-",
+      "H8",
+      "H9",
+      ".I9",
+      ".J8",
+      "..K8",
+      "..A1",
+      "J9",
+      ".B1+1",
     ]);
   });
 
   it("starts at a variation when the board is deeper", () => {
     const deep = tree("A1 A2", "B1 B2 B3", "B1 C2 C3", "B1 C2 D3 D4");
     expect(rows(deep, "B1 C2 D3 D4")).toEqual([
-      "B1", "B2", ".C2", ".C3", "..D3", "..D4", "B3",
+      "B1",
+      "B2",
+      ".C2",
+      ".C3",
+      "..D3",
+      "..D4",
+      "B3",
     ]);
   });
 });

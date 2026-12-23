@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { MateLine, PointDto, SearchResultDto } from "../engine/types";
+import type { PointDto, SearchResultDto } from "@/engine/types";
+import type { MateLine } from "@/lib/mate";
 import {
   EMPTY_NOTEBOOK,
   analysisOf,
@@ -112,10 +113,18 @@ describe("engine results", () => {
   });
 
   it("gives a value, or a mate's distance in its place", () => {
-    const plain = analysisOf(result({ value: 120, winRate: 0.6 }), undefined, search);
+    const plain = analysisOf(
+      result({ value: 120, winRate: 0.6 }),
+      undefined,
+      search,
+    );
     expect(plain).toMatchObject({ value: 120, winRate: 0.6, best: "H8" });
     expect(plain!.mateIn).toBeUndefined();
-    const mate = analysisOf(result({ value: -29_996, winRate: 0 }), undefined, search);
+    const mate = analysisOf(
+      result({ value: -29_996, winRate: 0 }),
+      undefined,
+      search,
+    );
     expect(mate).toMatchObject({ mateIn: -4, winRate: 0 });
     expect(mate!.value).toBeUndefined();
     // Found at the root: neither a value nor nodes of its own.
@@ -137,8 +146,14 @@ describe("engine results", () => {
   });
 
   it("shows the latest, for Black", () => {
-    const old = { ...analysis("X", "1", 9), analyzedAt: "2026-01-01T00:00:00Z" };
-    const late = { ...analysis("Y", "1", 1), analyzedAt: "2026-01-02T00:00:00.5Z" };
+    const old = {
+      ...analysis("X", "1", 9),
+      analyzedAt: "2026-01-01T00:00:00Z",
+    };
+    const late = {
+      ...analysis("Y", "1", 1),
+      analyzedAt: "2026-01-02T00:00:00.5Z",
+    };
     expect(latestAnalysis({ moves: [], analyses: [late, old] })).toBe(late);
     expect(latestAnalysis(undefined)).toBeNull();
     expect(blackWinRate(old, 0)).toBeCloseTo(0.6);
@@ -154,7 +169,10 @@ describe("engine results", () => {
 
 describe("mates", () => {
   const line = (extra: string, path: string): MateLine => {
-    const stones = at(extra).map((point) => ({ point, player: "white" as const }));
+    const stones = at(extra).map((point) => ({
+      point,
+      player: "white" as const,
+    }));
     const end = { kind: "unknown" } as const;
     return {
       run: {

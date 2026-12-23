@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/popover";
 import type { DatabaseSuggestionDto } from "@/engine/types";
 import { cn } from "@/lib/utils";
-import { Stone } from "./Stone";
+import { Stone } from "@/components/common/Stone";
 import type { DatabaseTag, PlayerColor } from "./useDatabase";
 
 /** How many players, and how many tournaments, are offered at once. */
