@@ -10,6 +10,7 @@ import {
   FileX,
   FolderOpen,
   GitBranch,
+  GitMerge,
   Goal,
   MessageSquareText,
   RotateCcw,
@@ -271,11 +272,13 @@ export function NotebookPanel({
                           size="sm"
                           onClick={() => onSetMainLine(at)}
                         >
+                          <GitMerge />
                           Make main line
                         </Button>
                       )}
                       <ConfirmButton
                         icon={<Trash2 />}
+                        size="icon-sm"
                         label="Delete"
                         tooltip="Delete this move and those after it"
                         title="Delete the moves from here?"

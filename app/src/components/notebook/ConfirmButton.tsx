@@ -25,6 +25,7 @@ export function ConfirmButton({
   tooltip,
   title,
   description,
+  size = "icon",
   disabled,
   asks = true,
   onConfirm,
@@ -36,6 +37,7 @@ export function ConfirmButton({
   /** The dialog's question, and what happens on yes. */
   title: string;
   description: string;
+  size?: "icon" | "icon-sm";
   disabled?: boolean;
   asks?: boolean;
   onConfirm: () => void;
@@ -43,7 +45,7 @@ export function ConfirmButton({
   const button = (
     <Button
       variant="outline"
-      size="icon"
+      size={size}
       aria-label={label}
       disabled={disabled}
       onClick={asks ? undefined : onConfirm}

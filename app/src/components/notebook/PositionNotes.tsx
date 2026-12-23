@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { CommentInput } from "@/components/notebook/CommentInput";
 import { Stone } from "@/components/database/Stone";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/ui/card";
 import { formatWinRate, solveModeLabel } from "@/engine/types";
 import {
   blackWinRate,
@@ -48,9 +49,9 @@ export function PositionNotes({
   return (
     // Room for the comment's focus ring, which the fold clips.
     <div className="flex flex-col gap-3 p-1 text-xs">
-      <Textarea
+      {actions}
+      <CommentInput
         aria-label="Comment"
-        className="text-foreground"
         placeholder="Comment"
         value={position?.comment ?? ""}
         onChange={(e) => onChangeComment(e.target.value)}
@@ -76,8 +77,16 @@ export function PositionNotes({
           }
         />
       ))}
-      {actions}
     </div>
+  );
+}
+
+/** One result: an engine's or a mate. */
+function ResultCard({ children }: { children: ReactNode }) {
+  return (
+    <Card className="min-w-0 gap-0.5 rounded-md p-3 text-muted-foreground shadow-none">
+      {children}
+    </Card>
   );
 }
 
@@ -112,7 +121,7 @@ function AnalysisNote({
     a.depth > 0 && `depth ${a.depth}`,
   ].filter(Boolean);
   return (
-    <div className="flex flex-col gap-0.5">
+    <ResultCard>
       <span className="font-medium text-foreground">
         {a.engine.name}
         {a.engine.version !== null && ` ${a.engine.version}`}
@@ -131,7 +140,7 @@ function AnalysisNote({
       </span>
       {a.pv.length > 1 && <span>{a.pv.join(" ")}</span>}
       {action && <div className="mt-1">{action}</div>}
-    </div>
+    </ResultCard>
   );
 }
 
@@ -150,24 +159,26 @@ function MateNote({
     white.length > 0 && `White ${white.join(" ")}`,
   ].filter(Boolean);
   return (
-    <div className="flex items-start gap-2">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-1 font-medium text-foreground">
-          <Stone color={mate.attacker} />
-          {solveModeLabel(mate.query.mode)}, {mate.line.length}{" "}
-          {mate.line.length === 1 ? "move" : "moves"}
-        </span>
-        {added.length > 0 && <span>With {added.join(", ")} added</span>}
-        <span className="tabular-nums">
-          {mate.nodes.toLocaleString()} nodes ·{" "}
-          {(mate.elapsedMs / 1000).toFixed(1)} s
-        </span>
-        <span>{mate.line.join(" ")}</span>
-        {action && <div className="mt-1">{action}</div>}
+    <ResultCard>
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center gap-1 font-medium text-foreground">
+            <Stone color={mate.attacker} />
+            {solveModeLabel(mate.query.mode)}, {mate.line.length}{" "}
+            {mate.line.length === 1 ? "move" : "moves"}
+          </span>
+          {added.length > 0 && <span>With {added.join(", ")} added</span>}
+          <span className="tabular-nums">
+            {mate.nodes.toLocaleString()} nodes ·{" "}
+            {(mate.elapsedMs / 1000).toFixed(1)} s
+          </span>
+          <span>{mate.line.join(" ")}</span>
+          {action && <div className="mt-1">{action}</div>}
+        </div>
+        <Button variant="outline" size="sm" onClick={onShow}>
+          Show
+        </Button>
       </div>
-      <Button variant="outline" size="sm" onClick={onShow}>
-        Show
-      </Button>
-    </div>
+    </ResultCard>
   );
 }
