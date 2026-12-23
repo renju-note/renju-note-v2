@@ -1049,8 +1049,8 @@ export function App() {
     }
   };
 
-  /** Resets the board for a new game, of no file. */
-  const resetGame = () => {
+  /** Close: an empty board for a new game, of no file. */
+  const handleClose = () => {
     stopAutoPlay();
     void stopSearch();
     gameRef.current = EMPTY_GAME;
@@ -1061,14 +1061,10 @@ export function App() {
     openInNotebook({ moves: [], data: EMPTY_NOTEBOOK }, null);
   };
 
-  /** Reset: back to the notebook as recorded in the game's file, or for a game
-   * of no file, an empty board. */
+  /** Reset: back to the notebook as recorded in the game's file. */
   const handleReset = () => {
     const { file, saved } = notebook;
-    if (file === null) {
-      resetGame();
-      return;
-    }
+    if (file === null) return;
     loadingFileRef.current = file;
     void loadRecord({ label: file.path, ...saved });
   };
@@ -1445,6 +1441,7 @@ export function App() {
                     file={notebook.file?.path ?? null}
                     changed={notebook.isChanged(game.allMoves)}
                     canSave={notebook.canSave(game.allMoves)}
+                    onClose={handleClose}
                     onReset={handleReset}
                     onOpenFile={() => void handleOpenFile()}
                     onSaveFile={() => void handleSaveFile()}

@@ -1,4 +1,4 @@
-import { RotateCcw } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,17 +17,26 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-/** Resets the board, once confirmed: for a game of a file, back to the
- * notebook recorded in it; otherwise to an empty board for a new game. */
-export function ResetGameButton({
-  ofFile,
+/** An icon button whose action discards something: it asks in a dialog
+ * first. */
+export function ConfirmButton({
+  icon,
+  label,
+  tooltip,
+  title,
+  description,
   disabled,
-  onReset,
+  onConfirm,
 }: {
-  /** The game is a file's. */
-  ofFile: boolean;
+  icon: ReactNode;
+  /** Names the button, and the dialog's button that goes ahead. */
+  label: string;
+  tooltip: string;
+  /** The dialog's question, and what happens on yes. */
+  title: string;
+  description: string;
   disabled?: boolean;
-  onReset: () => void;
+  onConfirm: () => void;
 }) {
   return (
     <AlertDialog>
@@ -39,34 +48,24 @@ export function ResetGameButton({
               <Button
                 variant="outline"
                 size="icon"
-                aria-label="Reset"
+                aria-label={label}
                 disabled={disabled}
               >
-                <RotateCcw />
+                {icon}
               </Button>
             </AlertDialogTrigger>
           </span>
         </TooltipTrigger>
-        <TooltipContent>
-          {ofFile
-            ? "Back to the game as saved in its file"
-            : "Reset the board for a new game"}
-        </TooltipContent>
+        <TooltipContent>{tooltip}</TooltipContent>
       </Tooltip>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            {ofFile ? "Go back to the saved game?" : "Reset the board?"}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {ofFile
-              ? "The changes since the file was opened or saved are discarded."
-              : "The moves on the board and their notes are discarded."}
-          </AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onReset}>Reset</AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm}>{label}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
