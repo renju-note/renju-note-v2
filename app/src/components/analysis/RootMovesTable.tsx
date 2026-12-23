@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Table,
   TableBody,
@@ -17,6 +17,7 @@ import {
   type RootMoveDto,
 } from "@/engine/types";
 import { canHover } from "@/lib/pointer";
+import { cn } from "@/lib/utils";
 
 const MAX_CANDIDATE_ROWS = 10;
 
@@ -49,7 +50,8 @@ const hasSplit = (m: RootMoveDto) =>
 /**
  * The root candidates the board draws with a label (`dotMoveFn`), ranked by
  * `compareRootMoves`. A hovered row shows the candidate's
- * details next to the cursor and marks its point on the board.
+ * details next to the cursor and marks its point on the board. On touch, a
+ * tap on a row opens and closes the details its columns lack, under it.
  */
 export function RootMovesTable({
   rootMoves,
@@ -63,6 +65,11 @@ export function RootMovesTable({
     x: number;
     y: number;
   } | null>(null);
+
+  /** The row opened by a tap, by point, so it stays open when reordered. */
+  const [expanded, setExpanded] = useState<string | null>(null);
+  /** Whether a finger pressed last: not every browser says so on a click. */
+  const touched = useRef(false);
 
   const isDot = dotMoveFn(rootMoves, multipv);
   const ranked = rootMoves
@@ -128,26 +135,46 @@ export function RootMovesTable({
               </TableCell>
             </TableRow>
           ) : (
-            rows.map((row, i) => (
-              <TableRow
-                key={pointKey(row.point)}
-                ref={(el) => {
-                  rowRefs.current[i] = el;
-                }}
-                className={`font-mono tabular-nums ${i === focusedIndex ? "bg-muted/50" : ""}`}
-                onPointerEnter={(e) =>
-                  canHover(e) &&
-                  setHovered({ index: i, x: e.clientX, y: e.clientY })
-                }
-                onPointerMove={(e) =>
-                  canHover(e) &&
-                  setHovered({ index: i, x: e.clientX, y: e.clientY })
-                }
-                onPointerLeave={() => setHovered(null)}
-              >
-                <CandidateCells row={row} />
-              </TableRow>
-            ))
+            rows.map((row, i) => {
+              const key = pointKey(row.point);
+              const open = key === expanded;
+              return (
+                <Fragment key={key}>
+                  <TableRow
+                    ref={(el) => {
+                      rowRefs.current[i] = el;
+                    }}
+                    className={cn(
+                      "font-mono tabular-nums",
+                      i === focusedIndex && "bg-muted/50",
+                      open && "border-b-0",
+                    )}
+                    onPointerEnter={(e) =>
+                      canHover(e) &&
+                      setHovered({ index: i, x: e.clientX, y: e.clientY })
+                    }
+                    onPointerMove={(e) =>
+                      canHover(e) &&
+                      setHovered({ index: i, x: e.clientX, y: e.clientY })
+                    }
+                    onPointerLeave={() => setHovered(null)}
+                    onPointerDown={(e) => {
+                      touched.current = !canHover(e);
+                    }}
+                    // A mouse has the popup: it only closes what a tap opened.
+                    onClick={() => {
+                      if (open) setExpanded(null);
+                      else if (touched.current) setExpanded(key);
+                    }}
+                  >
+                    <CandidateCells row={row} />
+                  </TableRow>
+                  {open && (
+                    <CandidateDetails move={row.move} totalNodes={totalNodes} />
+                  )}
+                </Fragment>
+              );
+            })
           )}
         </TableBody>
       </Table>
@@ -194,6 +221,41 @@ function CandidateCells({ row }: { row: Row }) {
   );
 }
 
+/** The share of the search's nodes spent on a move. */
+function nodeShare(m: RootMoveDto, totalNodes: number): string {
+  return totalNodes > 0 ? `${((m.nodes / totalNodes) * 100).toFixed(1)}%` : "—";
+}
+
+/** The details of a candidate that its row's columns lack, as a row under
+ * it. */
+function CandidateDetails({
+  move: m,
+  totalNodes,
+}: {
+  move: RootMoveDto;
+  totalNodes: number;
+}) {
+  const items: [string, string][] = [
+    ["nodes", m.nodes.toLocaleString()],
+    ["node share", nodeShare(m, totalNodes)],
+  ];
+  if (hasSplit(m)) items.push(["qs leaves", m.split.leaves.toLocaleString()]);
+  return (
+    <TableRow className="hover:bg-transparent">
+      <TableCell colSpan={7} className="pt-0 whitespace-normal">
+        <dl className="flex flex-wrap justify-end gap-x-4 gap-y-0.5 text-xs tabular-nums">
+          {items.map(([k, v]) => (
+            <div key={k} className="flex gap-1.5">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="font-mono">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </TableCell>
+    </TableRow>
+  );
+}
+
 type PopupPosition = Pick<
   React.CSSProperties,
   "top" | "bottom" | "left" | "right"
@@ -233,10 +295,7 @@ function CandidatePopup({
     ["win rate", `${formatWinRate(m.winRate, m.upperBound)}%`],
     ["value", formatMoveValue(m.value, m.upperBound)],
     ["nodes", m.nodes.toLocaleString()],
-    [
-      "node share",
-      totalNodes > 0 ? `${((m.nodes / totalNodes) * 100).toFixed(1)}%` : "—",
-    ],
+    ["node share", nodeShare(m, totalNodes)],
   ];
   if (hasSplit(m)) {
     items.push(
