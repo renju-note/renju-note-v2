@@ -106,7 +106,9 @@ export function NotebookPanel({
           placeholder="No file"
           title={file ?? undefined}
           aria-label="The game's file"
-          className="min-w-0 flex-1 text-muted-foreground"
+          // Focused, a thicker border as the Database tab's search box: a
+          // ring would be cut off at the tab's edge. The padding gives way.
+          className="min-w-0 flex-1 text-muted-foreground focus-visible:border-2 focus-visible:px-[11px] focus-visible:py-[3px] focus-visible:ring-0"
         />
         <Tooltip>
           <TooltipTrigger asChild>
