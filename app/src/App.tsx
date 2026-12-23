@@ -10,6 +10,7 @@ import { PositionSummary } from "@/components/analysis/PositionSummary";
 import { MateBar } from "@/components/analysis/MateBar";
 import { RootMovesTable } from "@/components/analysis/RootMovesTable";
 import {
+  navTarget,
   useMate,
   type MateReport,
   type NavKind,
@@ -113,7 +114,8 @@ interface ThinkingState {
   /** The search's time limit, or `null` for none. */
   timeMs: number | null;
   /** In Auto mode, a move found before the search is stopped is not played:
-   * the player has no limits (`analyze`). */
+   * the player has no limits (`analyze`), or the position was gone back to
+   * (`visitedRef`). */
   holdMove: boolean;
   /** A mate call's answer goes here. */
   onMate?: (report: MateReport) => void;
@@ -283,6 +285,12 @@ export function App() {
   const searchRecordRef = useRef<SearchRecord | null>(null);
   const inFlightMoveRef = useRef(false);
   const enginePlaysRef = useRef<[boolean, boolean]>([false, false]);
+  /** Where a navigation is on its way to, while `seq` is the latest. */
+  const navigationRef = useRef<{ seq: number; ply: number } | null>(null);
+  /** The position the arrows went to while the engine plays: it is analysed,
+   * but no move is played there by itself while it has moves to redo, which
+   * a move would drop. */
+  const visitedRef = useRef<GameSnapshotDto | null>(null);
   const thinkingRef = useRef<ThinkingState | null>(null);
   const gameRef = useRef<GameSnapshotDto>(game);
   gameRef.current = game;
@@ -352,6 +360,7 @@ export function App() {
           gameRef.current = next;
           setGame(next);
           setStatus("");
+          if (next.outcome !== null) setEnginePlays([false, false]);
         }
       } catch (err) {
         if (searchSeqRef.current === seq) {
@@ -363,30 +372,54 @@ export function App() {
         }
       }
     },
-    [client, stopSearch],
+    [client, setEnginePlays, stopSearch],
   );
 
+  /** Goes to another position of the game. The engine, if it plays, goes on
+   * there: the auto-play effect starts its search on the new position. */
   const navigateToPly = useCallback(
     async (targetPly: number) => {
-      stopAutoPlay();
-      await stopSearch();
       const clamped = Math.max(
         0,
         Math.min(gameRef.current.allMoves.length, targetPly),
       );
+      // As in `applyPlayMove`: no search on the old position meanwhile.
+      const stopping = stopSearch();
+      inFlightMoveRef.current = true;
+      const seq = searchSeqRef.current;
+      navigationRef.current = { seq, ply: clamped };
+      await stopping;
       try {
         const next = await client.gameSnapshot(
           gameRef.current.allMoves,
           clamped,
         );
+        if (searchSeqRef.current !== seq) return;
+        if (enginePlaysRef.current[0] || enginePlaysRef.current[1]) {
+          visitedRef.current = next;
+          // Found by ply alone, an old result could be taken for this
+          // position's.
+          setAnalyses([]);
+        }
         gameRef.current = next;
         setGame(next);
         setStatus("");
       } catch (err) {
-        setStatus(errorText(err));
+        if (searchSeqRef.current === seq) setStatus(errorText(err));
+      } finally {
+        if (searchSeqRef.current === seq) {
+          inFlightMoveRef.current = false;
+          navigationRef.current = null;
+        }
       }
     },
-    [client, stopAutoPlay, stopSearch],
+    [client, stopSearch],
+  );
+
+  /** Whether a move found in `g` waits for Play now: see `visitedRef`. */
+  const holdsMoveAt = useCallback(
+    (g: GameSnapshotDto) => visitedRef.current === g && g.canRedo,
+    [],
   );
 
   const handleReport = useCallback(
@@ -478,6 +511,7 @@ export function App() {
                   setGame(next);
                   showThinking(null);
                   setStatus("");
+                  if (next.outcome !== null) setEnginePlays([false, false]);
                 })
                 .catch((err) => {
                   if (searchSeqRef.current !== seq) return;
@@ -506,7 +540,7 @@ export function App() {
         showThinking(null);
       }
     },
-    [addAnalysis, client, showThinking],
+    [addAnalysis, client, setEnginePlays, showThinking],
   );
 
   /** Shows `thinking` and starts its job with `start`: a job that cannot
@@ -545,7 +579,7 @@ export function App() {
         moves: [...g.moves],
         autoPlay,
         timeMs,
-        holdMove: analyzesOnly(player),
+        holdMove: analyzesOnly(player) || holdsMoveAt(g),
       };
 
       searchRecordRef.current = {
@@ -584,7 +618,7 @@ export function App() {
         ),
       );
     },
-    [client, handleReport, players, runThinking],
+    [client, handleReport, holdsMoveAt, players, runThinking],
   );
 
   /** Asks quintet `query` on the position after `moves` with `setup`; the
@@ -645,17 +679,14 @@ export function App() {
       const inMate = mate.navigate(kind);
       if (inMate !== null) return inMate;
       const g = gameRef.current;
-      if ((kind === "first" || kind === "undo") && !g.canUndo) return false;
-      if ((kind === "redo" || kind === "last") && !g.canRedo) return false;
-      void navigateToPly(
-        kind === "first"
-          ? 0
-          : kind === "undo"
-            ? g.ply - 1
-            : kind === "redo"
-              ? g.ply + 1
-              : g.allMoves.length,
-      );
+      // From where a press just before this one is still going.
+      const going = navigationRef.current;
+      const at = going?.seq === searchSeqRef.current ? going.ply : g.ply;
+      const target = navTarget(kind, at, g.allMoves.length);
+      if (target < 0 || target > g.allMoves.length || target === at) {
+        return false;
+      }
+      void navigateToPly(target);
       return true;
     },
     [mate.navigate, navigateToPly],
@@ -826,12 +857,9 @@ export function App() {
 
   // Advance engine auto-play whenever idle and it's an engine-controlled side's turn.
   useEffect(() => {
-    if (game.outcome !== null) {
-      if (enginePlays[0] || enginePlays[1]) {
-        setEnginePlays([false, false]);
-      }
-      return;
-    }
+    // The move that ends a game stops the engine; an ended position only
+    // passed by, on the way to others, has it wait.
+    if (game.outcome !== null) return;
     const sideIdx = sideIndex(game.turn);
     if (
       !thinking &&
@@ -842,8 +870,9 @@ export function App() {
       !players[sideIdx].manual
     ) {
       // On the empty board the built-in engine opens at H8 at once, whatever
-      // its time control: there is nothing to search.
-      if (game.moves.length === 0 && players[sideIdx].engine === "alphabeta") {
+      // its time control: there is nothing to search. Not with moves to redo,
+      // which it would drop.
+      if (game.allMoves.length === 0 && players[sideIdx].engine === "alphabeta") {
         void applyPlayMove(OPENING_MOVE);
         return;
       }
@@ -853,8 +882,10 @@ export function App() {
       );
       const best = existing?.done?.result.best;
       if (best) {
-        // Without limits the found move waits for Play now.
-        if (!analyzesOnly(players[sideIdx])) void applyPlayMove(best);
+        // Without limits, or gone back to, the found move waits for Play now.
+        if (!analyzesOnly(players[sideIdx]) && !holdsMoveAt(game)) {
+          void applyPlayMove(best);
+        }
       } else {
         void startSearch(true);
       }
@@ -864,8 +895,8 @@ export function App() {
     applyPlayMove,
     enginePlays,
     game,
+    holdsMoveAt,
     players,
-    setEnginePlays,
     startSearch,
     thinking,
   ]);
@@ -933,12 +964,11 @@ export function App() {
     [showDatabaseMarks, databaseNextMoves, game.turn],
   );
   /** On the Database tab, the next move played most in the board's
-   * position: what the toolbar's Play plays. */
+   * position: what the toolbar's Play Top Move plays. */
   const databaseMostPlayed = databaseNextMoves?.[0]?.point ?? null;
-  /** The Mate tab shows no overlay: only its own mate; the Database tab
-   * only the moves played next. */
-  const shownOverlay: BoardOverlay =
-    tab === "mate" || tab === "database" ? "none" : overlay;
+  /** The engine's overlay is the Engine tab's alone: the Mate tab shows only
+   * its own mate, the Database tab only the moves played next. */
+  const shownOverlay: BoardOverlay = tab === "engine" ? overlay : "none";
   const overlayContent = useMemo(
     () =>
       computeOverlayContent(
@@ -962,19 +992,25 @@ export function App() {
     [mate.rest, game.turn, overlayContent, databaseMarkList, tab],
   );
 
-  /** Moving to the Mate or Database tab stops the engine: it keeps running
-   * only where its search is shown, the Notebook and Engine tabs. Leaving the
-   * Mate tab stops the mate solver and ends Mate mode, the board back as it
-   * was before. */
+  /** Leaving the Engine tab stops the engine: it runs only where its search
+   * is shown. Leaving the Mate tab stops the mate solver and ends Mate mode,
+   * the board back as it was before. */
   const changeTab = (next: TabId) => {
     if (next === tab) return;
-    if (next === "mate" || next === "database") {
+    if (tab === "engine") {
       stopAutoPlay();
       if (thinkingRef.current?.kind === "search") void stopSearch();
     }
     if (tab === "mate") mate.leave();
     if (next !== "database") closeDatabasePreview();
     setTab(next);
+  };
+
+  /** Start, in the Engine tab, where the Notebook tab's goes too. */
+  const startEngine = () => {
+    changeTab("engine");
+    visitedRef.current = null;
+    setEnginePlays([true, true]);
   };
 
   const autoPlaying = enginePlays[0] && enginePlays[1];
@@ -1026,7 +1062,8 @@ export function App() {
     }
   };
 
-  /** The game shown over the board, put in the board's moves. */
+  /** The game shown over the board, put in the board's moves and shown in
+   * the Notebook tab. */
   const loadDatabaseGame = async (g: DatabaseGameDto) => {
     if (!(await mayDiscard())) return;
     closeDatabasePreview();
@@ -1039,6 +1076,7 @@ export function App() {
         },
         g.ply,
       );
+      if (loaded) changeTab("notebook");
       if (loaded && g.illegalAt !== null) {
         toast.warning(`Loaded up to move ${g.illegalAt - 1}`, {
           description: `Move ${g.illegalAt} of this game is not legal under Renju's rules.`,
@@ -1394,7 +1432,8 @@ export function App() {
                   onToggleNumbers={() => setShowNumbers((v) => !v)}
                   onToggleForbiddens={() => setShowForbiddens((v) => !v)}
                   onSelectBoardColor={setBoardColor}
-                  onStartAuto={() => setEnginePlays([true, true])}
+                  onStartAuto={startEngine}
+                  notebook={tab === "notebook"}
                   onStopAuto={stopAutoPlay}
                   onPlayNow={() => {
                     if (playNowMove) void applyPlayMove(playNowMove);

@@ -82,7 +82,7 @@ function samePoint(a: PointDto, b: PointDto): boolean {
 }
 
 /** The step of `kind` from `step` on a line of `length` moves. */
-function navTarget(kind: NavKind, step: number, length: number): number {
+export function navTarget(kind: NavKind, step: number, length: number): number {
   switch (kind) {
     case "first":
       return 0;
