@@ -23,13 +23,13 @@ pub struct Coord {
 
 impl Coord {
     pub fn to_point(self) -> Point {
-        Point(self.x, BOARD_SIZE - 1 - self.y)
+        Point::new(self.x, BOARD_SIZE - 1 - self.y).expect("coord on board")
     }
 
     pub fn from_point(p: Point) -> Self {
         Self {
-            x: p.0,
-            y: BOARD_SIZE - 1 - p.1,
+            x: p.x(),
+            y: BOARD_SIZE - 1 - p.y(),
         }
     }
 

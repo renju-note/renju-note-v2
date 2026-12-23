@@ -15,17 +15,18 @@ pub struct PointDto {
 
 impl PointDto {
     pub fn notation(self) -> String {
-        self.to_point().to_string()
+        Point::new(self.x, self.y)
+            .map_or_else(|| format!("({}, {})", self.x, self.y), |p| p.to_string())
     }
 
     pub fn to_point(self) -> Point {
-        Point(self.x, self.y)
+        Point::new(self.x, self.y).expect("point on board")
     }
 }
 
 impl From<Point> for PointDto {
     fn from(p: Point) -> Self {
-        Self { x: p.0, y: p.1 }
+        Self { x: p.x(), y: p.y() }
     }
 }
 
@@ -96,7 +97,7 @@ impl From<&End> for MateEndDto {
                 second: b.into(),
             },
             End::Forbidden(p) => MateEndDto::Forbidden { point: p.into() },
-            End::Unknown => MateEndDto::Unknown,
+            _ => MateEndDto::Unknown,
         }
     }
 }

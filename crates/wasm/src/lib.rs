@@ -49,7 +49,9 @@ pub fn game_snapshot(
 #[wasm_bindgen]
 pub fn play_move(moves_json: &str, setup_json: &str, x: u8, y: u8) -> Result<String, JsValue> {
     let mut game = game_of(moves_json, setup_json)?;
-    game.try_play(Point(x, y)).map_err(js_error)?;
+    let point =
+        Point::new(x, y).ok_or_else(|| js_error(format!("point out of range: ({x}, {y})")))?;
+    game.try_play(point).map_err(js_error)?;
     to_json(&game.snapshot())
 }
 
