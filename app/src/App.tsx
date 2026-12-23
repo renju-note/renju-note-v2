@@ -1187,15 +1187,17 @@ export function App() {
     }
   };
 
-  /** The game shown over the board, added to the notebook as a variation and
-   * shown in the Notebook tab at the move where it starts. */
-  const addDatabaseGame = async (g: DatabaseGameDto) => {
+  /** The game shown over the board, added to the notebook as a variation. The
+   * Database tab and the board's position stay, to go on with the search. */
+  const addDatabaseGame = (g: DatabaseGameDto) => {
     closeDatabasePreview();
     const { at, added } = notebook.addGame(g.moves, databaseGameInfo(g));
-    changeTab("notebook");
-    await showMoves(at);
-    if (added) toast.success("Added the game as a variant");
-    else toast.info("The notebook already has all the moves of this game");
+    if (added) {
+      refreshLine();
+      toast.success("Added the game as a variant", {
+        description: `From move ${at.length}, ${pointToNotation(at[at.length - 1])}`,
+      });
+    } else toast.info("The notebook already has all the moves of this game");
     warnIllegal(g);
   };
 
@@ -1596,7 +1598,7 @@ export function App() {
                           },
                           onAddPreview: () => {
                             if (databasePreview) {
-                              void addDatabaseGame(databasePreview);
+                              addDatabaseGame(databasePreview);
                             }
                           },
                           showMarks: showDatabaseMarks,
