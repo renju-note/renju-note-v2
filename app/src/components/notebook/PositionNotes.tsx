@@ -3,7 +3,6 @@ import { GitBranch } from "lucide-react";
 import { ActionMenu } from "@/components/notebook/ActionMenu";
 import { CommentInput } from "@/components/notebook/CommentInput";
 import { Stone } from "@/components/database/Stone";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { formatWinRate, solveModeLabel } from "@/engine/types";
@@ -22,6 +21,7 @@ export function PositionNotes({
   ply,
   position,
   onChangeComment,
+  onAnalyze,
   onShowMate,
   hasLine,
   onAddLine,
@@ -30,6 +30,8 @@ export function PositionNotes({
   ply: number;
   position: NotebookPosition | undefined;
   onChangeComment: (comment: string) => void;
+  /** Analyses the position in the Engine tab. */
+  onAnalyze: () => void;
   /** Shows a mate in the Mate tab. */
   onShowMate: (mate: NotebookMate) => void;
   /** Whether a line from the position is among the game's variations. */
@@ -70,6 +72,7 @@ export function PositionNotes({
           key={`${a.engine.name} ${a.engine.version}`}
           analysis={a}
           ply={ply}
+          onAnalyze={onAnalyze}
           menu={a.pv.length > 0 && addLine(a.pv)}
         />
       ))}
@@ -90,21 +93,35 @@ export function PositionNotes({
   );
 }
 
-/** One result: an engine's or a mate. */
+/** One result, an engine's or a mate: a click anywhere but on the menu
+ * opens it. */
 function ResultCard({
-  actions,
+  label,
+  title,
+  onOpen,
+  menu,
   children,
 }: {
+  /** What a click does. */
+  label: string;
+  title?: string;
+  onOpen: () => void;
   /** At the top right. */
-  actions: ReactNode;
+  menu: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Card className="min-w-0 flex-row items-start gap-2 rounded-md p-3 text-muted-foreground shadow-none">
+    <Card className="relative min-w-0 flex-row items-start gap-2 rounded-md p-3 text-muted-foreground shadow-none transition-colors has-[>button:hover]:bg-accent">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
-      <div className="-mt-1.5 -mr-1.5 flex shrink-0 items-center gap-1">
-        {actions}
-      </div>
+      {/* Over the whole card but the menu, which cannot be within it. */}
+      <button
+        type="button"
+        aria-label={label}
+        title={title}
+        className="absolute inset-0 cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        onClick={onOpen}
+      />
+      {menu && <div className="relative -mt-1.5 -mr-1.5 flex">{menu}</div>}
     </Card>
   );
 }
@@ -128,10 +145,12 @@ function evaluationText(a: NotebookAnalysis, ply: number): string {
 function AnalysisNote({
   analysis: a,
   ply,
+  onAnalyze,
   menu,
 }: {
   analysis: NotebookAnalysis;
   ply: number;
+  onAnalyze: () => void;
   menu: ReactNode;
 }) {
   const figures = [
@@ -140,7 +159,14 @@ function AnalysisNote({
     a.depth > 0 && `depth ${a.depth}`,
   ].filter(Boolean);
   return (
-    <ResultCard actions={menu}>
+    <ResultCard
+      label="Analyze in the Engine tab"
+      title={
+        a.analyzedAt && `Found ${new Date(a.analyzedAt).toLocaleString()}`
+      }
+      onOpen={onAnalyze}
+      menu={menu}
+    >
       <span className="font-medium text-foreground">
         {a.engine.name}
         {a.engine.version !== null && ` ${a.engine.version}`}
@@ -149,14 +175,7 @@ function AnalysisNote({
         {evaluationText(a, ply)}
         {a.best !== undefined && ` · best ${a.best}`}
       </span>
-      <span
-        className="tabular-nums"
-        title={
-          a.analyzedAt && `Found ${new Date(a.analyzedAt).toLocaleString()}`
-        }
-      >
-        {figures.join(" · ")}
-      </span>
+      <span className="tabular-nums">{figures.join(" · ")}</span>
       {a.pv.length > 1 && <span>{a.pv.join(" ")}</span>}
     </ResultCard>
   );
@@ -177,16 +196,7 @@ function MateNote({
     white.length > 0 && `White ${white.join(" ")}`,
   ].filter(Boolean);
   return (
-    <ResultCard
-      actions={
-        <>
-          <Button variant="outline" size="sm" onClick={onShow}>
-            Show
-          </Button>
-          {menu}
-        </>
-      }
-    >
+    <ResultCard label="Show in the Mate tab" onOpen={onShow} menu={menu}>
       <span className="flex items-center gap-1 font-medium text-foreground">
         <Stone color={mate.attacker} />
         {solveModeLabel(mate.query.mode)}, {mate.line.length}{" "}
