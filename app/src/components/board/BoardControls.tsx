@@ -8,6 +8,7 @@ import {
   ChevronUp,
   ClipboardPaste,
   Copy,
+  Crown,
   EllipsisVertical,
   Eye,
   Film,
@@ -19,6 +20,7 @@ import {
   Eraser,
   type LucideIcon,
   Play,
+  Rocket,
   Route,
   SkipBack,
   SkipForward,
@@ -84,13 +86,13 @@ const NAV_LABEL_CLASS = "max-sm:sr-only";
 export const PURPLE_BUTTON_CLASS =
   "border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-500/20 dark:hover:bg-purple-500/30";
 const MATE_NAV_CLASS = PURPLE_BUTTON_CLASS;
-/** Play's colours, in Auto mode and in Mate mode. */
 /** A toggle when on: purple, like the arrows in Mate mode. */
 export const MATE_TOGGLE_ON_CLASS =
   "data-[state=on]:border-purple-500/30 data-[state=on]:bg-purple-500/10 data-[state=on]:text-foreground data-[state=on]:hover:bg-purple-500/20 dark:data-[state=on]:border-purple-400/30 dark:data-[state=on]:bg-purple-500/20 dark:data-[state=on]:hover:bg-purple-500/30";
 /** Stop's colours, also Clear's in Mate mode. */
 const STOP_CLASS =
   "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30";
+/** Play's colours, in Auto mode. */
 const PLAY_CLASS =
   "border-green-600/30 bg-green-600/10 text-green-700 hover:bg-green-600/20 hover:text-green-700 dark:border-green-500/30 dark:bg-green-600/20 dark:text-green-400 dark:hover:bg-green-600/30 dark:hover:text-green-400";
 const OVERLAY_ICONS: Record<BoardOverlay, LucideIcon> = {
@@ -202,9 +204,12 @@ export interface BoardControlsProps {
   mate: MateControls | null;
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
-  /** In the Database tab: Play (the next move played most) takes Start's
-   * place, and the next moves' toggle the overlay menu's. */
+  /** In the Database tab: Top Move (plays the next move played most) takes
+   * Start's place, and the next moves' toggle the overlay menu's. */
   database: DatabaseControls | null;
+  /** In the Notebook tab: Start is Engine, which starts it in the Engine tab,
+   * and there is no overlay menu, the engine being unused there. */
+  notebook: boolean;
   /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
   /** The colours the engine plays after Start (not set to Manual). */
@@ -265,6 +270,7 @@ export function BoardControls({
   mate,
   mateLine,
   database,
+  notebook,
   autoPlaying,
   engineSides,
   canPlayNow,
@@ -612,13 +618,12 @@ export function BoardControls({
               {/* A span keeps the tooltip while the button is disabled. */}
               <span>
                 <Button
-                  variant="outline"
-                  className={cn("w-28 max-sm:w-24", PLAY_CLASS)}
+                  className="w-28 max-sm:w-24 max-sm:gap-1"
                   disabled={database.mostPlayed === null}
                   onClick={database.onPlayMostPlayed}
                 >
-                  <Play className="fill-current" />
-                  Play
+                  <Crown />
+                  Top Move
                 </Button>
               </span>
             </TooltipTrigger>
@@ -638,8 +643,8 @@ export function BoardControls({
                   disabled={!engineSides[0] && !engineSides[1]}
                   onClick={onStartAuto}
                 >
-                  <Play />
-                  Start
+                  {notebook ? <Rocket /> : <Play />}
+                  {notebook ? "Engine" : "Start"}
                 </Button>
               </span>
             </TooltipTrigger>
@@ -754,7 +759,7 @@ export function BoardControls({
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-            ) : (
+            ) : notebook ? null : (
               <DropdownMenu>
                 <Tooltip>
                   <TooltipTrigger asChild>
