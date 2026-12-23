@@ -153,6 +153,9 @@ export interface DatabaseControls {
   preview: { label: string; result: string; moves: number } | null;
   /** Lets the game shown go, back to the board's own. */
   onClosePreview: () => void;
+  /** Whether Replace is the main button rather than Add as variant: the
+   * notebook has no game info of its own. */
+  replaceFirst: boolean;
   /** Puts the game shown in place of the notebook's. */
   onReplaceWithPreview: () => void;
   /** Adds the game shown to the notebook's moves as a variation. */
@@ -620,7 +623,7 @@ export function BoardControls({
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  variant="outline"
+                  variant={database.replaceFirst ? "default" : "outline"}
                   onClick={database.onReplaceWithPreview}
                 >
                   <Replace />
@@ -633,7 +636,10 @@ export function BoardControls({
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button onClick={database.onAddPreview}>
+                <Button
+                  variant={database.replaceFirst ? "outline" : "default"}
+                  onClick={database.onAddPreview}
+                >
                   <GitBranchPlus />
                   Add as variant
                 </Button>

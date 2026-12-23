@@ -87,6 +87,7 @@ import { downloadBlob, svgToPng } from "@/lib/image";
 import {
   analysisOf,
   databaseGameInfo,
+  gameInfoIsEmpty,
   EMPTY_NOTEBOOK,
   looksLikeNotebook,
   notebookFileName,
@@ -1591,6 +1592,7 @@ export function App() {
                             moves: databasePreview.moves.length,
                           },
                           onClosePreview: closeDatabasePreview,
+                          replaceFirst: gameInfoIsEmpty(notebook.data.rest.game),
                           onReplaceWithPreview: () => {
                             if (databasePreview) {
                               void loadDatabaseGame(databasePreview);
