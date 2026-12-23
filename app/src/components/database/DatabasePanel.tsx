@@ -29,12 +29,12 @@ import {
 import {
   percent,
   pointToNotation,
+  resultText,
   type DatabaseGameRowDto,
   type DatabaseInfoDto,
   type DatabasePlayerStatsDto,
   type DatabaseSearchDto,
   type DatabaseSuggestionDto,
-  type GameResultDto,
   type PlayerDto,
   type PointDto,
 } from "@/engine/types";
@@ -85,19 +85,6 @@ export interface DatabasePanelProps {
   onLoadMorePlayers: () => void;
   /** The file's menu, at the start of the search row. */
   menu?: ReactNode;
-}
-
-export function resultText(r: GameResultDto): string {
-  switch (r) {
-    case "black":
-      return "1–0";
-    case "white":
-      return "0–1";
-    case "draw":
-      return "½–½";
-    default:
-      return "?";
-  }
 }
 
 /** The Database tab: the games of a RIF file the user opens that meet the

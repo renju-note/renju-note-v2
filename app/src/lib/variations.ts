@@ -1,8 +1,11 @@
 import { pointToNotation, type BoardMark, type PointDto } from "../engine/types";
 import {
+  gameComment,
   parsePoint,
   turnAt,
+  withComment,
   type NotebookData,
+  type NotebookGame,
   type NotebookPoint,
   type NotebookPosition,
 } from "./notebook";
@@ -112,6 +115,86 @@ export function withVariation(
   return {
     ...data,
     variations: wholeLines(data.moves, [...data.variations, added]),
+  };
+}
+
+/** The board's symmetries, the identity first. */
+const SYMMETRIES: ((p: PointDto) => PointDto)[] = [
+  (p) => p,
+  ({ x, y }) => ({ x: 14 - x, y }),
+  ({ x, y }) => ({ x, y: 14 - y }),
+  ({ x, y }) => ({ x: 14 - x, y: 14 - y }),
+  ({ x, y }) => ({ x: y, y: x }),
+  ({ x, y }) => ({ x: 14 - y, y: x }),
+  ({ x, y }) => ({ x: y, y: 14 - x }),
+  ({ x, y }) => ({ x: 14 - y, y: 14 - x }),
+];
+
+/** The board after each number of `moves`, from none on: its stones and
+ * their colours, whatever the order they were played in. */
+function boardsOf(moves: PointDto[]): string[] {
+  const board = Array<string>(15 * 15).fill(".");
+  const boards = [board.join("")];
+  moves.forEach((p, i) => {
+    board[p.x * 15 + p.y] = i % 2 === 0 ? "b" : "w";
+    boards.push(board.join(""));
+  });
+  return boards;
+}
+
+/** `data` with the game of `moves` as a variation, its metadata the comment
+ * of the variation's first move. The game leaves the tree after the last of
+ * its positions that the tree has, in any order of moves and any orientation
+ * of the board, and goes on from there in the tree's orientation. `at` are
+ * the moves to that first move; when the tree has the game's every position,
+ * nothing is added and `at` are those to the game's end. */
+export function withGameAsVariation(
+  data: NotebookData,
+  moves: PointDto[],
+  game: NotebookGame,
+): { data: NotebookData; at: PointDto[]; added: boolean } {
+  /** The symmetry that turns the game to each board it reaches. */
+  const reached = new Map<string, (typeof SYMMETRIES)[number]>();
+  for (const turn of SYMMETRIES) {
+    for (const board of boardsOf(moves.map(turn))) {
+      if (!reached.has(board)) reached.set(board, turn);
+    }
+  }
+  // The empty board is in every game. Of the lines that have the last
+  // position, the first is taken.
+  let shared: PointDto[] = [];
+  let turn = SYMMETRIES[0];
+  for (const line of linesOf(data)) {
+    const points = line.map(parsePoint);
+    boardsOf(points).forEach((board, n) => {
+      const found = reached.get(board);
+      if (found && n > shared.length) {
+        shared = points.slice(0, n);
+        turn = found;
+      }
+    });
+  }
+  if (shared.length === moves.length) return { data, at: shared, added: false };
+
+  const all = [...shared, ...moves.slice(shared.length).map(turn)];
+  const line = all.map(pointToNotation);
+  // A variation that ends where the game goes on gets longer in its place.
+  const ended = data.variations.findIndex((v) => startsWith(line, v));
+  const at = all.slice(0, shared.length + 1);
+  return {
+    data: withComment(
+      {
+        ...data,
+        variations:
+          ended < 0
+            ? [...data.variations, line]
+            : data.variations.map((v, i) => (i === ended ? line : v)),
+      },
+      at,
+      gameComment(game),
+    ),
+    at,
+    added: true,
   };
 }
 

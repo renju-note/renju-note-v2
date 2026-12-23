@@ -6,6 +6,7 @@ import {
   withComment,
   withGame,
   type NotebookData,
+  type NotebookGame,
 } from "./notebook";
 import {
   hasNotesFrom,
@@ -13,6 +14,7 @@ import {
   nextMoves,
   treeRows,
   variationMarks,
+  withGameAsVariation,
   withMainLine,
   withMovesBack,
   withPlayed,
@@ -86,6 +88,78 @@ it("adds a variation, never to the game's moves", () => {
     "H8 H9 J9",
     "H8 I9 J8",
   ]);
+});
+
+describe("a game added as a variation", () => {
+  const game: NotebookGame = {
+    black: { name: "B" },
+    white: { name: "W" },
+    date: "2020-01-02",
+    tournament: "T",
+    round: "3",
+    result: "draw",
+    rule: "R",
+  };
+  const add = (d: NotebookData, moves: string, info = game) => {
+    const r = withGameAsVariation(d, at(moves), info);
+    return { ...r, at: text(r.at), lines: lines(r.data) };
+  };
+
+  it("leaves the tree at its first other move, commented there", () => {
+    const d = withGame(tree("H8 H9 J9 J8", "H8 I9"), { note: "mine" });
+    const r = add(d, "H8 H9 J9 G7 G8");
+    expect(r.added).toBe(true);
+    expect(r.at).toBe("H8 H9 J9 G7");
+    expect(r.lines).toEqual(["H8 H9 J9 J8", "H8 I9", "H8 H9 J9 G7 G8"]);
+    expect(r.data.rest).toBe(d.rest);
+    expect(Object.values(r.data.positions)).toEqual([
+      {
+        moves: ["H8", "H9", "J9", "G7"],
+        comment:
+          "Black: B\nWhite: W\nDate: 2020-01-02\nTournament: T\nRound: 3\nResult: ½–½",
+      },
+    ]);
+  });
+
+  it("is turned to the tree's orientation", () => {
+    // Every move turned by a quarter.
+    const r = add(tree("H8 H9 J10 J9"), "H8 I8 J6 G8 G7");
+    expect(r.at).toBe("H8 H9 J10 H7");
+    expect(r.lines[1]).toBe("H8 H9 J10 H7 I7");
+  });
+
+  it("goes on from the last position in common, met in another order", () => {
+    // Its second to fourth positions are not the tree's; its fifth is.
+    const r = add(tree("H8 H9 J10 I9 K11 A1"), "K11 I9 J10 H9 H8 A2 A3");
+    expect(r.lines[1]).toBe("H8 H9 J10 I9 K11 A2 A3");
+    expect(r.at).toBe("H8 H9 J10 I9 K11 A2");
+  });
+
+  it("goes on from a variation, longer in its place", () => {
+    const d = tree("H8 H9", "H8 I9 J8", "H8 G7");
+    expect(add(d, "H8 I9 J8 A1").lines).toEqual([
+      "H8 H9",
+      "H8 I9 J8 A1",
+      "H8 G7",
+    ]);
+  });
+
+  it("never makes the game's moves longer", () => {
+    expect(add(tree("H8 H9"), "H8 H9 J9").lines).toEqual(["H8 H9", "H8 H9 J9"]);
+    expect(add(EMPTY_NOTEBOOK, "H8 H9").lines).toEqual(["", "H8 H9"]);
+  });
+
+  it("changes nothing when the tree has it all", () => {
+    const d = tree("H8 H9 J9");
+    const r = add(d, "H8 G8");
+    expect(r.data).toBe(d);
+    expect(r).toMatchObject({ added: false, at: "H8 H9" });
+  });
+
+  it("leaves out of the comment what is not known", () => {
+    const r = add(EMPTY_NOTEBOOK, "H8", { white: { name: "W" }, result: "unknown" });
+    expect(r.data.positions["H8"].comment).toBe("White: W");
+  });
 });
 
 it("makes a variation the main line, the old one a variation", () => {

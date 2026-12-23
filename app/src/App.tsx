@@ -47,7 +47,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DatabasePanel,
   type DatabaseView,
-  resultText,
 } from "@/components/database/DatabasePanel";
 import { useDatabase } from "@/components/database/useDatabase";
 import { Toaster } from "@/components/ui/sonner";
@@ -63,6 +62,7 @@ import {
   movesKey,
   multipvOn,
   pointToNotation,
+  resultText,
   type AnalysisState,
   type BoardOverlay,
   type EngineParamDto,
@@ -247,7 +247,7 @@ export function App() {
   /** The browser's file picker, for Open off the desktop app. */
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
-  /** A game found, shown over the board until it is opened or let go. */
+  /** A game found, shown over the board until it is taken or let go. */
   const [databasePreview, setDatabasePreview] =
     useState<DatabaseGameDto | null>(null);
   const databasePreviewSeq = useRef(0);
@@ -1158,8 +1158,16 @@ export function App() {
     }
   };
 
-  /** The game shown over the board, put in the board's moves and shown in
-   * the Notebook tab. */
+  /** Tells that a database's game was taken only up to an illegal move. */
+  const warnIllegal = (g: DatabaseGameDto) => {
+    if (g.illegalAt === null) return;
+    toast.warning(`Loaded up to move ${g.illegalAt - 1}`, {
+      description: `Move ${g.illegalAt} of this game is not legal under Renju's rules.`,
+    });
+  };
+
+  /** The game shown over the board, put in place of the notebook's and shown
+   * in the Notebook tab. */
   const loadDatabaseGame = async (g: DatabaseGameDto) => {
     if (!(await mayDiscard())) return;
     closeDatabasePreview();
@@ -1173,14 +1181,22 @@ export function App() {
         g.ply,
       );
       if (loaded) changeTab("notebook");
-      if (loaded && g.illegalAt !== null) {
-        toast.warning(`Loaded up to move ${g.illegalAt - 1}`, {
-          description: `Move ${g.illegalAt} of this game is not legal under Renju's rules.`,
-        });
-      }
+      if (loaded) warnIllegal(g);
     } catch (err) {
       toast.error("Could not load the game", { description: errorText(err) });
     }
+  };
+
+  /** The game shown over the board, added to the notebook as a variation and
+   * shown in the Notebook tab at the move where it starts. */
+  const addDatabaseGame = async (g: DatabaseGameDto) => {
+    closeDatabasePreview();
+    const { at, added } = notebook.addGame(g.moves, databaseGameInfo(g));
+    changeTab("notebook");
+    await showMoves(at);
+    if (added) toast.success("Added the game as a variant");
+    else toast.info("The notebook already has all the moves of this game");
+    warnIllegal(g);
   };
 
   /** Close: an empty board for a new game, of no file. */
@@ -1573,9 +1589,14 @@ export function App() {
                             moves: databasePreview.moves.length,
                           },
                           onClosePreview: closeDatabasePreview,
-                          onOpenPreview: () => {
+                          onReplaceWithPreview: () => {
                             if (databasePreview) {
                               void loadDatabaseGame(databasePreview);
+                            }
+                          },
+                          onAddPreview: () => {
+                            if (databasePreview) {
+                              void addDatabaseGame(databasePreview);
                             }
                           },
                           showMarks: showDatabaseMarks,

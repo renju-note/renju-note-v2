@@ -1138,6 +1138,20 @@ export interface DatabaseGameDto {
   info: string;
 }
 
+/** A game's result as records have it. */
+export function resultText(r: GameResultDto): string {
+  switch (r) {
+    case "black":
+      return "1–0";
+    case "white":
+      return "0–1";
+    case "draw":
+      return "½–½";
+    default:
+      return "?";
+  }
+}
+
 /** The share of `part` in `total`, as a whole percentage. */
 export function percent(part: number, total: number): string {
   return total > 0 ? `${Math.round((100 * part) / total)}%` : "–";

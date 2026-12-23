@@ -4,6 +4,7 @@ import {
   mateLineKey,
   pointToNotation,
   resultMateDistance,
+  resultText,
   resultWinRate,
   type DatabaseGameDto,
   type ExtraStoneDto,
@@ -409,6 +410,22 @@ export function withoutMate(data: NotebookData, line: MateLine): NotebookData {
     ...p,
     mates: p.mates?.filter((m) => !sameMate(m, mate)),
   }));
+}
+
+/** A game's metadata as a comment, for the move where the game is added as a
+ * variation: a line for each of what is known. */
+export function gameComment(game: NotebookGame): string {
+  const result = game.result ?? "unknown";
+  return [
+    ["Black", game.black?.name],
+    ["White", game.white?.name],
+    ["Date", game.date],
+    ["Tournament", game.tournament],
+    ["Round", game.round],
+    ["Result", result === "unknown" ? undefined : resultText(result)],
+  ]
+    .flatMap(([label, value]) => (value ? [`${label}: ${value}`] : []))
+    .join("\n");
 }
 
 /** The metadata of a game of the database: what the database has of it. */
