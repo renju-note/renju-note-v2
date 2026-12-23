@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/tooltip";
 import {
   isPresetPlayer,
+  maxMultipv,
   swapPresetParams,
   timePresetOf,
   type EngineParamDto,
@@ -129,7 +130,8 @@ function PlayerColumn({
   const update = (patch: Partial<PlayerSettings>) =>
     onChange({ ...player, ...patch });
   const custom =
-    !player.manual && !presets.some((p) => isPresetPlayer(player, p));
+    !player.manual &&
+    !presets.some((p) => isPresetPlayer(player, p, maxMultipv(engineParams)));
   const otherLabel = side.idx === 0 ? "White" : "Black";
 
   return (

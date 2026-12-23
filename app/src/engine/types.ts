@@ -285,7 +285,11 @@ const SHOWN_PRESETS: {
   label?: string;
   summary?: string;
 }[] = [
-  { engineName: "analyze" },
+  {
+    engineName: "analyze",
+    label: "∞",
+    summary: "Analysis: searches until stopped",
+  },
   {
     engineName: "measure",
     name: "2s",
@@ -297,7 +301,8 @@ const SHOWN_PRESETS: {
   { engineName: "30s" },
 ];
 
-/** The presets to offer out of those the engine reports. */
+/** The presets to offer out of those the engine reports. None sets
+ * `multipv`: it has a switch of its own (`withMultipv`). */
 export function shownPresets(presets: PresetDto[]): PresetDto[] {
   return SHOWN_PRESETS.flatMap(({ engineName, name, label, summary }) => {
     const p = presets.find((q) => q.name === engineName);
@@ -305,6 +310,7 @@ export function shownPresets(presets: PresetDto[]): PresetDto[] {
       ? [
           {
             ...p,
+            params: withMultipv(p.params, 0),
             name: name ?? p.name,
             label: label ?? p.label,
             summary: summary ?? p.summary,
@@ -312,6 +318,25 @@ export function shownPresets(presets: PresetDto[]): PresetDto[] {
         ]
       : [];
   });
+}
+
+/** `params` with `multipv` set to `value`; 0, its default, is off. */
+export function withMultipv(
+  params: ParamOverrides,
+  value: number,
+): ParamOverrides {
+  const { multipv: _, ...rest } = params;
+  return value > 0 ? { ...rest, multipv: value } : rest;
+}
+
+/** The most `multipv` takes: what its switch sets when on. */
+export function maxMultipv(engineParams: EngineParamDto[]): number {
+  return engineParams.find((p) => p.name === "multipv")?.max ?? 0;
+}
+
+/** Whether a search with `params` reads several root moves exactly. */
+export function multipvOn(params: ParamOverrides): boolean {
+  return (params.multipv ?? 0) > 1;
 }
 
 export function playerFromPreset(
@@ -358,11 +383,18 @@ export function timePresetOf(
 }
 
 /** Whether the player is exactly `preset`: the built-in engine with the
- * preset's parameters and time control. */
-export function isPresetPlayer(s: PlayerSettings, preset: PresetDto): boolean {
+ * preset's parameters and time control, and `multipv` as its switch sets it,
+ * off or at `multipvMax`. */
+export function isPresetPlayer(
+  s: PlayerSettings,
+  preset: PresetDto,
+  multipvMax: number,
+): boolean {
+  const params =
+    s.params.multipv === multipvMax ? withMultipv(s.params, 0) : s.params;
   return (
     s.engine === "alphabeta" &&
-    sameParams(s.params, preset.params) &&
+    sameParams(params, preset.params) &&
     timePresetOf(s, [preset]) !== null
   );
 }
@@ -374,19 +406,37 @@ function sameParams(a: ParamOverrides, b: ParamOverrides): boolean {
   );
 }
 
-/** The preset both players are, or `null` for "Custom". A colour set to
- * Manual counts only when both are. */
+/** The players the board's settings are read from: a colour set to Manual
+ * counts only when both are. */
+function countedPlayers(
+  players: [PlayerSettings, PlayerSettings],
+): PlayerSettings[] {
+  const engines = players.filter((s) => !s.manual);
+  return engines.length > 0 ? engines : players;
+}
+
+/** Whether `multipv` is on for both players. */
+export function boardMultipvOn(
+  players: [PlayerSettings, PlayerSettings],
+): boolean {
+  return countedPlayers(players).every((s) => multipvOn(s.params));
+}
+
+/** The preset both players are, with the same `multipv`, or `null` for
+ * "Custom". */
 export function boardPresetOf(
   players: [PlayerSettings, PlayerSettings],
   presets: PresetDto[],
+  multipvMax: number,
 ): PresetDto | null {
-  const engines = players.filter((s) => !s.manual);
-  const counted = engines.length > 0 ? engines : players;
+  const counted = countedPlayers(players);
+  const multipv = counted[0].params.multipv;
+  if (counted.some((s) => s.params.multipv !== multipv)) return null;
   return (
     counted
       .map((s) => timePresetOf(s, presets))
       .filter((p): p is PresetDto => p !== null)
-      .find((p) => counted.every((s) => isPresetPlayer(s, p))) ?? null
+      .find((p) => counted.every((s) => isPresetPlayer(s, p, multipvMax))) ?? null
   );
 }
 

@@ -51,11 +51,14 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getEngineClient } from "@/engine";
 import {
+  boardMultipvOn,
   boardPresetOf,
   computeOverlayContent,
   databaseMarks,
   engineDisplayName,
+  maxMultipv,
   movesKey,
+  multipvOn,
   pointToNotation,
   type AnalysisState,
   type BoardOverlay,
@@ -74,6 +77,7 @@ import {
   resultWinRate,
   type SearchResultDto,
   shownPresets,
+  withMultipv,
 } from "@/engine/types";
 import { boardAnimation, stonesOf } from "@/lib/board-animation";
 import { downloadBlob, svgToPng } from "@/lib/image";
@@ -131,7 +135,7 @@ const INITIAL_PLAYER: PlayerSettings = {
   fraction: 0.9,
   maxNodes: 0,
   timePreset: "analyze",
-  params: { multipv: 225 },
+  params: {},
 };
 
 /** H8, the centre: the built-in engine's first move on the empty board. */
@@ -518,7 +522,7 @@ export function App() {
           ply: g.ply,
           turn: g.turn,
           engine: name,
-          multipv: (player.params.multipv ?? 0) > 1,
+          multipv: multipvOn(player.params),
           root: null,
           rootMoves: [],
           iterations: [],
@@ -1094,22 +1098,35 @@ export function App() {
   };
 
   /** The engine's time control, at the top of the Engine tab. */
+  const multipvMax = maxMultipv(engineParams);
+  const multipv = boardMultipvOn(players);
   const presetBar = (
     <PresetBar
       presets={presets}
-      preset={boardPresetOf(players, presets)}
+      preset={boardPresetOf(players, presets, multipvMax)}
       onSelectPreset={(p) =>
-        // A colour set to Manual stays so.
-        setPlayers((prev) => [
-          {
-            ...playerFromPreset(p, prev[0].externalCommand),
-            manual: prev[0].manual,
-          },
-          {
-            ...playerFromPreset(p, prev[1].externalCommand),
-            manual: prev[1].manual,
-          },
-        ])
+        // A colour set to Manual stays so, and multipv as its switch shows.
+        setPlayers((prev) => {
+          const next = (s: PlayerSettings): PlayerSettings => {
+            const player = playerFromPreset(p, s.externalCommand);
+            return {
+              ...player,
+              manual: s.manual,
+              params: withMultipv(player.params, multipv ? multipvMax : 0),
+            };
+          };
+          return [next(prev[0]), next(prev[1])];
+        })
+      }
+      multipv={multipv}
+      onMultipvChange={(on) =>
+        setPlayers((prev) => {
+          const next = (s: PlayerSettings): PlayerSettings => ({
+            ...s,
+            params: withMultipv(s.params, on ? multipvMax : 0),
+          });
+          return [next(prev[0]), next(prev[1])];
+        })
       }
       // After the menu has closed and given focus back to its button, so
       // that the dialog keeps the focus.
