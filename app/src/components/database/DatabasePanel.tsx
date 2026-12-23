@@ -324,6 +324,11 @@ const NAME_CELL = "max-w-36 truncate @max-lg:max-w-20";
 const COMPACT_TABLE =
   "@max-lg:text-xs @max-lg:[&_td]:px-1 @max-lg:[&_th]:px-1";
 
+/** The Players table has more to show: it is compact in the desktop window
+ * too. */
+const PLAYERS_TABLE =
+  "@max-4xl:text-xs @max-4xl:tracking-tight @max-4xl:[&_td]:px-0.5 @max-4xl:[&_th]:px-0.5";
+
 /** A text, and a shorter one where the panel is narrow. */
 function Shortened({ text, short }: { text: string; short: string }) {
   return (
@@ -349,12 +354,51 @@ function shortDate(date: string): string {
   return date.replace(/^\d\d(?=\d\d-)/, "");
 }
 
-/** A player's results with one colour: the share of the points, a draw
- * being half a win, and the wins, draws and losses. */
-function scoreText({ wins, draws, losses }: DatabaseScoreDto): string {
+/** A player's results with both colours. */
+function totalScore(
+  black: DatabaseScoreDto,
+  white: DatabaseScoreDto,
+): DatabaseScoreDto {
+  return {
+    games: black.games + white.games,
+    wins: black.wins + white.wins,
+    draws: black.draws + white.draws,
+    losses: black.losses + white.losses,
+  };
+}
+
+/** A player's results: the share of the points, a draw being half a win,
+ * and the wins, draws and losses; the share alone where the panel is
+ * narrow. */
+function ScoreCell({
+  score: { wins, draws, losses },
+}: {
+  score: DatabaseScoreDto;
+}) {
   const decided = wins + draws + losses;
-  if (decided === 0) return "–";
-  return `${percent(wins + draws / 2, decided)} (${wins}-${draws}-${losses})`;
+  const share = percent(wins + draws / 2, decided);
+  return (
+    <TableCell className="tabular-nums">
+      {share}
+      {decided > 0 && (
+        <span className="@max-4xl:text-[0.6875rem] @max-xl:hidden">
+          {" "}
+          ({wins}-{draws}-{losses})
+        </span>
+      )}
+    </TableCell>
+  );
+}
+
+/** How many games a player played with one colour. */
+function ColorGames({ color, games }: { color: PlayerDto; games: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      <Stone color={color} className="size-2.5" />
+      <span className="sr-only">{color === "black" ? "Black" : "White"}</span>
+      {games.toLocaleString()}
+    </span>
+  );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
@@ -433,7 +477,7 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="rounded-md border">
-        <Table className={COMPACT_TABLE}>
+        <Table className={PLAYERS_TABLE}>
           <TableHeader>
             <TableRow>
               {/* The narrow column of the abbreviations has no name to see. */}
@@ -441,7 +485,8 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                 <span className="sr-only">Country</span>
               </TableHead>
               <TableHead>Player</TableHead>
-              <TableHead className="text-right">Games</TableHead>
+              <TableHead className="pr-2! text-right">Games</TableHead>
+              <TableHead>All</TableHead>
               <TableHead>Black</TableHead>
               <TableHead>White</TableHead>
             </TableRow>
@@ -459,16 +504,26 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                   <TableCell className="text-xs text-muted-foreground">
                     {p.country}
                   </TableCell>
-                  <PlayerCell name={p.name} />
-                  <TableCell className="text-right tabular-nums">
-                    {p.games.toLocaleString()}
+                  <TableCell className="max-w-36 truncate @max-4xl:max-w-22 @max-xl:max-w-20">
+                    <span className="@max-4xl:hidden">{p.name}</span>
+                    <span className="hidden @max-4xl:inline">
+                      {shortName(p.name)}
+                    </span>
                   </TableCell>
-                  <TableCell className="tabular-nums @max-lg:tracking-tight">
-                    {scoreText(p.black)}
+                  <TableCell className="pr-2! text-right tabular-nums">
+                    <span className="inline-flex items-center gap-1">
+                      {p.games.toLocaleString()}
+                      <span className="inline-flex items-center text-muted-foreground">
+                        (
+                        <ColorGames color="black" games={p.black.games} />
+                        <span className="w-1" />
+                        <ColorGames color="white" games={p.white.games} />)
+                      </span>
+                    </span>
                   </TableCell>
-                  <TableCell className="tabular-nums @max-lg:tracking-tight">
-                    {scoreText(p.white)}
-                  </TableCell>
+                  <ScoreCell score={totalScore(p.black, p.white)} />
+                  <ScoreCell score={p.black} />
+                  <ScoreCell score={p.white} />
                 </TableRow>
               );
             })}
