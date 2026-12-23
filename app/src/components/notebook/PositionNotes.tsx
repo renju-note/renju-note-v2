@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Stone } from "@/components/database/Stone";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,6 +8,7 @@ import {
   turnAt,
   type NotebookAnalysis,
   type NotebookMate,
+  type NotebookPoint,
   type NotebookPosition,
 } from "@/lib/notebook";
 
@@ -17,13 +19,32 @@ export function PositionNotes({
   position,
   onChangeComment,
   onShowMate,
+  hasLine,
+  onAddLine,
+  actions,
 }: {
   ply: number;
   position: NotebookPosition | undefined;
   onChangeComment: (comment: string) => void;
   /** Shows a mate in the Mate tab. */
   onShowMate: (mate: NotebookMate) => void;
+  /** Whether a line from the position is among the game's variations. */
+  hasLine: (line: NotebookPoint[]) => boolean;
+  /** Adds a line from the position as a variation. */
+  onAddLine: (line: NotebookPoint[]) => void;
+  /** What can be done with the move that leads to the position. */
+  actions?: ReactNode;
 }) {
+  const addLine = (line: NotebookPoint[]) => (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={hasLine(line)}
+      onClick={() => onAddLine(line)}
+    >
+      Add as variation
+    </Button>
+  );
   return (
     // Room for the comment's focus ring, which the fold clips.
     <div className="flex flex-col gap-3 p-1 text-xs">
@@ -39,11 +60,23 @@ export function PositionNotes({
           key={`${a.engine.name} ${a.engine.version}`}
           analysis={a}
           ply={ply}
+          action={a.pv.length > 0 && addLine(a.pv)}
         />
       ))}
       {position?.mates?.map((m, i) => (
-        <MateNote key={i} mate={m} onShow={() => onShowMate(m)} />
+        <MateNote
+          key={i}
+          mate={m}
+          onShow={() => onShowMate(m)}
+          // Only a mate that can be played from the position is a variation.
+          action={
+            m.attacker === turnAt(ply) &&
+            m.addedStones.black.length + m.addedStones.white.length === 0 &&
+            addLine(m.line)
+          }
+        />
       ))}
+      {actions}
     </div>
   );
 }
@@ -67,9 +100,11 @@ function evaluationText(a: NotebookAnalysis, ply: number): string {
 function AnalysisNote({
   analysis: a,
   ply,
+  action,
 }: {
   analysis: NotebookAnalysis;
   ply: number;
+  action: ReactNode;
 }) {
   const figures = [
     a.nodes > 0 && `${a.nodes.toLocaleString()} nodes`,
@@ -95,11 +130,20 @@ function AnalysisNote({
         {figures.join(" · ")}
       </span>
       {a.pv.length > 1 && <span>{a.pv.join(" ")}</span>}
+      {action && <div className="mt-1">{action}</div>}
     </div>
   );
 }
 
-function MateNote({ mate, onShow }: { mate: NotebookMate; onShow: () => void }) {
+function MateNote({
+  mate,
+  onShow,
+  action,
+}: {
+  mate: NotebookMate;
+  onShow: () => void;
+  action: ReactNode;
+}) {
   const { black, white } = mate.addedStones;
   const added = [
     black.length > 0 && `Black ${black.join(" ")}`,
@@ -119,6 +163,7 @@ function MateNote({ mate, onShow }: { mate: NotebookMate; onShow: () => void }) 
           {(mate.elapsedMs / 1000).toFixed(1)} s
         </span>
         <span>{mate.line.join(" ")}</span>
+        {action && <div className="mt-1">{action}</div>}
       </div>
       <Button variant="outline" size="sm" onClick={onShow}>
         Show

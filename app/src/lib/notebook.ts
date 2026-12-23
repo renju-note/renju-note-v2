@@ -31,6 +31,8 @@ export interface Notebook {
   version: 1;
   game: NotebookGame;
   moves: NotebookPoint[];
+  /** Lines besides the game's, each every move from the empty board. */
+  variations?: NotebookPoint[][];
   positions: NotebookPosition[];
 }
 
@@ -111,17 +113,22 @@ export interface NotebookMate {
   elapsedMs: number;
 }
 
-/** What a notebook holds besides the game's moves, its positions by key
- * (`positionKey`). Never changed in place: a change gives another object, so
+/** What a notebook holds, its positions by key (`positionKey`). Never changed in place: a change gives another object, so
  * that identity tells whether there was one. */
 export interface NotebookData {
-  /** The file's top level without `moves` and `positions`. */
-  rest: Omit<Notebook, "moves" | "positions">;
+  /** The file's top level without the properties below. */
+  rest: Omit<Notebook, "moves" | "variations" | "positions">;
+  /** The game's moves. */
+  moves: NotebookPoint[];
+  /** The lines besides them (`variations.ts`). */
+  variations: NotebookPoint[][];
   positions: Record<string, NotebookPosition>;
 }
 
 export const EMPTY_NOTEBOOK: NotebookData = {
   rest: { format: "renju-note", version: 1, game: {} },
+  moves: [],
+  variations: [],
   positions: {},
 };
 
@@ -134,27 +141,29 @@ export function positionKey(moves: PointDto[]): string {
   return moves.map(pointToNotation).join(",");
 }
 
-/** The moves and the rest of a notebook file. */
-export function openNotebook(notebook: Notebook): {
-  moves: PointDto[];
-  data: NotebookData;
-} {
-  const { moves, positions, ...rest } = notebook;
+/** What a notebook file holds, as `parse` in `notebook.rs` gives it. */
+export function openNotebook(notebook: Notebook): NotebookData {
+  const { moves, variations = [], positions, ...rest } = notebook;
   return {
-    moves: moves.map(parsePoint),
-    data: {
-      rest,
-      positions: Object.fromEntries(
-        positions.map((p) => [p.moves.join(","), p]),
-      ),
-    },
+    rest,
+    moves,
+    variations,
+    positions: Object.fromEntries(positions.map((p) => [p.moves.join(","), p])),
   };
 }
 
-export function toNotebook(moves: PointDto[], data: NotebookData): Notebook {
+/** The notebook of a game that has only its moves. */
+export function notebookOf(moves: PointDto[]): NotebookData {
+  return moves.length === 0
+    ? EMPTY_NOTEBOOK
+    : { ...EMPTY_NOTEBOOK, moves: moves.map(pointToNotation) };
+}
+
+export function toNotebook(data: NotebookData): Notebook {
   return {
     ...data.rest,
-    moves: moves.map(pointToNotation),
+    moves: data.moves,
+    variations: data.variations,
     positions: Object.values(data.positions),
   };
 }
