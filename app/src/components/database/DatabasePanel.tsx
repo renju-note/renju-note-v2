@@ -481,7 +481,8 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                 <span className="sr-only">Country</span>
               </TableHead>
               <TableHead>Player</TableHead>
-              <TableHead className="text-right">Games</TableHead>
+              {/* As narrow as its cells, to start where their counts do. */}
+              <TableHead className="w-0">Games</TableHead>
               <TableHead className="text-right">All</TableHead>
               <TableHead className="text-right">Black</TableHead>
               <TableHead className="text-right">White</TableHead>
