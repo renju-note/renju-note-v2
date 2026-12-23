@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { GitBranch } from "lucide-react";
+import { GitBranch, Goal, Rocket } from "lucide-react";
 import { ActionMenu } from "@/components/notebook/ActionMenu";
 import { CommentInput } from "@/components/notebook/CommentInput";
 import { Stone } from "@/components/database/Stone";
@@ -167,9 +167,9 @@ function AnalysisNote({
       onOpen={onAnalyze}
       menu={menu}
     >
-      <span className="font-medium text-foreground">
-        {a.engine.name}
-        {a.engine.version !== null && ` ${a.engine.version}`}
+      <span className="flex items-center gap-1 font-medium text-foreground">
+        <Rocket aria-hidden="true" className="size-3.5 shrink-0" />
+        {[a.engine.name, a.engine.version].filter(Boolean).join(" ")}
       </span>
       <span className="tabular-nums">
         {evaluationText(a, ply)}
@@ -198,6 +198,7 @@ function MateNote({
   return (
     <ResultCard label="Show in the Mate tab" onOpen={onShow} menu={menu}>
       <span className="flex items-center gap-1 font-medium text-foreground">
+        <Goal aria-hidden="true" className="size-3.5 shrink-0" />
         <Stone color={mate.attacker} />
         {solveModeLabel(mate.query.mode)}, {mate.line.length}{" "}
         {mate.line.length === 1 ? "move" : "moves"}
