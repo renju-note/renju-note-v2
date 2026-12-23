@@ -71,4 +71,5 @@ jobs:
       - run: scripts/build-wasm.sh
       - run: node scripts/fetch-engine.mjs --wasm-only
       - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app test
       - run: pnpm --dir app build

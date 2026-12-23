@@ -24,8 +24,13 @@ const DATABASE_FILTERS = [
   { name: "All files", extensions: ["*"] },
 ];
 
+const NOTEBOOK_FILTERS = [{ name: "Notebook", extensions: ["json"] }];
+
 const GAME_FILTERS = [
-  { name: "Game record", extensions: ["txt", "tsv", "psq", "renju"] },
+  {
+    name: "Notebook or game record",
+    extensions: ["json", "txt", "tsv", "psq", "renju"],
+  },
   { name: "All files", extensions: ["*"] },
 ];
 
@@ -77,14 +82,14 @@ export class TauriEngineClient implements EngineClient {
         invoke<DatabaseInfoDto>("database_open", { path });
   readonly saveGameFile = isMobile()
     ? undefined
-    : async (moves: PointDto[], name: string): Promise<string | null> => {
+    : async (text: string, name: string): Promise<string | null> => {
         const path = await save({
           title: "Save the game",
           defaultPath: name,
-          filters: GAME_FILTERS,
+          filters: NOTEBOOK_FILTERS,
         });
         if (path === null) return null;
-        await this.saveFile(path, moves);
+        await this.saveFile(path, text);
         return path;
       };
   readonly saveImage = isMobile()
@@ -155,8 +160,8 @@ export class TauriEngineClient implements EngineClient {
     return invoke<string>("open_file", { path });
   }
 
-  saveFile(path: string, moves: PointDto[]): Promise<number> {
-    return invoke<number>("save_file", { path, moves });
+  saveFile(path: string, text: string): Promise<void> {
+    return invoke<void>("save_file", { path, text });
   }
 
   loadDatabase(bytes: ArrayBuffer): Promise<DatabaseInfoDto> {

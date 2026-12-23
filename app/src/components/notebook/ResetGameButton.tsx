@@ -17,8 +17,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-/** Resets the board, once confirmed: for a game of a file, back to the moves
- * recorded in it; otherwise to an empty board for a new game. */
+/** Resets the board, once confirmed: for a game of a file, back to the
+ * notebook recorded in it; otherwise to an empty board for a new game. */
 export function ResetGameButton({
   ofFile,
   disabled,
@@ -61,7 +61,7 @@ export function ResetGameButton({
           <AlertDialogDescription>
             {ofFile
               ? "The changes since the file was opened or saved are discarded."
-              : "The moves on the board are discarded."}
+              : "The moves on the board and their notes are discarded."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

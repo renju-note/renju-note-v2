@@ -185,6 +185,7 @@ async function search(msg: Extract<WorkerRequest, { op: "search" }>) {
         break;
     }
   };
+  report({ kind: "engine", id, name: h.name, version: h.version });
   for (const line of lines) engine.feed(line, onLine);
   // The engine answers within `feed`: no move by now is none at all.
   if (!done) report({ kind: "failed", id, error: "the engine gave no move" });

@@ -67,6 +67,14 @@ export interface MateDeps {
   thinkingRef: { readonly current: MateThinking | null };
   stopSearch: () => Promise<void>;
   startMateCall: StartMateCall;
+  /** The mates found, kept in the notebook, by their base (its moves and
+   * stones added) and attacker (`mateLineKey`): Mate mode comes back on a
+   * base and attacker that has one. */
+  lines: Record<string, MateLine>;
+  /** Keeps a mate for its base and attacker. */
+  keepLine: (line: MateLine) => void;
+  /** Drops the mate of `line`'s base and attacker. */
+  dropLine: (line: MateLine) => void;
 }
 
 function samePoint(a: PointDto, b: PointDto): boolean {
@@ -111,6 +119,9 @@ export function useMate({
   thinkingRef,
   stopSearch,
   startMateCall,
+  lines,
+  keepLine,
+  dropLine,
 }: MateDeps) {
   const [form, setForm] = useState<MateForm>(DEFAULT_MATE_FORM);
   /** The Mate tab shows the solver's parameters under its top row. */
@@ -119,10 +130,6 @@ export function useMate({
   const [lineView, setLineView] = useState<MateLineView>("fromOne");
   /** The latest Solve. */
   const [run, setRun] = useState<MateRun | null>(null);
-  /** The mates found, by their base (its moves and stones added) and
-   * attacker (`mateLineKey`): Mate mode comes back on a base and attacker
-   * that has one. */
-  const [lines, setLines] = useState<Record<string, MateLine>>({});
 
   /** The mate line Mate mode walks; `null` outside Mate mode. */
   const [line, setLineState] = useState<MateLine | null>(null);
@@ -210,7 +217,6 @@ export function useMate({
     exitingRef.current = true;
     setLine(null);
     const saved = modeReturnRef.current;
-    modeReturnRef.current = null;
     try {
       if (thinkingRef.current?.kind === "mate") await stopSearch();
       if (!saved) return;
@@ -224,14 +230,10 @@ export function useMate({
       setStatus(errorText(err));
     } finally {
       exitingRef.current = false;
+      // Not before the board is given back: until then it is the game's own.
+      if (modeReturnRef.current === saved) modeReturnRef.current = null;
     }
   }, [client, setLine, setStatus, showGame, stopSearch, thinkingRef]);
-
-  /** Keeps `mateLine` for its base and attacker. */
-  const keepLine = useCallback((mateLine: MateLine) => {
-    const key = mateLineKey(mateLine.run.movesKey, mateLine.run.query.attacker);
-    setLines((all) => ({ ...all, [key]: mateLine }));
-  }, []);
 
   /** A move on the board in Mate mode: on the mate line, it walks the line.
    * Off it, the solver is asked for the mate that follows the defender's
@@ -313,11 +315,10 @@ export function useMate({
   const clearLine = useCallback(() => {
     const mateLine = lineRef.current;
     if (mateLine === null) return;
-    const key = mateLineKey(mateLine.run.movesKey, mateLine.run.query.attacker);
-    setLines(({ [key]: _dropped, ...rest }) => rest);
+    dropLine(mateLine);
     setRun(null);
     void exitMode();
-  }, [exitMode]);
+  }, [dropLine, exitMode]);
 
   // --- The stones added ---
 
@@ -672,12 +673,34 @@ export function useMate({
     void exitMode().then(takeExtraStonesOff);
   }, [exitMode, stopSearch, takeExtraStonesOff, thinkingRef]);
 
-  /** A game loaded or reset takes the board's place: the mates found go,
-   * Mate mode ends without giving the board back, and the stones added are
+  /** Has the Mate tab, entered next, come back on `mateLine`, a mate kept:
+   * its attacker and added stones are the tab's. The board is on its base. */
+  const recall = useCallback(
+    (mateLine: MateLine) => {
+      const { query, turn } = mateLine.run;
+      setForm((f) => ({
+        ...f,
+        attacker: query.attacker === turn ? "auto" : query.attacker,
+      }));
+      setExtraStones(mateLine.extra);
+    },
+    [setExtraStones],
+  );
+
+  /** The game's own moves and place, whatever the Mate tab has on the board
+   * in their place. */
+  const ownGame = useCallback((): SavedBoard => {
+    // Mate mode may have been entered with the stones added on the board.
+    const saved = editReturnRef.current ?? modeReturnRef.current;
+    return (
+      saved ?? { moves: gameRef.current.allMoves, ply: gameRef.current.ply }
+    );
+  }, [gameRef]);
+
+  /** A game loaded or reset takes the board's place: Mate mode ends without giving the board back, and the stones added are
    * put on the new position while in the Mate tab. */
   const forgetGame = useCallback(() => {
     setRun(null);
-    setLines({});
     setLine(null);
     modeReturnRef.current = null;
     editSeqRef.current++;
@@ -718,6 +741,8 @@ export function useMate({
     hoverStone,
     animationSource,
     leave,
+    recall,
+    ownGame,
     forgetGame,
   };
 }

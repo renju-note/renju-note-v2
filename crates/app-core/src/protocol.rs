@@ -94,6 +94,13 @@ pub enum EngineReportDto {
         id: u64,
         error: String,
     },
+    /// The engine that searches, before what it finds.
+    Engine {
+        id: u64,
+        name: String,
+        /// `None` when the engine does not tell.
+        version: Option<String>,
+    },
     Root {
         id: u64,
         analysis: RootAnalysisDto,

@@ -58,15 +58,16 @@ export interface EngineClient {
     setup?: SetupDto,
   ): Promise<GameSnapshotDto>;
   openFile?(path: string): Promise<string>;
-  saveFile?(path: string, moves: PointDto[]): Promise<number>;
+  /** Writes `text` to the file at `path`. Only on the desktop app. */
+  saveFile?(path: string, text: string): Promise<void>;
   /** Asks for a game file with the system's open dialog and reads it, giving
    * its path and text, or `null` when cancelled. Only on the desktop app;
    * elsewhere the browser's file picker. */
   openGameFile?: () => Promise<{ path: string; text: string } | null>;
-  /** Writes the moves where the system's save dialog says, giving the path,
+  /** Writes a notebook file's text where the system's save dialog says, giving the path,
    * or `null` when cancelled. Only on the desktop app; elsewhere the browser
-   * downloads them. */
-  saveGameFile?: (moves: PointDto[], name: string) => Promise<string | null>;
+   * downloads it. */
+  saveGameFile?: (text: string, name: string) => Promise<string | null>;
   /** Saves a PNG or GIF image (by the blob's type) where the system's save
    * dialog says, giving the path, or `null` when cancelled. Only on the
    * desktop app; elsewhere the browser downloads it. */

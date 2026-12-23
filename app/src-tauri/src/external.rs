@@ -71,6 +71,8 @@ pub struct External {
     multipv: u32,
     /// The engine's answer to `QAI HELLO`, when it speaks the extension.
     pub hello: Option<Hello>,
+    /// The engine's answer to `ABOUT`, when it does not.
+    about: Option<String>,
 }
 
 impl External {
@@ -86,13 +88,18 @@ impl External {
         process.send("INFO game_type 1")?;
         // Rapfi's root moves (an INFO other engines skip).
         process.send("INFO show_detail 2")?;
-        let hello = say_hello(&mut process)?;
-        let rapfi = hello.is_none() && is_rapfi(&mut process);
+        let (hello, about) = match say_hello(&mut process)? {
+            Greeting::Hello(hello) => (Some(hello), None),
+            Greeting::About(about) => (None, Some(about)),
+            Greeting::None => (None, None),
+        };
+        let rapfi = about_field(about.as_deref(), "name").as_deref() == Some("Rapfi");
         Ok(Self {
             process,
             rapfi,
             multipv: 0,
             hello,
+            about,
         })
     }
 
@@ -154,6 +161,19 @@ impl External {
 
     pub fn name(&self) -> &str {
         &self.process.name
+    }
+
+    /// The name and version the engine gives itself; for one that gives no
+    /// name, its command's.
+    pub fn identity(&self) -> (String, Option<String>) {
+        if let Some(hello) = &self.hello {
+            return (hello.name.clone(), Some(hello.version.clone()));
+        }
+        let field = |key| about_field(self.about.as_deref(), key);
+        (
+            field("name").unwrap_or_else(|| self.name().to_string()),
+            field("version"),
+        )
     }
 
     /// For a `QAI` engine: every parameter it offers (the changed ones and
@@ -291,10 +311,31 @@ impl Progress<'_> {
     }
 }
 
+/// How an engine answers `QAI HELLO` and `ABOUT`.
+enum Greeting {
+    Hello(Hello),
+    About(String),
+    None,
+}
+
+/// The value of `key="value"` in an answer to `ABOUT`, unless it is empty.
+fn about_field(about: Option<&str>, key: &str) -> Option<String> {
+    let mut rest = about?;
+    while let Some((name, after)) = rest.split_once('=') {
+        // The value, in quotes: what follows it starts the next field.
+        let (value, next) = after.trim_start().strip_prefix('"')?.split_once('"')?;
+        if name.trim_matches(|c: char| c == ',' || c.is_whitespace()) == key {
+            return Some(value.trim().to_string()).filter(|v| !v.is_empty());
+        }
+        rest = next;
+    }
+    None
+}
+
 /// Sends `QAI HELLO`, then `ABOUT`: an engine that speaks the extension
 /// answers the first; any other answers `ABOUT` (and perhaps `UNKNOWN`
 /// first) without it.
-fn say_hello(process: &mut EngineProcess) -> Result<Option<Hello>, String> {
+fn say_hello(process: &mut EngineProcess) -> Result<Greeting, String> {
     process.send(qai::HELLO)?;
     process.send("ABOUT")?;
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -312,17 +353,19 @@ fn say_hello(process: &mut EngineProcess) -> Result<Option<Hello>, String> {
                     }
                     // Its answer to ABOUT follows.
                     let _ = process.read_line(Duration::from_secs(1));
-                    return Ok(Some(hello));
+                    return Ok(Greeting::Hello(hello));
                 }
                 Some(_) => {}
-                None if line.contains("name=") => return Ok(None),
+                None if line.contains("name=") && !line.starts_with("MESSAGE") => {
+                    return Ok(Greeting::About(line));
+                }
                 None => {}
             },
             Err(NoLine::Timeout) => {}
             Err(NoLine::Died) => return Err(format!("{} died", process.name)),
         }
     }
-    Ok(None)
+    Ok(Greeting::None)
 }
 
 /// What one search's lines have said so far.
@@ -465,24 +508,6 @@ impl Reader {
         progress(Progress::Iteration(&r));
         self.last = Some(r);
     }
-}
-
-/// Sends `ABOUT` and reads its answer (the first line that is not a
-/// `MESSAGE`): is it Rapfi?
-fn is_rapfi(process: &mut EngineProcess) -> bool {
-    if process.send("ABOUT").is_err() {
-        return false;
-    }
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < deadline {
-        match process.read_line(Duration::from_millis(100)) {
-            Ok(line) if line.starts_with("MESSAGE") => {}
-            Ok(line) => return line.contains("name=\"Rapfi\""),
-            Err(NoLine::Timeout) => {}
-            Err(NoLine::Died) => return false,
-        }
-    }
-    false
 }
 
 /// A root move from Rapfi's detail block: its first move, depth, value and
@@ -835,6 +860,18 @@ mod tests {
         assert_eq!(got, Some(result));
     }
 
+    #[test]
+    fn about_fields() {
+        let about = Some(r#"name="Rapfi", version="0.43.01", author="A, B", country="" "#);
+        let field = |key| about_field(about, key);
+        assert_eq!(field("name").as_deref(), Some("Rapfi"));
+        assert_eq!(field("version").as_deref(), Some("0.43.01"));
+        assert_eq!(field("country"), None);
+        assert_eq!(field("ion"), None);
+        assert_eq!(about_field(Some("name=X"), "name"), None);
+        assert_eq!(about_field(None, "name"), None);
+    }
+
     /// Drives the engine `QUINTET_AI_ENGINE` names (the sidecar), if set:
     /// `QUINTET_AI_ENGINE=$PWD/target/release/quintet-ai cargo test -p quintet-ai-tauri`.
     #[test]
@@ -845,6 +882,7 @@ mod tests {
         let mut engine = External::connect(&command).unwrap();
         let hello = engine.hello.clone().expect("the sidecar speaks QAI");
         assert!(hello.params.iter().any(|p| p.name == "multipv"));
+        assert_eq!(engine.identity(), (hello.name, Some(hello.version)));
         let board: Board = "H8,I9,J10".parse().unwrap();
         let params = ParamOverrides::from([("multipv".to_string(), 225)]);
         let request = Request {
