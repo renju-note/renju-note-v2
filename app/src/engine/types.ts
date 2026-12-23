@@ -783,6 +783,16 @@ export function nodesPerSecond(nodes: number, elapsedMs: number): number {
   return elapsedMs > 0 ? Math.round((nodes * 1000) / elapsedMs) : 0;
 }
 
+/** A count in short: as it is below 1,000, then in thousands (`1.2k`) and
+ * millions (`2.3m`). */
+export function formatCount(n: number): string {
+  if (n < 1_000) return String(n);
+  // From 999,950 on, thousands would round to "1000.0k".
+  return n < 999_950
+    ? `${(n / 1_000).toFixed(1)}k`
+    : `${(n / 1_000_000).toFixed(1)}m`;
+}
+
 const EVAL_MIN_SIZE = 0.5;
 /** The eval overlay's colour falls by 1/e per this much value below the
  * best move's: the few moves near the best stand out, the rest fade. */
