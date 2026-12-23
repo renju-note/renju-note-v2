@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  ExternalLink,
   FolderOpen,
   Grid3x3,
   LoaderCircle,
@@ -88,6 +89,9 @@ export interface DatabasePanelProps {
   menu?: ReactNode;
 }
 
+/** Where RenjuNet offers its database of games as a RIF file. */
+const RENJUNET_GAMES_URL = "https://www.renju.net/game/";
+
 /** The Database tab: the games of a RIF file the user opens that meet the
  * players and events of its search box and the conditions under it, the
  * moves played next in the board's position, and the players of the games
@@ -97,7 +101,7 @@ export function DatabasePanel(props: DatabasePanelProps) {
   const { info } = props;
   if (info === null) {
     return (
-      <div className="flex flex-col items-start">
+      <div className="flex flex-col items-start gap-3">
         <Button size="sm" onClick={props.onOpen} disabled={props.opening}>
           {props.opening ? (
             <LoaderCircle className="animate-spin" />
@@ -106,6 +110,19 @@ export function DatabasePanel(props: DatabasePanelProps) {
           )}
           {props.opening ? "Reading…" : "Open RIF file"}
         </Button>
+        <p className="text-sm text-muted-foreground">
+          No RIF file yet? Download RenjuNet&apos;s games database from{" "}
+          <a
+            href={RENJUNET_GAMES_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-foreground underline underline-offset-4 hover:no-underline"
+          >
+            renju.net/game
+            <ExternalLink aria-hidden="true" className="size-3.5" />
+          </a>{" "}
+          (XML.GZ or XML) and open it here.
+        </p>
       </div>
     );
   }
@@ -307,6 +324,10 @@ const NAME_CELL = "max-w-36 truncate @max-lg:max-w-20";
 const COMPACT_TABLE =
   "@max-lg:text-xs @max-lg:[&_td]:px-1 @max-lg:[&_th]:px-1";
 
+/** The Players table, closer still where the panel is narrow. */
+const PLAYERS_TABLE =
+  "@max-lg:text-xs @max-lg:tracking-tight @max-lg:[&_td]:px-0.5 @max-lg:[&_th]:px-0.5";
+
 /** A text, and a shorter one where the panel is narrow. */
 function Shortened({ text, short }: { text: string; short: string }) {
   return (
@@ -332,12 +353,48 @@ function shortDate(date: string): string {
   return date.replace(/^\d\d(?=\d\d-)/, "");
 }
 
-/** A player's results with one colour: the share of the points, a draw
- * being half a win, and the wins, draws and losses. */
-function scoreText({ wins, draws, losses }: DatabaseScoreDto): string {
-  const decided = wins + draws + losses;
-  if (decided === 0) return "–";
-  return `${percent(wins + draws / 2, decided)} (${wins}-${draws}-${losses})`;
+/** A player's results with both colours. */
+function totalScore(
+  black: DatabaseScoreDto,
+  white: DatabaseScoreDto,
+): DatabaseScoreDto {
+  return {
+    games: black.games + white.games,
+    wins: black.wins + white.wins,
+    draws: black.draws + white.draws,
+    losses: black.losses + white.losses,
+  };
+}
+
+/** A player's results: the share of the points, a draw being half a win,
+ * and in the tooltip the wins, draws and losses. */
+function ScoreCell({
+  label,
+  score: { wins, draws, losses },
+}: {
+  /** Whose results: the column's name. */
+  label: string;
+  score: DatabaseScoreDto;
+}) {
+  return (
+    <TableCell
+      className="text-right tabular-nums"
+      title={`${label}: ${wins.toLocaleString()} wins, ${draws.toLocaleString()} draws, ${losses.toLocaleString()} losses`}
+    >
+      {percent(wins + draws / 2, wins + draws + losses)}
+    </TableCell>
+  );
+}
+
+/** How many games a player played with one colour. */
+function ColorGames({ color, games }: { color: PlayerDto; games: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      <Stone color={color} className="size-2.5" />
+      <span className="sr-only">{color === "black" ? "Black" : "White"}</span>
+      {games.toLocaleString()}
+    </span>
+  );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
@@ -416,7 +473,7 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="rounded-md border">
-        <Table className={COMPACT_TABLE}>
+        <Table className={PLAYERS_TABLE}>
           <TableHeader>
             <TableRow>
               {/* The narrow column of the abbreviations has no name to see. */}
@@ -424,9 +481,11 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                 <span className="sr-only">Country</span>
               </TableHead>
               <TableHead>Player</TableHead>
-              <TableHead className="text-right">Games</TableHead>
-              <TableHead>Black</TableHead>
-              <TableHead>White</TableHead>
+              {/* As narrow as its cells, to start where their counts do. */}
+              <TableHead className="w-0">Games</TableHead>
+              <TableHead className="text-right">All</TableHead>
+              <TableHead className="text-right">Black</TableHead>
+              <TableHead className="text-right">White</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -444,14 +503,20 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                   </TableCell>
                   <PlayerCell name={p.name} />
                   <TableCell className="text-right tabular-nums">
-                    {p.games.toLocaleString()}
+                    <span className="inline-flex items-center gap-1.5">
+                      {p.games.toLocaleString()}
+                      <span className="inline-flex items-center gap-1 text-muted-foreground">
+                        <ColorGames color="black" games={p.black.games} />
+                        <ColorGames color="white" games={p.white.games} />
+                      </span>
+                    </span>
                   </TableCell>
-                  <TableCell className="tabular-nums @max-lg:tracking-tight">
-                    {scoreText(p.black)}
-                  </TableCell>
-                  <TableCell className="tabular-nums @max-lg:tracking-tight">
-                    {scoreText(p.white)}
-                  </TableCell>
+                  <ScoreCell
+                    label="All"
+                    score={totalScore(p.black, p.white)}
+                  />
+                  <ScoreCell label="Black" score={p.black} />
+                  <ScoreCell label="White" score={p.white} />
                 </TableRow>
               );
             })}

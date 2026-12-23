@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { SearchStats } from "@/components/analysis/SearchStats";
 import { Stone } from "@/components/database/Stone";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -16,7 +17,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  nodesPerSecond,
   opponentOf,
   type ExtraStoneDto,
   pointToNotation,
@@ -439,8 +439,8 @@ function MateMovesTable({
 }
 
 /** `run`'s answer in one line, like the Database tab's count of games:
- * the mode, the attacker and the verdict, then the time and nodes. Its
- * query's limits are in the line's tooltip. */
+ * the mode, the attacker and the verdict, then at the right the time and
+ * nodes. Its query's limits are in the line's tooltip. */
 function RunSummary({
   run,
   mate,
@@ -477,15 +477,12 @@ function RunSummary({
         {solveModeLabel(query.mode)}
         <span className={verdictClass}>{verdict}</span>
       </span>
-      <span className="text-muted-foreground tabular-nums">
-        {(run.elapsedMs / 1000).toFixed(2)} s
-      </span>
-      <span className="text-muted-foreground tabular-nums">
-        {run.nodes.toLocaleString()} nodes
-      </span>
-      <span className="text-muted-foreground tabular-nums">
-        {nodesPerSecond(run.nodes, run.elapsedMs).toLocaleString()} nodes/s
-      </span>
+      <SearchStats
+        elapsedMs={run.elapsedMs}
+        nodes={run.nodes}
+        secondsDigits={2}
+        nodesTitle={`total: ${run.nodes.toLocaleString()}`}
+      />
     </div>
   );
 }

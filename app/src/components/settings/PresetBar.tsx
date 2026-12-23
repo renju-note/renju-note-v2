@@ -51,7 +51,7 @@ export function PresetBar({
       />
       <label
         title="Read every candidate's exact value, not only the best move's"
-        className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground max-sm:gap-0.5 max-sm:text-xs"
+        className="ml-3 flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground max-sm:ml-1.5 max-sm:gap-0.5 max-sm:text-xs"
       >
         Multi PV
         <Switch checked={multipv} onCheckedChange={onMultipvChange} />

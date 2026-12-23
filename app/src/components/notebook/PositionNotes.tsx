@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
 import { GitBranch, Goal, Rocket } from "lucide-react";
+import { BestMove } from "@/components/analysis/BestMove";
+import { SearchStats } from "@/components/analysis/SearchStats";
 import { ActionMenu } from "@/components/notebook/ActionMenu";
 import { CommentInput } from "@/components/notebook/CommentInput";
 import { Stone } from "@/components/database/Stone";
 import { Card } from "@/components/ui/card";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { formatWinRate, solveModeLabel } from "@/engine/types";
+import { formatValueBare, formatWinRate, solveModeLabel } from "@/engine/types";
 import {
   blackWinRate,
   turnAt,
   type NotebookAnalysis,
+  type NotebookColor,
   type NotebookMate,
   type NotebookPoint,
   type NotebookPosition,
@@ -126,21 +129,30 @@ function ResultCard({
   );
 }
 
-/** A result's evaluation for Black, as the list has it. */
-function evaluationText(a: NotebookAnalysis, ply: number): string {
+/** A result's evaluation: Black's, as the list has it, or whose the mate is. */
+function evaluationOf(
+  a: NotebookAnalysis,
+  ply: number,
+): { color: NotebookColor; text: string } | null {
   if (a.mateIn !== undefined) {
     const wins = a.mateIn > 0 === (turnAt(ply) === "black");
-    return `${wins ? "Black" : "White"} mates in ${Math.abs(a.mateIn)}`;
+    return {
+      color: wins ? "black" : "white",
+      text: `mate in ${Math.abs(a.mateIn)}`,
+    };
   }
   const rate = blackWinRate(a, ply);
   const parts = [];
   if (rate !== null) parts.push(`${formatWinRate(rate, false)}%`);
   if (a.value !== undefined) {
     const value = turnAt(ply) === "black" ? a.value : -a.value;
-    parts.push(`(${value > 0 ? "+" : ""}${value})`);
+    parts.push(`(${formatValueBare(value)})`);
   }
-  return parts.length > 0 ? `Black ${parts.join(" ")}` : "—";
+  return parts.length > 0 ? { color: "black", text: parts.join(" ") } : null;
 }
+
+/** A line of a card, laid out as the Engine and Mate tabs' summaries. */
+const SUMMARY_CLASS = "flex flex-wrap items-center gap-x-3";
 
 function AnalysisNote({
   analysis: a,
@@ -153,17 +165,16 @@ function AnalysisNote({
   onAnalyze: () => void;
   menu: ReactNode;
 }) {
-  const figures = [
-    a.nodes > 0 && `${a.nodes.toLocaleString()} nodes`,
-    `${(a.elapsedMs / 1000).toFixed(1)} s`,
-    a.depth > 0 && `depth ${a.depth}`,
-  ].filter(Boolean);
+  const evaluation = evaluationOf(a, ply);
   return (
     <ResultCard
       label="Analyze in the Engine tab"
-      title={
-        a.analyzedAt && `Found ${new Date(a.analyzedAt).toLocaleString()}`
-      }
+      title={[
+        a.analyzedAt && `Found ${new Date(a.analyzedAt).toLocaleString()}`,
+        a.nodes > 0 && `${a.nodes.toLocaleString()} nodes`,
+      ]
+        .filter(Boolean)
+        .join("\n")}
       onOpen={onAnalyze}
       menu={menu}
     >
@@ -171,11 +182,28 @@ function AnalysisNote({
         <Rocket aria-hidden="true" className="size-3.5 shrink-0" />
         {[a.engine.name, a.engine.version].filter(Boolean).join(" ")}
       </span>
-      <span className="tabular-nums">
-        {evaluationText(a, ply)}
-        {a.best !== undefined && ` · best ${a.best}`}
-      </span>
-      <span className="tabular-nums">{figures.join(" · ")}</span>
+      <div className={SUMMARY_CLASS}>
+        <span className="flex items-center gap-1 font-medium text-foreground tabular-nums">
+          {evaluation === null ? (
+            "—"
+          ) : (
+            <>
+              <Stone color={evaluation.color} />
+              <span className="sr-only">
+                {evaluation.color === "black" ? "Black" : "White"}
+              </span>
+              {evaluation.text}
+            </>
+          )}
+        </span>
+        {a.best !== undefined && <BestMove move={a.best} />}
+        {a.depth > 0 && <span className="tabular-nums">depth {a.depth}</span>}
+        <SearchStats
+          elapsedMs={a.elapsedMs}
+          nodes={a.nodes > 0 ? a.nodes : null}
+          secondsDigits={1}
+        />
+      </div>
       {a.pv.length > 1 && <span>{a.pv.join(" ")}</span>}
     </ResultCard>
   );
@@ -196,18 +224,28 @@ function MateNote({
     white.length > 0 && `White ${white.join(" ")}`,
   ].filter(Boolean);
   return (
-    <ResultCard label="Show in the Mate tab" onOpen={onShow} menu={menu}>
-      <span className="flex items-center gap-1 font-medium text-foreground">
-        <Goal aria-hidden="true" className="size-3.5 shrink-0" />
-        <Stone color={mate.attacker} />
-        {solveModeLabel(mate.query.mode)}, {mate.line.length}{" "}
-        {mate.line.length === 1 ? "move" : "moves"}
-      </span>
+    <ResultCard
+      label="Show in the Mate tab"
+      title={`${mate.nodes.toLocaleString()} nodes`}
+      onOpen={onShow}
+      menu={menu}
+    >
+      <div className={SUMMARY_CLASS}>
+        <span className="flex items-center gap-1 font-medium text-foreground">
+          <Goal aria-hidden="true" className="size-3.5 shrink-0" />
+          <Stone color={mate.attacker} />
+          {solveModeLabel(mate.query.mode)}
+          <span className="text-green-600 dark:text-green-400">
+            {mate.line.length} {mate.line.length === 1 ? "move" : "moves"}
+          </span>
+        </span>
+        <SearchStats
+          elapsedMs={mate.elapsedMs}
+          nodes={mate.nodes}
+          secondsDigits={2}
+        />
+      </div>
       {added.length > 0 && <span>With {added.join(", ")} added</span>}
-      <span className="tabular-nums">
-        {mate.nodes.toLocaleString()} nodes ·{" "}
-        {(mate.elapsedMs / 1000).toFixed(1)} s
-      </span>
       <span>{mate.line.join(" ")}</span>
     </ResultCard>
   );

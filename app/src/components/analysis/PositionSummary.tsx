@@ -1,7 +1,8 @@
+import { BestMove } from "@/components/analysis/BestMove";
+import { SearchStats } from "@/components/analysis/SearchStats";
 import { Stone } from "@/components/database/Stone";
 import {
   formatValueBare,
-  nodesPerSecond,
   pointToNotation,
   summaryStats,
   type AnalysisState,
@@ -13,7 +14,7 @@ export interface PositionSummaryProps {
 
 /** The latest search on the board's position in one line, like the
  * Database tab's count of games: the value for the side to move, then its
- * best move, nodes and time. */
+ * best move, and at the right the time and nodes. */
 export function PositionSummary({ current }: PositionSummaryProps) {
   const latest = current?.done ?? current?.iterations.at(-1);
   const value = latest?.result.value ?? null;
@@ -29,27 +30,14 @@ export function PositionSummary({ current }: PositionSummaryProps) {
         {current && <Stone color={current.turn} />}
         {value === null ? "—" : formatValueBare(value)}
       </span>
-      {best !== null && (
-        <span className="text-muted-foreground" title="Best move">
-          best {pointToNotation(best)}
-        </span>
-      )}
+      {best !== null && <BestMove move={pointToNotation(best)} />}
       {stats !== null && (
-        <>
-          <span
-            className="text-muted-foreground tabular-nums"
-            title={`engine: ${(stats.nodes - stats.mateNodes).toLocaleString()}, mate: ${stats.mateNodes.toLocaleString()}`}
-          >
-            {stats.nodes.toLocaleString()} nodes
-          </span>
-          <span className="text-muted-foreground tabular-nums">
-            {(stats.elapsedMs / 1000).toFixed(1)} s
-          </span>
-          <span className="text-muted-foreground tabular-nums">
-            {nodesPerSecond(stats.nodes, stats.elapsedMs).toLocaleString()}{" "}
-            nodes/s
-          </span>
-        </>
+        <SearchStats
+          elapsedMs={stats.elapsedMs}
+          nodes={stats.nodes}
+          secondsDigits={1}
+          nodesTitle={`total: ${stats.nodes.toLocaleString()}, engine: ${(stats.nodes - stats.mateNodes).toLocaleString()}, mate: ${stats.mateNodes.toLocaleString()}`}
+        />
       )}
     </div>
   );
