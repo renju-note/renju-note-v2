@@ -618,7 +618,7 @@ fn parse_depth_line(msg: &str, rows_from_top: bool) -> Option<SearchResult> {
         .map(|p| {
             p.0.into_iter()
                 .map(|p| match rows_from_top {
-                    true => Point(p.0, BOARD_SIZE - 1 - p.1),
+                    true => Point::new(p.x(), BOARD_SIZE - 1 - p.y()).expect("point on board"),
                     false => p,
                 })
                 .collect()

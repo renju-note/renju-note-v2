@@ -25,11 +25,11 @@ const POINTS: usize = SIZE as usize * SIZE as usize;
 const DEFAULT_PAGE: usize = 100;
 
 fn point_code(p: Point) -> u8 {
-    p.0 * SIZE + p.1
+    p.x() * SIZE + p.y()
 }
 
 fn code_point(code: u8) -> Point {
-    Point(code / SIZE, code % SIZE)
+    Point::new(code / SIZE, code % SIZE).expect("point code on board")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -148,7 +148,8 @@ fn play_move(
     y: u8,
 ) -> Result<GameSnapshotDto, String> {
     let mut game = game_of(moves, setup)?;
-    game.try_play(Point(x, y))?;
+    let point = Point::new(x, y).ok_or_else(|| format!("point out of range: ({x}, {y})"))?;
+    game.try_play(point)?;
     Ok(game.snapshot())
 }
 
