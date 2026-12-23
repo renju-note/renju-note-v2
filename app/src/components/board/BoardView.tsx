@@ -6,6 +6,7 @@ import type {
   PointDto,
   StoneDto,
 } from "@/engine/types";
+import { canHover } from "@/lib/pointer";
 import { cn } from "@/lib/utils";
 
 export type BoardColor = "kaya" | "matcha" | "washi";
@@ -81,7 +82,8 @@ export interface BoardViewProps {
   /** A point to point out (a hovered candidate), with the stone that would go there. */
   focus: { point: PointDto; player: PlayerDto } | null;
   onPlay: (p: PointDto) => void;
-  /** The point under the cursor, as it changes (`null` off the board). */
+  /** The point under the cursor, as it changes (`null` off the board, and
+   * always on touch). */
   onHoverPoint?: (p: PointDto | null) => void;
   /** The board itself (surface, grid and coordinates) blurred under a
    * white veil, the stones sharp over it: a position shown apart from the
@@ -278,8 +280,8 @@ export function BoardView({
       <svg
         viewBox={`0 0 ${VIEW_SIZE} ${VIEW_SIZE}`}
         className="block h-full w-full cursor-pointer touch-manipulation"
-        onMouseMove={(e) => setHovered(handlePointer(e))}
-        onMouseLeave={() => setHovered(null)}
+        onPointerMove={(e) => canHover(e) && setHovered(handlePointer(e))}
+        onPointerLeave={() => setHovered(null)}
         onClick={(e) => {
           const pt = handlePointer(e);
           if (pt) onPlay(pt);

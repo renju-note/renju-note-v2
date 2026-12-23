@@ -22,9 +22,22 @@ function Tooltip({
 }
 
 function TooltipTrigger({
+  onFocus,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      {...props}
+      onFocus={(e) => {
+        onFocus?.(e)
+        // Radix ignores touches but opens on focus, which a trigger gets back
+        // when its menu or dialog closes: not on touch screens, where nothing
+        // would then close the tooltip but another tap.
+        if (window.matchMedia("(hover: none)").matches) e.preventDefault()
+      }}
+    />
+  )
 }
 
 function TooltipContent({

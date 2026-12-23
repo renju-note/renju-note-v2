@@ -311,7 +311,7 @@ export function DatabaseTagsInput({
               )}
               <button
                 type="button"
-                className="rounded-sm p-0.5 text-muted-foreground hover:bg-background/60 hover:text-foreground"
+                className="relative rounded-sm p-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-1 text-muted-foreground hover:bg-background/60 hover:text-foreground"
                 aria-label={`Remove ${tagText(tag)}`}
                 onClick={() => remove(i)}
               >

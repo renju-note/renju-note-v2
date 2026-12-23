@@ -1662,7 +1662,7 @@ export function App() {
                   className="w-full justify-start border-b p-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
                 >
                   {TABS.map(({ id, label, icon: Icon }) => (
-                    <TabsTrigger key={id} value={id} className="flex-none px-3">
+                    <TabsTrigger key={id} value={id} className="flex-none px-3 max-lg:px-1.5 max-[840px]:[&>svg]:hidden">
                       <Icon />
                       {label}
                     </TabsTrigger>

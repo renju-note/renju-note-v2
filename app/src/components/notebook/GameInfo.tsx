@@ -81,12 +81,13 @@ export function GameInfo({
       onOpenChange={onOpenChange}
       className="rounded-md border p-3"
     >
-      <TraceCollapsibleTrigger className="w-full">
+      {/* On touch, as tall as the frame. */}
+      <TraceCollapsibleTrigger className="w-full pointer-coarse:-my-2 pointer-coarse:py-2">
         <span className="min-w-0 flex-1 truncate text-sm">
           {summary(game) || "Game information"}
         </span>
       </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="ml-0 border-l-0 px-0">
+      <TraceCollapsibleContent className="@container ml-0 border-l-0 px-0">
         {/* Room for the inputs' focus rings, which the fold clips. */}
         <div className="grid grid-cols-2 gap-2 p-1">
           {(["black", "white"] as const).map((color) => (
@@ -106,7 +107,7 @@ export function GameInfo({
             Result
             <Segmented
               aria-label="Result"
-              className="self-start"
+              className="self-start @max-xs:[&_[role=radio]]:px-1"
               items={RESULTS}
               value={game.result ?? "unknown"}
               onValueChange={(result) => onChange({ ...game, result })}

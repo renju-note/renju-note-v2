@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { SearchStats } from "@/components/analysis/SearchStats";
+import { ParamName } from "@/components/settings/ParamName";
 import { Stone } from "@/components/database/Stone";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -321,13 +322,13 @@ export function MateParams({
               <TooltipTrigger asChild>
                 <span
                   className={cn(
-                    "min-w-0 flex-1 truncate font-mono text-xs",
+                    "min-w-0 flex-1 font-mono text-xs leading-tight wrap-anywhere",
                     modified(r) &&
                       "font-semibold text-blue-700 dark:text-blue-300",
                     r.disabled && "text-muted-foreground",
                   )}
                 >
-                  {r.name}
+                  <ParamName name={r.name} />
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top">{r.summary}</TooltipContent>
@@ -335,7 +336,7 @@ export function MateParams({
             {r.kind === "text" ? (
               <Input
                 inputMode="numeric"
-                className="h-7 w-16 shrink-0 text-right font-mono text-xs md:text-xs"
+                className="h-7 w-16 shrink-0 pointer-coarse:px-1.5 text-right font-mono text-xs md:text-xs"
                 value={r.value}
                 placeholder={r.placeholder}
                 disabled={r.disabled}
