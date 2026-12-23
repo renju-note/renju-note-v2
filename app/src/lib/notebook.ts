@@ -1,4 +1,5 @@
 import {
+  formatWinRate,
   mateKey,
   mateLineKey,
   pointToNotation,
@@ -265,6 +266,21 @@ export function turnAt(ply: number): PlayerDto {
 export function blackWinRate(a: NotebookAnalysis, ply: number): number | null {
   if (a.winRate === undefined) return null;
   return turnAt(ply) === "black" ? a.winRate : 1 - a.winRate;
+}
+
+/** A result's evaluation for Black in the position after `ply` moves, in
+ * short: its win rate, or the plies to a mate, `M2` for Black's and `-M2`
+ * for White's. */
+export function blackEvaluation(
+  a: NotebookAnalysis,
+  ply: number,
+): string | null {
+  if (a.mateIn !== undefined) {
+    const blackMates = a.mateIn > 0 === (turnAt(ply) === "black");
+    return `${blackMates ? "" : "-"}M${Math.abs(a.mateIn)}`;
+  }
+  const rate = blackWinRate(a, ply);
+  return rate === null ? null : `${formatWinRate(rate, false)}%`;
 }
 
 function extraStones(mate: NotebookMate): ExtraStoneDto[] {

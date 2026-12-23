@@ -51,7 +51,7 @@ export function PositionNotes({
 /** A result's evaluation for Black, as the list has it. */
 function evaluationText(a: NotebookAnalysis, ply: number): string {
   if (a.mateIn !== undefined) {
-    const wins = a.mateIn >= 0 === (turnAt(ply) === "black");
+    const wins = a.mateIn > 0 === (turnAt(ply) === "black");
     return `${wins ? "Black" : "White"} mates in ${Math.abs(a.mateIn)}`;
   }
   const rate = blackWinRate(a, ply);

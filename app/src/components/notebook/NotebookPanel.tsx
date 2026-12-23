@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderOpen, MessageSquareText, Goal, Save } from "lucide-react";
 import { GameInfo } from "@/components/notebook/GameInfo";
 import { PositionNotes } from "@/components/notebook/PositionNotes";
@@ -21,14 +21,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  formatWinRate,
   pointToNotation,
   type MateLine,
   type PlayerDto,
   type PointDto,
 } from "@/engine/types";
 import {
-  blackWinRate,
+  blackEvaluation,
   latestAnalysis,
   mateLineOf,
   positionKey,
@@ -81,8 +80,10 @@ export function NotebookPanel({
   onOpenFile,
   onSaveFile,
 }: NotebookPanelProps) {
-  /** The ply whose line is open: one at a time. */
-  const [openPly, setOpenPly] = useState<number | null>(null);
+  /** The ply whose line is open: one at a time, the board's position's once
+   * the board moves to another. */
+  const [openPly, setOpenPly] = useState<number | null>(ply);
+  useEffect(() => setOpenPly(ply), [ply]);
   const [infoOpen, setInfoOpen] = useState(false);
   return (
     <div className="flex flex-col gap-3">
@@ -148,16 +149,13 @@ export function NotebookPanel({
           const moves = allMoves.slice(0, i);
           const position = data.positions[positionKey(moves)];
           const latest = latestAnalysis(position);
-          const black = latest && blackWinRate(latest, i);
           return (
             <NotebookRow
               key={i}
               ply={i}
               label={move ? `${i}. ${pointToNotation(move)}` : "Start position"}
               player={move ? (i % 2 === 1 ? "black" : "white") : null}
-              evaluation={
-                black !== null ? `${formatWinRate(black, false)}%` : "—"
-              }
+              evaluation={(latest && blackEvaluation(latest, i)) ?? "—"}
               current={i === ply}
               ahead={i > ply}
               open={openPly === i}
@@ -181,7 +179,7 @@ interface NotebookRowProps {
   label: string;
   /** Who played the move; null for the start position. */
   player: PlayerDto | null;
-  /** Black's win rate in the position after the move. */
+  /** The evaluation for Black of the position after the move. */
   evaluation: string;
   current: boolean;
   /** After the current ply: a move that can be redone. */
@@ -229,9 +227,6 @@ function NotebookRow({
           <TraceTitle className="flex flex-1 items-center justify-between gap-4">
             <span className="flex min-w-0 items-center gap-2 tabular-nums">
               <span className="shrink-0">{label}</span>
-              {(position?.mates?.length ?? 0) > 0 && (
-                <Goal aria-label="Mate found" className="size-3 shrink-0" />
-              )}
               {position?.comment && (
                 <span className="flex min-w-0 items-center gap-1 text-xs opacity-70">
                   <MessageSquareText className="size-3 shrink-0" />
@@ -239,7 +234,12 @@ function NotebookRow({
                 </span>
               )}
             </span>
-            <span className="shrink-0 tabular-nums">{evaluation}</span>
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+              {(position?.mates?.length ?? 0) > 0 && (
+                <Goal aria-label="Mate found" className="size-3 shrink-0" />
+              )}
+              {evaluation}
+            </span>
           </TraceTitle>
         </TraceLine>
       </TraceCollapsibleTrigger>

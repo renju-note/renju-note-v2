@@ -3,6 +3,7 @@ import type { MateLine, PointDto, SearchResultDto } from "../engine/types";
 import {
   EMPTY_NOTEBOOK,
   analysisOf,
+  blackEvaluation,
   blackWinRate,
   latestAnalysis,
   looksLikeNotebook,
@@ -137,6 +138,12 @@ describe("engine results", () => {
     expect(latestAnalysis(undefined)).toBeNull();
     expect(blackWinRate(old, 0)).toBeCloseTo(0.6);
     expect(blackWinRate(old, 1)).toBeCloseTo(0.4);
+    expect(blackEvaluation(old, 1)).toBe("40.0%");
+    const mate = (mateIn: number) => ({ ...old, mateIn });
+    expect(blackEvaluation(mate(3), 0)).toBe("M3");
+    expect(blackEvaluation(mate(-2), 1)).toBe("M2");
+    expect(blackEvaluation(mate(3), 1)).toBe("-M3");
+    expect(blackEvaluation(mate(-2), 0)).toBe("-M2");
   });
 });
 
