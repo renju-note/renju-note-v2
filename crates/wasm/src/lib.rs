@@ -13,6 +13,7 @@ use quintet::board::Point;
 use quintet_ai_app_core::database::{Database, DatabaseQueryDto};
 use quintet_ai_app_core::game::Game;
 use quintet_ai_app_core::mate::{self, MateQueryDto};
+use quintet_ai_app_core::notebook::{self, Notebook};
 use quintet_ai_app_core::protocol::{EngineReportDto, PointDto, SetupDto};
 use quintet_ai_app_core::record;
 use wasm_bindgen::prelude::*;
@@ -28,6 +29,19 @@ pub fn parse_records(text: &str) -> String {
 pub fn format_moves(moves_json: &str) -> Result<String, JsValue> {
     let pts = parse_points(moves_json)?;
     Ok(record::format(&pts))
+}
+
+/// Reads a notebook file's text, checked and in order, as `Notebook` JSON.
+#[wasm_bindgen]
+pub fn parse_notebook(text: &str) -> Result<String, JsValue> {
+    to_json(&notebook::parse(text).map_err(js_error)?)
+}
+
+/// Formats `notebook_json` (a `Notebook`) into a notebook file's text.
+#[wasm_bindgen]
+pub fn format_notebook(notebook_json: &str) -> Result<String, JsValue> {
+    let notebook: Notebook = serde_json::from_str(notebook_json).map_err(js_error)?;
+    notebook::format(notebook).map_err(js_error)
 }
 
 /// Computes a `GameSnapshotDto` for `all_moves_json` positioned at `ply`,

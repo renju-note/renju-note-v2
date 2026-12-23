@@ -15,6 +15,7 @@ use quintet_ai_app_core::database::{
 };
 use quintet_ai_app_core::game::Game;
 use quintet_ai_app_core::mate::MateQueryDto;
+use quintet_ai_app_core::notebook::{self, Notebook};
 use quintet_ai_app_core::protocol::{
     EngineParamDto, EngineReportDto, GameSnapshotDto, ParamOverrides, PointDto, PresetDto, SetupDto,
 };
@@ -72,6 +73,8 @@ pub fn run() {
             list_engine_params,
             parse_records,
             format_moves,
+            parse_notebook,
+            format_notebook,
             game_snapshot,
             play_move,
             open_file,
@@ -117,6 +120,16 @@ fn format_moves(moves: Vec<PointDto>) -> String {
 }
 
 #[tauri::command]
+fn parse_notebook(text: String) -> Result<Notebook, String> {
+    notebook::parse(&text)
+}
+
+#[tauri::command]
+fn format_notebook(notebook: Notebook) -> Result<String, String> {
+    notebook::format(notebook)
+}
+
+#[tauri::command]
 fn game_snapshot(
     all_moves: Vec<PointDto>,
     setup: Option<SetupDto>,
@@ -154,12 +167,8 @@ fn open_file(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn save_file(path: String, moves: Vec<PointDto>) -> Result<usize, String> {
-    let pts = points(moves);
-    let count = pts.len();
-    let text = format!("{}\n", record::format(&pts));
-    std::fs::write(&path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
-    Ok(count)
+fn save_file(path: String, text: String) -> Result<(), String> {
+    std::fs::write(&path, text).map_err(|e| format!("cannot write {path}: {e}"))
 }
 
 #[tauri::command]

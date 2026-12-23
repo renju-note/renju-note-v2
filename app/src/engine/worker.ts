@@ -9,11 +9,14 @@ import type {
 } from "./types";
 import { QAI_VERSION, parseQaiLine } from "./types";
 import { errorText } from "../lib/error-text";
+import type { Notebook } from "../lib/notebook";
 
 type WorkerRequest =
   | { reqId: number; op: "hello" }
   | { reqId: number; op: "parseRecords"; text: string }
   | { reqId: number; op: "formatMoves"; moves: PointDto[] }
+  | { reqId: number; op: "parseNotebook"; text: string }
+  | { reqId: number; op: "formatNotebook"; notebook: Notebook }
   | {
       reqId: number;
       op: "gameSnapshot";
@@ -182,6 +185,7 @@ async function search(msg: Extract<WorkerRequest, { op: "search" }>) {
         break;
     }
   };
+  report({ kind: "engine", id, name: h.name, version: h.version });
   for (const line of lines) engine.feed(line, onLine);
   // The engine answers within `feed`: no move by now is none at all.
   if (!done) report({ kind: "failed", id, error: "the engine gave no move" });
@@ -215,6 +219,15 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         reply(
           msg.reqId,
           (await loadGui()).format_moves(JSON.stringify(msg.moves)),
+        );
+        break;
+      case "parseNotebook":
+        reply(msg.reqId, await guiJson((gui) => gui.parse_notebook(msg.text)));
+        break;
+      case "formatNotebook":
+        reply(
+          msg.reqId,
+          (await loadGui()).format_notebook(JSON.stringify(msg.notebook)),
         );
         break;
       case "gameSnapshot":

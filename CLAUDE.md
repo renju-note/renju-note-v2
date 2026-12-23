@@ -17,6 +17,7 @@ Renju Note, the GUI of the Renju engine quintet-ai: React frontend (`app/`), Tau
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
+pnpm --dir app test
 scripts/build-wasm.sh && node scripts/fetch-engine.mjs && pnpm --dir app build
 pnpm --dir app tauri dev
 ```

@@ -109,6 +109,9 @@ export interface SearchResultDto {
 
 export type EngineReportDto =
   | { kind: "failed"; id: number; error: string }
+  /** The engine that searches, before what it finds; the version is null
+   * when it does not tell. */
+  | { kind: "engine"; id: number; name: string; version: string | null }
   | {
       kind: "root";
       id: number;

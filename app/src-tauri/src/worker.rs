@@ -208,6 +208,7 @@ fn search(
     }
     let engine = engines.get_mut(command).unwrap();
     engine.set_multipv(multipv);
+    progress.engine(engine.identity());
     let stop_now = || stop.load(Ordering::Relaxed);
     let result = engine.search(request, &stop_now, &mut |e| progress.send(e));
     if result.is_err() {
@@ -235,6 +236,14 @@ impl<'a> ProgressForwarder<'a> {
             sent: start,
             fresh: false,
         }
+    }
+
+    fn engine(&self, (name, version): (String, Option<String>)) {
+        (self.sink)(EngineReportDto::Engine {
+            id: self.id,
+            name,
+            version,
+        });
     }
 
     fn send(&mut self, e: Event) {

@@ -23,6 +23,7 @@ import { BoardView, type BoardColor } from "@/components/board/BoardView";
 import { DatabaseMenu } from "@/components/database/DatabaseMenu";
 import { PresetBar } from "@/components/settings/PresetBar";
 import {
+  DiscardChangesDialog,
   PasteMovesDialog,
   PickGameDialog,
 } from "@/components/file/FileDialogs";
@@ -33,6 +34,7 @@ import {
   type AnimationSource,
 } from "@/components/file/AnimationDialog";
 import { NotebookPanel } from "@/components/notebook/NotebookPanel";
+import { useNotebook, type GameFile } from "@/components/notebook/useNotebook";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import {
   Dialog,
@@ -64,6 +66,8 @@ import {
   type BoardOverlay,
   type EngineParamDto,
   type EngineReportDto,
+  type MateLine,
+  type RootAnalysisDto,
   type GameSnapshotDto,
   playerFromPreset,
   playerLimits,
@@ -74,13 +78,23 @@ import {
   type DatabaseGameDto,
   type DatabaseGameRowDto,
   type RecordDto,
-  resultWinRate,
-  type SearchResultDto,
   shownPresets,
   withMultipv,
 } from "@/engine/types";
 import { boardAnimation, stonesOf } from "@/lib/board-animation";
 import { downloadBlob, svgToPng } from "@/lib/image";
+import {
+  analysisOf,
+  databaseGameInfo,
+  EMPTY_NOTEBOOK,
+  looksLikeNotebook,
+  notebookFileName,
+  openNotebook,
+  toNotebook,
+  withGame,
+  type NotebookAnalysis,
+  type NotebookData,
+} from "@/lib/notebook";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { TABS, type TabId } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
@@ -124,8 +138,18 @@ const EMPTY_GAME: GameSnapshotDto = {
 
 const DEFAULT_EXTERNAL_COMMAND = "";
 
-/** The name a game from no file is saved under. */
-const DEFAULT_GAME_FILE = "quintet-game.txt";
+/** A game to load, with its notebook if it has one. */
+interface LoadedGame extends RecordDto {
+  data?: NotebookData;
+}
+
+/** What the running search's results are recorded with. */
+interface SearchRecord {
+  seq: number;
+  engine: NotebookAnalysis["engine"];
+  limits: NonNullable<NotebookAnalysis["limits"]>;
+  root: RootAnalysisDto | undefined;
+}
 
 /** Until the presets arrive: the "analyze" preset's numbers. */
 const INITIAL_PLAYER: PlayerSettings = {
@@ -184,7 +208,8 @@ export function App() {
     null,
   );
   const [analyses, setAnalyses] = useState<AnalysisState[]>([]);
-  const [evalHistory, setEvalHistory] = useState<Record<string, number>>({});
+  const notebook = useNotebook();
+  const { addAnalysis, open: openInNotebook } = notebook;
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [showNumbers, setShowNumbers] = useState(true);
   const [showForbiddens, setShowForbiddens] = useState(true);
@@ -197,15 +222,14 @@ export function App() {
   /** The moves Save animation offers, while its dialog is open. */
   const [animationSource, setAnimationSource] =
     useState<AnimationSource | null>(null);
-  /** The game's file: the path it was opened from or saved to, or its name
-   * off the desktop app; null for a game from no file. */
-  const [gameFile, setGameFile] = useState<string | null>(null);
-  /** The moves as last opened, saved or reset: Save is off while the game
-   * is still these, and Reset goes back to them for a game of a file. */
-  const [savedMoves, setSavedMoves] = useState<PointDto[]>([]);
+  /** Answers the dialog that asks whether unsaved changes may go; `null`
+   * while it is closed. */
+  const [answerDiscard, setAnswerDiscard] = useState<{
+    answer: (discard: boolean) => void;
+  } | null>(null);
   /** The file the game being loaded comes from, taken by `loadRecord`: null
    * for a game from no file (pasted, from the database, …). */
-  const loadingFileRef = useRef<string | null>(null);
+  const loadingFileRef = useRef<GameFile | null>(null);
   /** The browser's file picker, for Open off the desktop app. */
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
@@ -256,6 +280,7 @@ export function App() {
     };
   }, []);
   const searchSeqRef = useRef(0);
+  const searchRecordRef = useRef<SearchRecord | null>(null);
   const inFlightMoveRef = useRef(false);
   const enginePlaysRef = useRef<[boolean, boolean]>([false, false]);
   const thinkingRef = useRef<ThinkingState | null>(null);
@@ -383,13 +408,22 @@ export function App() {
         return;
       }
 
-      const recordEval = (result: SearchResultDto, a: AnalysisState) => {
-        const winRate = resultWinRate(result, a.root?.analysis);
-        if (winRate === null) return;
-        const turn = a.turn;
-        const black = turn === "black" ? winRate : 1 - winRate;
-        setEvalHistory((prev) => ({ ...prev, [movesKey(moves)]: black }));
-      };
+      const record = searchRecordRef.current;
+      if (record?.seq === seq) {
+        if (report.kind === "engine") {
+          record.engine = { name: report.name, version: report.version };
+          return;
+        }
+        if (report.kind === "root") record.root = report.analysis;
+        if (report.kind === "progress" || report.kind === "done") {
+          const analysis = analysisOf(report.result, record.root, {
+            engine: record.engine,
+            elapsedMs: report.elapsedMs,
+            limits: record.limits,
+          });
+          if (analysis !== null) addAnalysis(moves, analysis);
+        }
+      }
 
       setAnalyses((prev) =>
         prev.map((a) => {
@@ -406,7 +440,6 @@ export function App() {
             case "rootMoves":
               return { ...a, rootMoves: report.moves };
             case "progress":
-              recordEval(report.result, a);
               return {
                 ...a,
                 iterations: [
@@ -415,7 +448,6 @@ export function App() {
                 ],
               };
             case "done":
-              recordEval(report.result, a);
               return {
                 ...a,
                 done: { result: report.result, elapsedMs: report.elapsedMs },
@@ -474,7 +506,7 @@ export function App() {
         showThinking(null);
       }
     },
-    [client, showThinking],
+    [addAnalysis, client, showThinking],
   );
 
   /** Shows `thinking` and starts its job with `start`: a job that cannot
@@ -514,6 +546,14 @@ export function App() {
         autoPlay,
         timeMs,
         holdMove: analyzesOnly(player),
+      };
+
+      searchRecordRef.current = {
+        seq,
+        // Until the engine gives its own name and version.
+        engine: { name, version: null },
+        limits: { timeMs, maxNodes: maxNodes > 0 ? maxNodes : null },
+        root: undefined,
       };
 
       setAnalyses((prev) => [
@@ -593,6 +633,9 @@ export function App() {
     thinkingRef,
     stopSearch,
     startMateCall,
+    lines: notebook.lines,
+    keepLine: notebook.keepMate,
+    dropLine: notebook.dropMate,
   });
 
   /** The arrows (and their keys): the game's moves, or what the Mate tab
@@ -620,7 +663,7 @@ export function App() {
 
   /** Loads a game, shown at `ply` (else its end). */
   const loadRecord = useCallback(
-    async (rec: RecordDto, ply?: number) => {
+    async (rec: LoadedGame, ply?: number) => {
       const file = loadingFileRef.current;
       loadingFileRef.current = null;
       stopAutoPlay();
@@ -629,8 +672,10 @@ export function App() {
         const next = await client.gameSnapshot(rec.moves, ply ?? rec.moves.length);
         gameRef.current = next;
         setGame(next);
-        setGameFile(file);
-        if (file !== null) setSavedMoves(next.allMoves);
+        openInNotebook(
+          { moves: next.allMoves, data: rec.data ?? EMPTY_NOTEBOOK },
+          file,
+        );
         setAnalyses([]);
         mate.forgetGame();
         setStatus(
@@ -646,14 +691,27 @@ export function App() {
         return null;
       }
     },
-    [client, mate.forgetGame, stopAutoPlay, stopSearch],
+    [client, mate.forgetGame, openInNotebook, stopAutoPlay, stopSearch],
   );
 
-  /** Loads the game in `text`; with several games, offers them to pick
-   * from and gives `"pick"`. */
+  /** Loads the game in `text`, a notebook or move lists, the game then being
+   * that of the file at `path` if given; with several games, offers them to
+   * pick from and gives `"pick"`. */
   const loadText = useCallback(
-    async (text: string): Promise<GameSnapshotDto | "pick" | null> => {
+    async (
+      text: string,
+      path: string | null = null,
+    ): Promise<GameSnapshotDto | "pick" | null> => {
+      loadingFileRef.current = null;
+      if (looksLikeNotebook(text)) {
+        const { moves, data } = openNotebook(await client.parseNotebook(text));
+        loadingFileRef.current = path === null ? null : { path, notebook: true };
+        return loadRecord({ label: path ?? "notebook", moves, data });
+      }
       const parsed = await client.parseRecords(text);
+      if (parsed.length > 0 || text.trim() === "") {
+        loadingFileRef.current = path === null ? null : { path, notebook: false };
+      }
       if (parsed.length === 0) {
         if (text.trim() === "") {
           return loadRecord({ label: "empty board", moves: [] });
@@ -671,14 +729,41 @@ export function App() {
     [client, loadRecord],
   );
 
-  /** Loads the game in a file's text, the game then being that file's. */
-  const loadFileText = useCallback(
-    (text: string, file: string) => {
-      loadingFileRef.current = file;
-      return loadText(text);
-    },
-    [loadText],
-  );
+  /** Loads the game in a file's text, saying why when it cannot. */
+  const loadFileText = async (text: string, path: string) => {
+    try {
+      await loadText(text, path);
+    } catch (err) {
+      toast.error("Could not open the file", { description: errorText(err) });
+    }
+  };
+
+  /** Whether another game may take the notebook's place: asked when it has
+   * unsaved changes. */
+  const mayDiscard = async (): Promise<boolean> => {
+    if (!notebook.asksBeforeLeaving(mate.ownGame().moves)) return true;
+    return new Promise((resolve) =>
+      setAnswerDiscard({
+        answer: (discard) => {
+          setAnswerDiscard(null);
+          resolve(discard);
+        },
+      }),
+    );
+  };
+
+  // The browser asks before the page goes with unsaved changes.
+  const asksBeforeLeavingRef = useRef<() => boolean>(() => false);
+  asksBeforeLeavingRef.current = () =>
+    notebook.asksBeforeLeaving(mate.ownGame().moves);
+  useEffect(() => {
+    if (client.isNative) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (asksBeforeLeavingRef.current()) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [client]);
 
   // Initial load: presets + CLI / URL startup options.
   useEffect(() => {
@@ -724,7 +809,7 @@ export function App() {
           await loadText(startup.moves);
         } else if (startup.open && client.openFile) {
           const content = await client.openFile(startup.open);
-          await loadFileText(content, startup.open);
+          await loadText(content, startup.open);
         }
       } catch (err) {
         if (!cancelled) {
@@ -943,9 +1028,17 @@ export function App() {
 
   /** The game shown over the board, put in the board's moves. */
   const loadDatabaseGame = async (g: DatabaseGameDto) => {
+    if (!(await mayDiscard())) return;
     closeDatabasePreview();
     try {
-      const loaded = await loadRecord({ label: g.label, moves: g.moves }, g.ply);
+      const loaded = await loadRecord(
+        {
+          label: g.label,
+          moves: g.moves,
+          data: withGame(EMPTY_NOTEBOOK, databaseGameInfo(g)),
+        },
+        g.ply,
+      );
       if (loaded && g.illegalAt !== null) {
         toast.warning(`Loaded up to move ${g.illegalAt - 1}`, {
           description: `Move ${g.illegalAt} of this game is not legal under Renju's rules.`,
@@ -956,8 +1049,8 @@ export function App() {
     }
   };
 
-  /** Resets the board for a new game, of no file. */
-  const resetGame = () => {
+  /** Close: an empty board for a new game, of no file. */
+  const handleClose = () => {
     stopAutoPlay();
     void stopSearch();
     gameRef.current = EMPTY_GAME;
@@ -965,23 +1058,20 @@ export function App() {
     setAnalyses([]);
     mate.forgetGame();
     setStatus("");
-    setGameFile(null);
-    setSavedMoves([]);
+    openInNotebook({ moves: [], data: EMPTY_NOTEBOOK }, null);
   };
 
-  /** Reset: back to the moves as recorded in the game's file, or for a game
-   * of no file, an empty board. */
+  /** Reset: back to the notebook as recorded in the game's file. */
   const handleReset = () => {
-    if (gameFile === null) {
-      resetGame();
-      return;
-    }
-    loadingFileRef.current = gameFile;
-    void loadRecord({ label: gameFile, moves: savedMoves });
+    const { file, saved } = notebook;
+    if (file === null) return;
+    loadingFileRef.current = file;
+    void loadRecord({ label: file.path, ...saved });
   };
 
   /** Open: the system's open dialog, or the browser's file picker. */
   const handleOpenFile = async () => {
+    if (!(await mayDiscard())) return;
     if (!client.openGameFile) {
       fileInputRef.current?.click();
       return;
@@ -994,32 +1084,38 @@ export function App() {
     }
   };
 
-  /** Save: every move of the game, to its file, or where the system's save
-   * dialog says for a game from no file; off the desktop app, a download. */
+  /** Save: the notebook with every move of the game, to its file, or where
+   * the system's save dialog says for a game of no notebook file; off the
+   * desktop app, a download. */
   const handleSaveFile = async () => {
-    const moves = game.allMoves;
+    const content = {
+      moves: mate.ownGame().moves,
+      data: notebook.dataRef.current,
+    };
+    const file = notebook.file;
+    const name = notebookFileName(file?.path ?? null);
     try {
+      const text = await client.formatNotebook(
+        toNotebook(content.moves, content.data),
+      );
       let saved: string | null;
       if (client.saveGameFile && client.saveFile) {
-        if (gameFile !== null) {
-          await client.saveFile(gameFile, moves);
-          saved = gameFile;
+        if (file?.notebook) {
+          await client.saveFile(file.path, text);
+          saved = file.path;
         } else {
-          saved = await client.saveGameFile(moves, DEFAULT_GAME_FILE);
+          saved = await client.saveGameFile(text, name);
         }
       } else {
-        const formatted = await client.formatMoves(moves);
-        const blob = new Blob([`${formatted}\n`], { type: "text/plain" });
-        saved = gameFile ?? DEFAULT_GAME_FILE;
-        downloadBlob(blob, saved);
+        saved = file?.notebook ? file.path : name;
+        downloadBlob(new Blob([text], { type: "application/json" }), saved);
       }
       if (saved !== null) {
-        setGameFile(saved);
-        setSavedMoves(moves);
-        toast.success("Saved the game", { description: saved });
+        notebook.markSaved(content, saved);
+        toast.success("Saved the notebook", { description: saved });
       }
     } catch (err) {
-      toast.error("Could not save the game", { description: errorText(err) });
+      toast.error("Could not save the notebook", { description: errorText(err) });
     }
   };
 
@@ -1094,7 +1190,16 @@ export function App() {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
     if (!file) return;
-    void file.text().then((txt) => loadFileText(txt, file.name));
+    void mayDiscard().then(async (yes) => {
+      if (yes) await loadFileText(await file.text(), file.name);
+    });
+  };
+
+  /** Shows a mate kept for a position of the game in the Mate tab. */
+  const showMate = async (line: MateLine) => {
+    await navigateToPly(line.baseMoves.length);
+    mate.recall(line);
+    changeTab("mate");
   };
 
   /** The engine's time control, at the top of the Engine tab. */
@@ -1328,10 +1433,15 @@ export function App() {
                   <NotebookPanel
                     allMoves={game.allMoves}
                     ply={game.ply}
-                    evalHistory={evalHistory}
+                    data={notebook.data}
+                    onChangeGame={notebook.setGame}
+                    onChangeComment={notebook.setComment}
+                    onShowMate={(line) => void showMate(line)}
                     onSelectPly={(p) => void navigateToPly(p)}
-                    file={gameFile}
-                    canSave={movesKey(game.allMoves) !== movesKey(savedMoves)}
+                    file={notebook.file?.path ?? null}
+                    changed={notebook.isChanged(game.allMoves)}
+                    canSave={notebook.canSave(game.allMoves)}
+                    onClose={handleClose}
                     onReset={handleReset}
                     onOpenFile={() => void handleOpenFile()}
                     onSaveFile={() => void handleSaveFile()}
@@ -1494,7 +1604,7 @@ export function App() {
         ref={fileInputRef}
         type="file"
         className="hidden"
-        accept=".txt,.tsv,.psq,.renju,text/plain"
+        accept=".json,.txt,.tsv,.psq,.renju,application/json,text/plain"
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) void file.text().then((txt) => loadFileText(txt, file.name));
@@ -1517,7 +1627,21 @@ export function App() {
         onOpenChange={setPasteOpen}
         text={movesText}
         onChangeText={setMovesText}
-        onLoad={async (text) => (await loadText(text)) !== null}
+        onLoad={async (text) => {
+          if (!(await mayDiscard())) return false;
+          try {
+            return (await loadText(text)) !== null;
+          } catch (err) {
+            toast.error("Could not load the text", {
+              description: errorText(err),
+            });
+            return false;
+          }
+        }}
+      />
+      <DiscardChangesDialog
+        open={answerDiscard !== null}
+        onAnswer={(discard) => answerDiscard?.answer(discard)}
       />
       <AnimationDialog
         source={animationSource}

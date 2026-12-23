@@ -1,6 +1,15 @@
-import { useState } from "react";
-import { FolderOpen, Save } from "lucide-react";
-import { ResetGameButton } from "@/components/notebook/ResetGameButton";
+import { useEffect, useState } from "react";
+import {
+  FileX,
+  FolderOpen,
+  Goal,
+  MessageSquareText,
+  RotateCcw,
+  Save,
+} from "lucide-react";
+import { GameInfo } from "@/components/notebook/GameInfo";
+import { PositionNotes } from "@/components/notebook/PositionNotes";
+import { ConfirmButton } from "@/components/notebook/ConfirmButton";
 import { Stone } from "@/components/database/Stone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,52 +28,92 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  formatWinRate,
-  movesKey,
   pointToNotation,
+  type MateLine,
   type PlayerDto,
   type PointDto,
 } from "@/engine/types";
+import {
+  blackEvaluation,
+  latestAnalysis,
+  mateLineOf,
+  positionKey,
+  type NotebookData,
+  type NotebookGame,
+  type NotebookMate,
+  type NotebookPosition,
+} from "@/lib/notebook";
 import { cn } from "@/lib/utils";
 
 export interface NotebookPanelProps {
   /** Every move of the game, including those after the current ply. */
   allMoves: PointDto[];
   ply: number;
-  /** Black's win rate by position, keyed by `movesKey`. */
-  evalHistory: Record<string, number>;
+  data: NotebookData;
+  onChangeGame: (game: NotebookGame) => void;
+  onChangeComment: (moves: PointDto[], comment: string) => void;
+  /** Shows a mate kept for a position of the game in the Mate tab. */
+  onShowMate: (line: MateLine) => void;
   onSelectPly: (ply: number) => void;
   /** The game's file, as a path or a name; null for a game from no file. */
   file: string | null;
-  /** The game has changed since it was opened, saved or reset. */
+  /** The notebook has changed since it was opened, saved or reset. */
+  changed: boolean;
   canSave: boolean;
-  /** Goes back to the game as recorded in its file, or for a game of no
-   * file, resets the board for a new game. */
+  /** Closes the file and clears the moves and all that is noted of them. */
+  onClose: () => void;
+  /** Goes back to the notebook as recorded in its file. */
   onReset: () => void;
   /** Opens a game file. */
   onOpenFile: () => void;
-  /** Saves the game to a file. */
+  /** Saves the notebook to a file. */
   onSaveFile: () => void;
 }
 
-/** The Notebook tab: the game's file in one row, then the start position and
- * one line per move. */
+/** The Notebook tab: the game's file in one row, the game's metadata, then
+ * the start position and one line per move, opened for what is known about
+ * the position after it. */
 export function NotebookPanel({
   allMoves,
   ply,
-  evalHistory,
+  data,
+  onChangeGame,
+  onChangeComment,
+  onShowMate,
   onSelectPly,
   file,
+  changed,
   canSave,
+  onClose,
   onReset,
   onOpenFile,
   onSaveFile,
 }: NotebookPanelProps) {
-  /** The ply whose line is open: one at a time. */
-  const [openPly, setOpenPly] = useState<number | null>(null);
+  /** The ply whose line is open: one at a time, the board's position's once
+   * the board moves to another. */
+  const [openPly, setOpenPly] = useState<number | null>(ply);
+  useEffect(() => setOpenPly(ply), [ply]);
+  const [infoOpen, setInfoOpen] = useState(false);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-1.5">
+        <ConfirmButton
+          icon={<FileX />}
+          label={file !== null ? "Close" : "Clear"}
+          tooltip={
+            file !== null
+              ? "Close the file and clear the board"
+              : "Clear the board"
+          }
+          title={file !== null ? "Close the file?" : "Clear the board?"}
+          description={
+            file === null || changed
+              ? "The moves and their notes are cleared. What is not saved is lost."
+              : "The moves and their notes are cleared. The file stays as it is."
+          }
+          disabled={file === null && !canSave}
+          onConfirm={onClose}
+        />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -76,7 +125,7 @@ export function NotebookPanel({
               <FolderOpen />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Open a game file</TooltipContent>
+          <TooltipContent>Open a notebook or a game record</TooltipContent>
         </Tooltip>
         <Input
           readOnly
@@ -84,7 +133,9 @@ export function NotebookPanel({
           placeholder="No file"
           title={file ?? undefined}
           aria-label="The game's file"
-          className="min-w-0 flex-1 text-muted-foreground"
+          // Focused, a thicker border as the Database tab's search box: a
+          // ring would be cut off at the tab's edge. The padding gives way.
+          className="min-w-0 flex-1 text-muted-foreground focus-visible:border-2 focus-visible:px-[11px] focus-visible:py-[3px] focus-visible:ring-0"
         />
         <Tooltip>
           <TooltipTrigger asChild>
@@ -102,29 +153,38 @@ export function NotebookPanel({
             </span>
           </TooltipTrigger>
           <TooltipContent>
-            {file === null ? "Save the game to a file" : "Save the game"}
+            {file === null ? "Save the notebook to a file" : "Save the notebook"}
           </TooltipContent>
         </Tooltip>
-        <ResetGameButton
-          ofFile={file !== null}
-          // A file's game unchanged has nothing to go back to.
-          disabled={file !== null && !canSave}
-          onReset={onReset}
+        <ConfirmButton
+          icon={<RotateCcw />}
+          label="Reset"
+          tooltip="Back to the game as saved in its file"
+          title="Go back to the saved game?"
+          description="The changes since the file was opened or saved are discarded."
+          disabled={file === null || !changed}
+          onConfirm={onReset}
         />
       </div>
+      <GameInfo
+        game={data.rest.game}
+        onChange={onChangeGame}
+        open={infoOpen}
+        onOpenChange={setInfoOpen}
+      />
       <Trace className="rounded-md border p-3">
         {Array.from({ length: allMoves.length + 1 }, (_, i) => {
           const move = i > 0 ? allMoves[i - 1] : null;
-          const black = evalHistory[movesKey(allMoves.slice(0, i))];
+          const moves = allMoves.slice(0, i);
+          const position = data.positions[positionKey(moves)];
+          const latest = latestAnalysis(position);
           return (
             <NotebookRow
               key={i}
               ply={i}
               label={move ? `${i}. ${pointToNotation(move)}` : "Start position"}
               player={move ? (i % 2 === 1 ? "black" : "white") : null}
-              evaluation={
-                typeof black === "number" ? `${formatWinRate(black, false)}%` : "—"
-              }
+              evaluation={(latest && blackEvaluation(latest, i)) ?? "—"}
               current={i === ply}
               ahead={i > ply}
               open={openPly === i}
@@ -132,6 +192,9 @@ export function NotebookPanel({
                 setOpenPly((prev) => (open ? i : prev === i ? null : prev))
               }
               onSelect={() => onSelectPly(i)}
+              position={position}
+              onChangeComment={(comment) => onChangeComment(moves, comment)}
+              onShowMate={(mate) => onShowMate(mateLineOf(moves, mate))}
             />
           );
         })}
@@ -145,7 +208,7 @@ interface NotebookRowProps {
   label: string;
   /** Who played the move; null for the start position. */
   player: PlayerDto | null;
-  /** Black's win rate in the position after the move. */
+  /** The evaluation for Black of the position after the move. */
   evaluation: string;
   current: boolean;
   /** After the current ply: a move that can be redone. */
@@ -153,6 +216,9 @@ interface NotebookRowProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: () => void;
+  position: NotebookPosition | undefined;
+  onChangeComment: (comment: string) => void;
+  onShowMate: (mate: NotebookMate) => void;
 }
 
 function NotebookRow({
@@ -165,6 +231,9 @@ function NotebookRow({
   open,
   onOpenChange,
   onSelect,
+  position,
+  onChangeComment,
+  onShowMate,
 }: NotebookRowProps) {
   return (
     <TraceCollapsible open={open} onOpenChange={onOpenChange}>
@@ -185,16 +254,31 @@ function NotebookRow({
             )}
           </TraceIcon>
           <TraceTitle className="flex flex-1 items-center justify-between gap-4">
-            <span className="truncate tabular-nums">{label}</span>
-            <span className="shrink-0 tabular-nums">{evaluation}</span>
+            <span className="flex min-w-0 items-center gap-2 tabular-nums">
+              <span className="shrink-0">{label}</span>
+              {position?.comment && (
+                <span className="flex min-w-0 items-center gap-1 text-xs opacity-70">
+                  <MessageSquareText className="size-3 shrink-0" />
+                  <span className="truncate">{position.comment}</span>
+                </span>
+              )}
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+              {(position?.mates?.length ?? 0) > 0 && (
+                <Goal aria-label="Mate found" className="size-3 shrink-0" />
+              )}
+              {evaluation}
+            </span>
           </TraceTitle>
         </TraceLine>
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
-        {/* What a move's line shows when opened is still to come. */}
-        <p className="text-xs">
-          {ply === 0 ? "The position before the first move." : `Move ${ply}.`}
-        </p>
+        <PositionNotes
+          ply={ply}
+          position={position}
+          onChangeComment={onChangeComment}
+          onShowMate={onShowMate}
+        />
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );

@@ -1,0 +1,634 @@
+{
+  "$defs": {
+    "AddedStones": {
+      "additionalProperties": true,
+      "description": "Stones put on a position outside its moves, in any order.",
+      "properties": {
+        "black": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "type": "array"
+        },
+        "white": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Analysis": {
+      "additionalProperties": true,
+      "description": "An engine's result. `value` and `mateIn` exclude each other.",
+      "not": {
+        "properties": {
+          "mateIn": {
+            "type": "integer"
+          },
+          "value": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "mateIn"
+        ]
+      },
+      "properties": {
+        "analyzedAt": {
+          "description": "When the result was found, in UTC: RFC 3339 with a `Z`.",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "best": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The best move."
+        },
+        "depth": {
+          "description": "The depth reached; 0 when the engine does not tell.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "elapsedMs": {
+          "description": "The time the search took, in milliseconds.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "engine": {
+          "$ref": "#/$defs/Engine"
+        },
+        "limits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Limits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The limits the search was given."
+        },
+        "mateIn": {
+          "description": "For a mate, the plies to the five: positive when the side to move\nwins, negative when it loses.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nodes": {
+          "description": "The nodes searched; 0 when the engine does not tell.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pv": {
+          "default": [],
+          "description": "The principal variation, `best` first.",
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "type": "array"
+        },
+        "value": {
+          "description": "The evaluation for the side to move: a winning chance of\n1 / (1 + exp(-value / 250)). Not given for a mate.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "winRate": {
+          "description": "The chance that the side to move wins, 0 to 1.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "engine",
+        "nodes",
+        "elapsedMs",
+        "depth"
+      ],
+      "type": "object"
+    },
+    "Engine": {
+      "additionalProperties": true,
+      "description": "The engine that gave a result.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "default": null,
+          "description": "`null` when the engine does not tell.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "GameInfo": {
+      "additionalProperties": true,
+      "description": "The game's metadata: every property may be left out.",
+      "properties": {
+        "black": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Player"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The player of Black."
+        },
+        "date": {
+          "description": "When the game was played, as precisely as it is known: preferably\n`YYYY-MM-DD`, `YYYY-MM` or `YYYY`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "note": {
+          "description": "Text about the whole game.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "opening": {
+          "description": "The opening's name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "result": {
+          "description": "The game's result.",
+          "enum": [
+            "black",
+            "white",
+            "draw",
+            "unknown",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "round": {
+          "description": "The round of the tournament.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rule": {
+          "description": "The opening rule's name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the game was taken from."
+        },
+        "tournament": {
+          "description": "The tournament's name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "white": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Player"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The player of White."
+        }
+      },
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": true,
+      "description": "A search's limits: `null` for none.",
+      "properties": {
+        "maxNodes": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "timeMs": {
+          "default": null,
+          "description": "The time limit, in milliseconds.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Mate": {
+      "additionalProperties": true,
+      "description": "A mate the mate solver found.",
+      "properties": {
+        "addedStones": {
+          "$ref": "#/$defs/AddedStones",
+          "default": {
+            "black": [],
+            "white": []
+          },
+          "description": "The stones put on the position outside its moves."
+        },
+        "attacker": {
+          "description": "Who mates. An attacker who is not to move attacks after the side to\nmove passes.",
+          "enum": [
+            "black",
+            "white"
+          ],
+          "type": "string"
+        },
+        "elapsedMs": {
+          "description": "The time the solver took, in milliseconds.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "end": {
+          "$ref": "#/$defs/MateEnd"
+        },
+        "line": {
+          "description": "The mate's moves, the attacker's first.",
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "nodes": {
+          "description": "The nodes the solver searched.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "$ref": "#/$defs/MateQuery",
+          "description": "What the solver was asked."
+        }
+      },
+      "required": [
+        "attacker",
+        "query",
+        "line",
+        "end",
+        "nodes",
+        "elapsedMs"
+      ],
+      "type": "object"
+    },
+    "MateEnd": {
+      "description": "How a mate's line ends.",
+      "oneOf": [
+        {
+          "additionalProperties": true,
+          "description": "On two points that make a five, which the defender cannot both block.",
+          "properties": {
+            "first": {
+              "$ref": "#/$defs/Point"
+            },
+            "kind": {
+              "const": "fours",
+              "type": "string"
+            },
+            "second": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "required": [
+            "kind",
+            "first",
+            "second"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": true,
+          "description": "On a four that the defender, Black, must block on a forbidden point.",
+          "properties": {
+            "kind": {
+              "const": "forbidden",
+              "type": "string"
+            },
+            "point": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "required": [
+            "kind",
+            "point"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": true,
+          "description": "On neither: the line itself ends with the five.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MateQuery": {
+      "additionalProperties": true,
+      "description": "A question for the mate solver.",
+      "properties": {
+        "dropRedundantFour": {
+          "default": false,
+          "description": "The attacker's fours that the mate does not need were left out.",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "The most moves of the attacker in the mate.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxNodes": {
+          "default": null,
+          "description": "`null` for no node limit.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "mode": {
+          "description": "The kind of mate looked for, and how: `vcf` by fours alone, the others\nby fours and threes.",
+          "enum": [
+            "vcf",
+            "vctDfs",
+            "vctPns",
+            "vctDfpns",
+            "vctAuto"
+          ],
+          "type": "string"
+        },
+        "shortest": {
+          "default": false,
+          "description": "The mate at the smallest limit was asked for.",
+          "type": "boolean"
+        },
+        "threatLimit": {
+          "description": "VCT only: the most moves of the attacker in the VCF that makes a\nthreat.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "timeMs": {
+          "default": null,
+          "description": "The time limit in milliseconds, or `null` for none.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "limit",
+        "threatLimit"
+      ],
+      "type": "object"
+    },
+    "Player": {
+      "additionalProperties": true,
+      "description": "A player of the game.",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "Point": {
+      "description": "A point of the board: its column, A to O from the left, and its row, 1 to 15 from the bottom.",
+      "examples": [
+        "H8"
+      ],
+      "pattern": "^[A-O]([1-9]|1[0-5])$",
+      "type": "string"
+    },
+    "Position": {
+      "additionalProperties": true,
+      "description": "What is known about one position. A position is the moves that lead to\nit, in their order: the same stones played in another order are another\nposition.",
+      "properties": {
+        "analyses": {
+          "description": "The engines' results: one for each name and version of an engine, the\none with the most nodes, or of those with as many the latest.",
+          "items": {
+            "$ref": "#/$defs/Analysis"
+          },
+          "type": "array"
+        },
+        "comment": {
+          "description": "The user's comment: plain text, which may have several lines.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mates": {
+          "description": "The mates found: one for each attacker and set of added stones.",
+          "items": {
+            "$ref": "#/$defs/Mate"
+          },
+          "type": "array"
+        },
+        "moves": {
+          "description": "The moves from the empty board to the position, Black first; none for\nthe start position.",
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "moves"
+      ],
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": true,
+      "description": "The record a game was taken from, as it was there.",
+      "properties": {
+        "alt": {
+          "description": "The database's `alt`: the fifth moves offered.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blackTime": {
+          "description": "The database's `btime`: Black's time.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The game's id there.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "What the record is of: `renjunet` for RenjuNet's games database.",
+          "examples": [
+            "renjunet"
+          ],
+          "type": "string"
+        },
+        "swap": {
+          "description": "The database's `swap`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "whiteTime": {
+          "description": "The database's `wtime`: White's time.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://v2.renju-note.com/schemas/notebook-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "description": "A Renju Note notebook: a game with its metadata and, by position,\ncomments, engine results and mates. Properties that are not described\nhere are allowed, and kept by the app.",
+  "properties": {
+    "$schema": {
+      "description": "The URL of this schema.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "format": {
+      "const": "renju-note",
+      "description": "Tells a notebook from other JSON files.",
+      "type": "string"
+    },
+    "game": {
+      "$ref": "#/$defs/GameInfo",
+      "default": {},
+      "description": "The game's metadata."
+    },
+    "moves": {
+      "description": "The game's moves from the empty board, Black first.",
+      "items": {
+        "$ref": "#/$defs/Point"
+      },
+      "type": "array"
+    },
+    "positions": {
+      "default": [],
+      "description": "The positions that have a comment, an engine result or a mate, those\noff the game's moves included.",
+      "items": {
+        "$ref": "#/$defs/Position"
+      },
+      "type": "array"
+    },
+    "version": {
+      "const": 1,
+      "description": "The version of the format. Only a change that older apps would\nmisread increases it.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "moves"
+  ],
+  "title": "Renju Note notebook",
+  "type": "object"
+}

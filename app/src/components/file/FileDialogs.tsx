@@ -1,3 +1,13 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +20,41 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { RecordDto } from "@/engine/types";
+
+/** Asks whether another game may take the place of a notebook with unsaved
+ * changes. */
+export function DiscardChangesDialog({
+  open,
+  onAnswer,
+}: {
+  open: boolean;
+  onAnswer: (discard: boolean) => void;
+}) {
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onAnswer(false);
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Discard the unsaved changes?</AlertDialogTitle>
+          <AlertDialogDescription>
+            The notebook has changes that are not saved. Loading another game
+            discards them.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => onAnswer(true)}>
+            Discard
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
 
 /** The File menu's Paste moves: a game typed or pasted as text. */
 export function PasteMovesDialog({
@@ -33,7 +78,8 @@ export function PasteMovesDialog({
         <DialogHeader>
           <DialogTitle>Paste moves</DialogTitle>
           <DialogDescription>
-            Moves such as H8,I9,G7,… or h8i9g7…, or TSV lines of games.
+            Moves such as H8,I9,G7,… or h8i9g7…, TSV lines of games, or a
+            notebook file's text.
           </DialogDescription>
         </DialogHeader>
         <Textarea

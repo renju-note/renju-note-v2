@@ -1,4 +1,5 @@
 import { legacyLinkMoves } from "../lib/legacy-link";
+import type { Notebook } from "../lib/notebook";
 import type { EngineClient, MateParams, SearchParams } from "./client";
 import type {
   DatabaseGameDto,
@@ -215,6 +216,17 @@ export class WasmEngineClient implements EngineClient {
 
   formatMoves(moves: PointDto[]): Promise<string> {
     return this.call<string>(this.stateWorker, { op: "formatMoves", moves });
+  }
+
+  parseNotebook(text: string): Promise<Notebook> {
+    return this.call<Notebook>(this.stateWorker, { op: "parseNotebook", text });
+  }
+
+  formatNotebook(notebook: Notebook): Promise<string> {
+    return this.call<string>(this.stateWorker, {
+      op: "formatNotebook",
+      notebook,
+    });
   }
 
   gameSnapshot(
