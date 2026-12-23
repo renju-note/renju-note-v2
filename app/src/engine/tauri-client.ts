@@ -20,7 +20,7 @@ import { NO_SETUP } from "./types";
 import type { Notebook } from "../lib/notebook";
 
 const DATABASE_FILTERS = [
-  { name: "RIF database", extensions: ["rif", "gz"] },
+  { name: "RIF database", extensions: ["rif", "gz", "xml"] },
   { name: "All files", extensions: ["*"] },
 ];
 
@@ -84,7 +84,7 @@ export class TauriEngineClient implements EngineClient {
     ? undefined
     : async (text: string, name: string): Promise<string | null> => {
         const path = await save({
-          title: "Save the game",
+          title: "Save the notebook",
           defaultPath: name,
           filters: NOTEBOOK_FILTERS,
         });
@@ -97,7 +97,7 @@ export class TauriEngineClient implements EngineClient {
     : async (image: Blob, name: string): Promise<string | null> => {
         const animation = image.type === "image/gif";
         const path = await save({
-          title: animation ? "Save the animation" : "Save the board",
+          title: animation ? "Save the animation" : "Save the screenshot",
           defaultPath: name,
           filters: [
             animation

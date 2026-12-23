@@ -514,9 +514,9 @@ export const MATE_BOUND = 29_000;
 
 export const OVERLAY_MENU: { id: BoardOverlay; label: string }[] = [
   { id: "none", label: "None" },
-  { id: "eval", label: "Search & Evaluation" },
-  { id: "pv", label: "Principal Variation" },
-  { id: "candidates", label: "Initial Candidates" },
+  { id: "eval", label: "Search & evaluation" },
+  { id: "pv", label: "Principal variation" },
+  { id: "candidates", label: "Initial candidates" },
 ];
 
 export const OVERLAY_LABELS: Record<BoardOverlay, string> = {

@@ -117,10 +117,10 @@ export function RootMovesTable({
         <TableHeader className="sticky top-0 z-10 bg-background">
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-[8%] @max-md:w-[7%] text-right">#</TableHead>
-            <TableHead className="w-[12%] @max-md:w-[12%]">move</TableHead>
-            <TableHead className="w-[11%] @max-md:w-[13%] text-right">depth</TableHead>
-            <TableHead className="w-[15%] @max-md:w-[17%] text-right">rate</TableHead>
-            <TableHead className="w-[16%] @max-md:w-[17%] text-right">value</TableHead>
+            <TableHead className="w-[12%] @max-md:w-[12%]">Move</TableHead>
+            <TableHead className="w-[11%] @max-md:w-[13%] text-right">Depth</TableHead>
+            <TableHead className="w-[15%] @max-md:w-[17%] text-right">Rate</TableHead>
+            <TableHead className="w-[16%] @max-md:w-[17%] text-right">Value</TableHead>
             <TableHead className="w-[19%] @max-md:w-[17%] text-right">
               <NodesLabel of="tr" />
             </TableHead>
@@ -205,8 +205,8 @@ export function RootMovesTable({
 function NodesLabel({ of }: { of: string }) {
   return (
     <>
-      <span className="@max-md:hidden">nodes({of})</span>
-      <span className="@md:hidden">n({of})</span>
+      <span className="@max-md:hidden">Nodes ({of})</span>
+      <span className="@md:hidden">N ({of})</span>
     </>
   );
 }
@@ -261,10 +261,10 @@ function CandidateDetails({
   totalNodes: number;
 }) {
   const items: [string, string][] = [
-    ["nodes", m.nodes.toLocaleString()],
-    ["node share", nodeShare(m, totalNodes)],
+    ["Nodes", m.nodes.toLocaleString()],
+    ["Node share", nodeShare(m, totalNodes)],
   ];
-  if (hasSplit(m)) items.push(["qs leaves", m.split.leaves.toLocaleString()]);
+  if (hasSplit(m)) items.push(["Leaves (qs)", m.split.leaves.toLocaleString()]);
   return (
     <TableRow className="hover:bg-transparent">
       <TableCell colSpan={7} className="pt-0 whitespace-normal">
@@ -316,17 +316,17 @@ function CandidatePopup({
 }) {
   const m = row.move;
   const items: [string, string][] = [
-    ["depth", String(m.depth)],
-    ["win rate", `${formatWinRate(m.winRate, m.upperBound)}%`],
-    ["value", formatMoveValue(m.value, m.upperBound)],
-    ["nodes", m.nodes.toLocaleString()],
-    ["node share", nodeShare(m, totalNodes)],
+    ["Depth", String(m.depth)],
+    ["Win rate", `${formatWinRate(m.winRate, m.upperBound)}%`],
+    ["Value", formatMoveValue(m.value, m.upperBound)],
+    ["Nodes", m.nodes.toLocaleString()],
+    ["Node share", nodeShare(m, totalNodes)],
   ];
   if (hasSplit(m)) {
     items.push(
-      ["  tree", m.split.tree.toLocaleString()],
-      ["  quiescence", m.split.quiescence.toLocaleString()],
-      ["    of which leaves", m.split.leaves.toLocaleString()],
+      ["  Tree", m.split.tree.toLocaleString()],
+      ["  Quiescence", m.split.quiescence.toLocaleString()],
+      ["    Of which leaves", m.split.leaves.toLocaleString()],
     );
   }
   return (

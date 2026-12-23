@@ -14,6 +14,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { countOf } from "@/lib/format";
 
 export interface DatabaseMenuProps {
   /** The open file's name, games and date, or `null` with none open. */
@@ -58,7 +59,7 @@ export function DatabaseMenu(database: DatabaseMenuProps) {
                   {file.name}
                 </p>
                 <p className="text-muted-foreground tabular-nums">
-                  {file.games.toLocaleString()} games
+                  {countOf(file.games, "game")}
                   {file.date && ` · ${file.date}`}
                 </p>
               </>

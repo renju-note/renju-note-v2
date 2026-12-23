@@ -95,9 +95,9 @@ function tagTitle(tag: DatabaseTag): string {
     case "player":
       return `Player ${COLORS.find((c) => c.color === tag.color)?.text}: ${tag.name}`;
     case "event":
-      return `Event: ${tag.name}`;
+      return `Tournament: ${tag.name}`;
     case "keyword":
-      return `In a player's or the event's name: ${tag.text}`;
+      return `In a player's or the tournament's name: ${tag.text}`;
   }
 }
 
@@ -326,9 +326,9 @@ export function DatabaseTagsInput({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={open ? optionId(current) : undefined}
-            aria-label="Search players and events"
+            aria-label="Search players and tournaments"
             className="h-6 min-w-24 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-            placeholder={tags.length === 0 ? "Player, event…" : ""}
+            placeholder={tags.length === 0 ? "Player, tournament…" : ""}
             value={text}
             onChange={(e) => {
               setText(e.target.value);

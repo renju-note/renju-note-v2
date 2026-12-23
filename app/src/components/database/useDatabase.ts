@@ -17,6 +17,7 @@ import {
   rememberedFile,
 } from "./remembered";
 import { errorText } from "@/lib/error-text";
+import { countOf } from "@/lib/format";
 
 /** The rules a search keeps: all, RenjuNet's categories, or one rule's id. */
 export type RuleFilter = "all" | RuleCategory | `${number}`;
@@ -296,7 +297,7 @@ export function useDatabase(
       }));
       toast.success(
         again ? "Opened the last games database" : "Opened the games database",
-        { description: `${fileName}: ${next.games.toLocaleString()} games` },
+        { description: `${fileName}: ${countOf(next.games, "game")}` },
       );
     },
     [],

@@ -33,7 +33,7 @@ export function MoveMenu({
           onSelect={() => (asksToDelete() ? setConfirming(true) : onDelete())}
         >
           <Trash2 />
-          Delete this move...
+          Delete this move
         </DropdownMenuItem>
       </ActionMenu>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>

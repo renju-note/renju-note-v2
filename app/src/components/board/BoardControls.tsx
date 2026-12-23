@@ -73,6 +73,7 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
 } from "@/components/ui/navigation-menu";
+import { countOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BOARD_COLORS, type BoardColor } from "./BoardView";
 
@@ -149,11 +150,11 @@ export interface DatabaseControls {
   onToggleMarks: () => void;
   /** A game found, shown on the board in place of the game's position:
    * its line takes the toolbar's upper row, and Replace and Add as
-   * variant alone the lower. */
+   * variation alone the lower. */
   preview: { label: string; result: string; moves: number } | null;
   /** Lets the game shown go, back to the board's own. */
   onClosePreview: () => void;
-  /** Whether Replace is the main button rather than Add as variant: the
+  /** Whether Replace is the main button rather than Add as variation: the
    * notebook has no game info of its own. */
   replaceFirst: boolean;
   /** Puts the game shown in place of the notebook's. */
@@ -218,7 +219,7 @@ export interface BoardControlsProps {
   mate: MateControls | null;
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
-  /** In the Database tab: Top Move (plays the next move played most) takes
+  /** In the Database tab: Top move (plays the next move played most) takes
    * Start's place, and the next moves' toggle the overlay menu's. */
   database: DatabaseControls | null;
   /** In the Notebook tab: buttons to the other tabs take Start's place, and
@@ -333,7 +334,7 @@ export function BoardControls({
             {preview.result}
           </span>
           <span className="shrink-0 text-muted-foreground tabular-nums">
-            {preview.moves} moves
+            {countOf(preview.moves, "move")}
           </span>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -420,7 +421,7 @@ export function BoardControls({
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>Board color</DropdownMenuLabel>
+                  <DropdownMenuLabel>Board colour</DropdownMenuLabel>
                   <DropdownMenuRadioGroup
                     value={boardColor}
                     onValueChange={(value) => onSelectBoardColor(value as BoardColor)}
@@ -641,7 +642,7 @@ export function BoardControls({
                   onClick={database.onAddPreview}
                 >
                   <GitBranchPlus />
-                  Add as variant
+                  Add as variation
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
@@ -660,7 +661,7 @@ export function BoardControls({
                   onClick={database.onPlayMostPlayed}
                 >
                   <Crown />
-                  Top Move
+                  Top move
                 </Button>
               </span>
             </TooltipTrigger>

@@ -40,6 +40,8 @@ import {
   type PlayerDto,
   type PointDto,
 } from "@/engine/types";
+import { countOf } from "@/lib/format";
+import { releaseClickFocus } from "@/lib/keyboard";
 import { canHover } from "@/lib/pointer";
 import { cn } from "@/lib/utils";
 import {
@@ -103,7 +105,7 @@ export function DatabasePanel(props: DatabasePanelProps) {
   if (info === null) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <Button size="sm" onClick={props.onOpen} disabled={props.opening}>
+        <Button onClick={props.onOpen} disabled={props.opening}>
           {props.opening ? (
             <LoaderCircle className="animate-spin" />
           ) : (
@@ -158,7 +160,7 @@ function Results(props: DatabasePanelProps) {
       )}
     >
       <div className="flex flex-wrap items-center gap-x-3 px-2 text-sm">
-        <span className="font-medium">{r.total.toLocaleString()} games</span>
+        <span className="font-medium">{countOf(r.total, "game")}</span>
         {decided > 0 && (
           <div className="ml-auto flex items-center gap-x-3">
             {(
@@ -185,9 +187,9 @@ function Results(props: DatabasePanelProps) {
         onValueChange={(v) => props.onChangeView(v as DatabaseView)}
       >
         <TabsList className="w-full">
-          <TabsTrigger value="games">Games</TabsTrigger>
-          <TabsTrigger value="moves">Moves</TabsTrigger>
-          <TabsTrigger value="players">Players</TabsTrigger>
+          <TabsTrigger value="games" onClick={releaseClickFocus}>Games</TabsTrigger>
+          <TabsTrigger value="moves" onClick={releaseClickFocus}>Moves</TabsTrigger>
+          <TabsTrigger value="players" onClick={releaseClickFocus}>Players</TabsTrigger>
         </TabsList>
         <TabsContent value="games">
           {r.games.length > 0 ? (
@@ -380,7 +382,7 @@ function ScoreCell({
   return (
     <TableCell
       className="text-right tabular-nums"
-      title={`${label}: ${wins.toLocaleString()} wins, ${draws.toLocaleString()} draws, ${losses.toLocaleString()} losses`}
+      title={`${label}: ${countOf(wins, "win")}, ${countOf(draws, "draw")}, ${losses.toLocaleString()} ${losses === 1 ? "loss" : "losses"}`}
     >
       {percent(wins + draws / 2, wins + draws + losses)}
     </TableCell>

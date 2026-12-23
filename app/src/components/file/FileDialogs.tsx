@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { RecordDto } from "@/engine/types";
+import { countOf } from "@/lib/format";
 
 /** Asks whether another game may take the place of a notebook with unsaved
  * changes. */
@@ -56,7 +57,7 @@ export function DiscardChangesDialog({
   );
 }
 
-/** The File menu's Paste moves: a game typed or pasted as text. */
+/** Paste moves, in the Actions menu: a game typed or pasted as text. */
 export function PasteMovesDialog({
   open,
   onOpenChange,
@@ -86,7 +87,7 @@ export function PasteMovesDialog({
           className="min-h-32"
           value={text}
           onChange={(e) => onChangeText(e.target.value)}
-          placeholder="H8,I9,G7,... or TSV lines"
+          placeholder="H8,I9,G7,… or TSV lines"
         />
         <DialogFooter>
           <DialogClose asChild>
@@ -127,7 +128,7 @@ export function PickGameDialog({
         <DialogHeader>
           <DialogTitle>Pick a game</DialogTitle>
           <DialogDescription>
-            {records.length} games were found.
+            {countOf(records.length, "game")} were found.
           </DialogDescription>
         </DialogHeader>
         <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
@@ -138,7 +139,7 @@ export function PickGameDialog({
               className="justify-start"
               onClick={() => onPick(rec)}
             >
-              {rec.label} ({rec.moves.length} moves)
+              {rec.label} ({countOf(rec.moves.length, "move")})
             </Button>
           ))}
         </div>

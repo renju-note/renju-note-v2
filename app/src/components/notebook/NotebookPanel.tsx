@@ -61,6 +61,7 @@ import {
   startsWithMoves,
   treeRows,
 } from "@/lib/variations";
+import { countOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export interface NotebookPanelProps {
@@ -314,7 +315,7 @@ function FoldedVariation({
       {player && <Stone color={player} />}
       <span className="shrink-0">{label}</span>
       <span className="shrink-0 text-xs opacity-70">
-        {length} {length === 1 ? "move" : "moves"}
+        {countOf(length, "move")}
       </span>
       {commented && (
         <MessageSquareText

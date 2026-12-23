@@ -17,6 +17,7 @@ import {
   type NotebookPoint,
   type NotebookPosition,
 } from "@/lib/notebook";
+import { countOf } from "@/lib/format";
 
 /** What the notebook has of one position: the comment, the engines' results
  * and the mates found. */
@@ -168,10 +169,10 @@ function AnalysisNote({
   const evaluation = evaluationOf(a, ply);
   return (
     <ResultCard
-      label="Analyze in the Engine tab"
+      label="Analyse in the Engine tab"
       title={[
         a.analyzedAt && `Found ${new Date(a.analyzedAt).toLocaleString()}`,
-        a.nodes > 0 && `${a.nodes.toLocaleString()} nodes`,
+        a.nodes > 0 && countOf(a.nodes, "node"),
       ]
         .filter(Boolean)
         .join("\n")}
@@ -226,7 +227,7 @@ function MateNote({
   return (
     <ResultCard
       label="Show in the Mate tab"
-      title={`${mate.nodes.toLocaleString()} nodes`}
+      title={countOf(mate.nodes, "node")}
       onOpen={onShow}
       menu={menu}
     >
@@ -236,7 +237,7 @@ function MateNote({
           <Stone color={mate.attacker} />
           {solveModeLabel(mate.query.mode)}
           <span className="text-green-600 dark:text-green-400">
-            {mate.line.length} {mate.line.length === 1 ? "move" : "moves"}
+            {countOf(mate.line.length, "move")}
           </span>
         </span>
         <SearchStats

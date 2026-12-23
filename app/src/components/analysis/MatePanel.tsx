@@ -29,6 +29,7 @@ import {
   type PlayerDto,
   type SolveModeDto,
 } from "@/engine/types";
+import { countOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Who attacks: the side to move of the position shown, or a colour. */
@@ -164,7 +165,7 @@ export function MatePanel({
       {summary}
       {runningSec !== null && (
         <p className="text-sm text-muted-foreground">
-          solving… {runningSec.toFixed(1)} s
+          Solving… {runningSec.toFixed(1)} s
         </p>
       )}
       {typeof query === "string" && (
@@ -455,7 +456,7 @@ function RunSummary({
   // The answer's word coloured.
   const [verdict, verdictClass] = found
     ? [
-        `${found.length} ${found.length === 1 ? "move" : "moves"}`,
+        countOf(found.length, "move"),
         "text-green-600 dark:text-green-400",
       ]
     : answer.status === "none"

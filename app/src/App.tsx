@@ -110,6 +110,8 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { TABS, type TabId } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
 import { errorText } from "@/lib/error-text";
+import { countOf } from "@/lib/format";
+import { keyIsTaken, keyMovedFocus, releaseClickFocus } from "@/lib/keyboard";
 
 interface ThinkingState {
   seq: number;
@@ -151,9 +153,26 @@ const EMPTY_GAME: GameSnapshotDto = {
 const DEFAULT_EXTERNAL_COMMAND = "";
 
 /** A game to load, with its notebook if it has one. */
-interface LoadedGame extends RecordDto {
+interface LoadedGame {
+  /** Where the game is from, if there is something to say of it. */
+  label: string | null;
+  moves: PointDto[];
   data?: NotebookData;
 }
+
+/** What the status line says of a game loaded from `label`. */
+function loadedText(game: GameSnapshotDto, label: string | null): string {
+  const length = game.allMoves.length;
+  const what =
+    length === 0
+      ? "Loaded an empty board"
+      : `Loaded ${countOf(length, "move")}`;
+  const at = game.ply < length ? `, at move ${game.ply}` : "";
+  return `${what}${at}${label ? ` (${label})` : ""}`;
+}
+
+/** The files the Database tab opens: a game's are not XML, or compressed. */
+const DATABASE_FILE = /\.(rif|xml|gz)$/i;
 
 /** What the running search's results are recorded with. */
 interface SearchRecord {
@@ -573,7 +592,7 @@ export function App() {
             }
             return;
           }
-          setStatus("engine found no move");
+          setStatus("The engine found no move");
         }
         showThinking(null);
       }
@@ -767,16 +786,10 @@ export function App() {
         );
         setAnalyses([]);
         mate.forgetGame();
-        setStatus(
-          next.ply === next.allMoves.length
-            ? `loaded ${next.ply} moves (${rec.label})`
-            : `loaded ${next.allMoves.length} moves, at move ${next.ply} (${rec.label})`,
-        );
+        setStatus(loadedText(next, rec.label));
         return next;
       } catch (err) {
-        setStatus(
-          `cannot load ${rec.label}: ${errorText(err)}`,
-        );
+        toast.error("Could not load the game", { description: errorText(err) });
         return null;
       }
     },
@@ -796,7 +809,7 @@ export function App() {
         const data = openNotebook(await client.parseNotebook(text));
         loadingFileRef.current = path === null ? null : { path, notebook: true };
         return loadRecord({
-          label: path ?? "notebook",
+          label: path,
           moves: data.moves.map(parsePoint),
           data,
         });
@@ -807,14 +820,16 @@ export function App() {
       }
       if (parsed.length === 0) {
         if (text.trim() === "") {
-          return loadRecord({ label: "empty board", moves: [] });
+          return loadRecord({ label: path, moves: [] });
         }
-        setStatus("cannot load: no moves found");
+        toast.error("Could not load the game", {
+          description: "No moves found in the text",
+        });
         return null;
       }
       if (parsed.length === 1) {
         setRecords([]);
-        return loadRecord(parsed[0]);
+        return loadRecord({ label: path, moves: parsed[0].moves });
       }
       setRecords(parsed);
       return "pick";
@@ -822,12 +837,31 @@ export function App() {
     [client, loadRecord],
   );
 
-  /** Loads the game in a file's text, saying why when it cannot. */
-  const loadFileText = async (text: string, path: string) => {
+  /** Loads the game of the file `read` gives, if any, saying why when it
+   * cannot. */
+  const loadFile = async (
+    read: () => Promise<{ path: string; text: string } | null>,
+  ) => {
     try {
-      await loadText(text, path);
+      const file = await read();
+      if (file !== null) await loadText(file.text, file.path);
     } catch (err) {
       toast.error("Could not open the file", { description: errorText(err) });
+    }
+  };
+
+  /** Loads the game of a file picked in the browser or dropped. */
+  const loadBrowserFile = (file: File) =>
+    loadFile(async () => ({ path: file.name, text: await file.text() }));
+
+  /** Loads the game in a text of no file, saying why when it cannot. Gives
+   * whether there is one, or several to pick from. */
+  const loadPasted = async (text: string): Promise<boolean> => {
+    try {
+      return (await loadText(text)) !== null;
+    } catch (err) {
+      toast.error("Could not load the game", { description: errorText(err) });
+      return false;
     }
   };
 
@@ -898,10 +932,10 @@ export function App() {
 
         if (startup.moves) {
           setMovesText(startup.moves);
-          await loadText(startup.moves);
+          await loadPasted(startup.moves);
         } else if (startup.open && client.openFile) {
-          const content = await client.openFile(startup.open);
-          await loadText(content, startup.open);
+          const path = startup.open;
+          await loadFile(async () => ({ path, text: await client.openFile!(path) }));
         }
       } catch (err) {
         if (!cancelled) {
@@ -973,29 +1007,15 @@ export function App() {
   // Keyboard navigation shortcuts.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-      // A select (`ui/select.tsx`), closed or open.
-      if (target?.closest?.("[role=combobox],[role=listbox]")) return;
+      if (keyIsTaken(e)) return;
       // A game found is shown over the board: the board stays as it is.
       if (databasePreviewRef.current) {
         if (e.key === "Escape") closeDatabasePreview();
         return;
       }
+      if (keyMovedFocus(e)) return;
       if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-        // A menu or a dialog has its own use for them.
-        const taken =
-          e.defaultPrevented ||
-          e.altKey ||
-          e.ctrlKey ||
-          e.metaKey ||
-          (e.target as HTMLElement | null)?.closest?.(
-            "[role=menu],[role=dialog],[role=alertdialog]",
-          );
-        if (!taken && navigateSibling(e.key === "ArrowUp" ? -1 : 1)) {
-          e.preventDefault();
-        }
+        if (navigateSibling(e.key === "ArrowUp" ? -1 : 1)) e.preventDefault();
         return;
       }
       const kind: NavKind | null =
@@ -1043,7 +1063,7 @@ export function App() {
     [showDatabaseMarks, databaseNextMoves, game.turn],
   );
   /** On the Database tab, the next move played most in the board's
-   * position: what the toolbar's Top Move plays. */
+   * position: what the toolbar's Top move plays. */
   const databaseMostPlayed = databaseNextMoves?.[0]?.point ?? null;
   /** The engine's overlay is the Engine tab's alone: the Mate tab shows only
    * its own mate, the Database tab only the moves played next. */
@@ -1198,7 +1218,7 @@ export function App() {
     const { at, added } = notebook.addGame(g.moves, databaseGameInfo(g));
     if (added) {
       refreshLine();
-      toast.success("Added the game as a variant", {
+      toast.success("Added the game as a variation", {
         description: `From move ${at.length}, ${pointToNotation(at[at.length - 1])}`,
       });
     } else toast.info("The notebook already has all the moves of this game");
@@ -1236,12 +1256,7 @@ export function App() {
       fileInputRef.current?.click();
       return;
     }
-    try {
-      const opened = await client.openGameFile();
-      if (opened !== null) await loadFileText(opened.text, opened.path);
-    } catch (err) {
-      toast.error("Could not open the file", { description: errorText(err) });
-    }
+    await loadFile(client.openGameFile);
   };
 
   /** Save: the notebook, to its file, or where
@@ -1278,7 +1293,7 @@ export function App() {
   const handleScreenshot = async () => {
     const svg = boardRef.current?.querySelector("svg");
     if (!svg) return;
-    const name = "quintet-board.png";
+    const name = "renju-board.png";
     try {
       const png = await svgToPng(svg);
       if (client.saveImage) {
@@ -1309,7 +1324,7 @@ export function App() {
     frameMs,
   }: AnimationRequest) => {
     const svg = boardRef.current?.querySelector("svg");
-    const name = "quintet-board.gif";
+    const name = "renju-board.gif";
     try {
       const gif = await boardAnimation({
         moves,
@@ -1345,8 +1360,14 @@ export function App() {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
     if (!file) return;
+    if (DATABASE_FILE.test(file.name)) {
+      changeTab("database");
+      closeDatabasePreview();
+      void database.openFile(file);
+      return;
+    }
     void mayDiscard().then(async (yes) => {
-      if (yes) await loadFileText(await file.text(), file.name);
+      if (yes) await loadBrowserFile(file);
     });
   };
 
@@ -1662,7 +1683,12 @@ export function App() {
                   className="w-full justify-start border-b p-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
                 >
                   {TABS.map(({ id, label, icon: Icon }) => (
-                    <TabsTrigger key={id} value={id} className="flex-none px-3 max-lg:px-1.5 max-[840px]:[&>svg]:hidden">
+                    <TabsTrigger
+                      key={id}
+                      value={id}
+                      className="flex-none px-3 max-lg:px-1.5 max-[840px]:[&>svg]:hidden"
+                      onClick={releaseClickFocus}
+                    >
                       <Icon />
                       {label}
                     </TabsTrigger>
@@ -1853,7 +1879,7 @@ export function App() {
         accept=".json,.txt,.tsv,.psq,.renju,application/json,text/plain"
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file) void file.text().then((txt) => loadFileText(txt, file.name));
+          if (file) void loadBrowserFile(file);
           e.target.value = "";
         }}
       />
@@ -1875,14 +1901,7 @@ export function App() {
         onChangeText={setMovesText}
         onLoad={async (text) => {
           if (!(await mayDiscard())) return false;
-          try {
-            return (await loadText(text)) !== null;
-          } catch (err) {
-            toast.error("Could not load the text", {
-              description: errorText(err),
-            });
-            return false;
-          }
+          return loadPasted(text);
         }}
       />
       <DiscardChangesDialog
