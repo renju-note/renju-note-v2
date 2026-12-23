@@ -10,14 +10,13 @@ import {
   FileX,
   FolderOpen,
   GitBranch,
-  GitMerge,
   Goal,
   MessageSquareText,
   RotateCcw,
   Save,
-  Trash2,
 } from "lucide-react";
 import { GameInfo } from "@/components/notebook/GameInfo";
+import { MoveMenu } from "@/components/notebook/MoveMenu";
 import { PositionNotes } from "@/components/notebook/PositionNotes";
 import { ConfirmButton } from "@/components/notebook/ConfirmButton";
 import { Stone } from "@/components/database/Stone";
@@ -263,30 +262,14 @@ export function NotebookPanel({
                 hasLine={(l) => hasMoves(data, [...at, ...l.map(parsePoint)])}
                 onAddLine={(l) => onAddVariation(at, l.map(parsePoint))}
                 actions={
-                  openKey === key &&
                   i > 0 && (
-                    <div className="flex items-center gap-1.5">
-                      {!main && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onSetMainLine(at)}
-                        >
-                          <GitMerge />
-                          Make main line
-                        </Button>
-                      )}
-                      <ConfirmButton
-                        icon={<Trash2 />}
-                        size="icon-sm"
-                        label="Delete"
-                        tooltip="Delete this move and those after it"
-                        title="Delete the moves from here?"
-                        description="This move, every move and variation after it, and their comments, engine results and mates are deleted."
-                        asks={hasNotesFrom(data, at)}
-                        onConfirm={() => onDeleteMoves(at)}
-                      />
-                    </div>
+                    <MoveMenu
+                      onSetMainLine={
+                        main ? undefined : () => onSetMainLine(at)
+                      }
+                      asksToDelete={() => hasNotesFrom(data, at)}
+                      onDelete={() => onDeleteMoves(at)}
+                    />
                   )
                 }
               />
