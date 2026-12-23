@@ -324,10 +324,9 @@ const NAME_CELL = "max-w-36 truncate @max-lg:max-w-20";
 const COMPACT_TABLE =
   "@max-lg:text-xs @max-lg:[&_td]:px-1 @max-lg:[&_th]:px-1";
 
-/** The Players table has more to show: it is compact in the desktop window
- * too. */
+/** The Players table, closer still where the panel is narrow. */
 const PLAYERS_TABLE =
-  "@max-4xl:text-xs @max-4xl:tracking-tight @max-4xl:[&_td]:px-0.5 @max-4xl:[&_th]:px-0.5";
+  "@max-lg:text-xs @max-lg:tracking-tight @max-lg:[&_td]:px-0.5 @max-lg:[&_th]:px-0.5";
 
 /** A text, and a shorter one where the panel is narrow. */
 function Shortened({ text, short }: { text: string; short: string }) {
@@ -368,24 +367,21 @@ function totalScore(
 }
 
 /** A player's results: the share of the points, a draw being half a win,
- * and the wins, draws and losses; the share alone where the panel is
- * narrow. */
+ * and in the tooltip the wins, draws and losses. */
 function ScoreCell({
+  label,
   score: { wins, draws, losses },
 }: {
+  /** Whose results: the column's name. */
+  label: string;
   score: DatabaseScoreDto;
 }) {
-  const decided = wins + draws + losses;
-  const share = percent(wins + draws / 2, decided);
   return (
-    <TableCell className="tabular-nums">
-      {share}
-      {decided > 0 && (
-        <span className="@max-4xl:text-[0.6875rem] @max-xl:hidden">
-          {" "}
-          ({wins}-{draws}-{losses})
-        </span>
-      )}
+    <TableCell
+      className="text-right tabular-nums"
+      title={`${label}: ${wins.toLocaleString()} wins, ${draws.toLocaleString()} draws, ${losses.toLocaleString()} losses`}
+    >
+      {percent(wins + draws / 2, wins + draws + losses)}
     </TableCell>
   );
 }
@@ -485,10 +481,10 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                 <span className="sr-only">Country</span>
               </TableHead>
               <TableHead>Player</TableHead>
-              <TableHead className="pr-2! text-right">Games</TableHead>
-              <TableHead>All</TableHead>
-              <TableHead>Black</TableHead>
-              <TableHead>White</TableHead>
+              <TableHead className="text-right">Games</TableHead>
+              <TableHead className="text-right">All</TableHead>
+              <TableHead className="text-right">Black</TableHead>
+              <TableHead className="text-right">White</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -504,13 +500,8 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                   <TableCell className="text-xs text-muted-foreground">
                     {p.country}
                   </TableCell>
-                  <TableCell className="max-w-36 truncate @max-4xl:max-w-22 @max-xl:max-w-20">
-                    <span className="@max-4xl:hidden">{p.name}</span>
-                    <span className="hidden @max-4xl:inline">
-                      {shortName(p.name)}
-                    </span>
-                  </TableCell>
-                  <TableCell className="pr-2! text-right tabular-nums">
+                  <PlayerCell name={p.name} />
+                  <TableCell className="text-right tabular-nums">
                     <span className="inline-flex items-center gap-1">
                       {p.games.toLocaleString()}
                       <span className="inline-flex items-center text-muted-foreground">
@@ -521,9 +512,12 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                       </span>
                     </span>
                   </TableCell>
-                  <ScoreCell score={totalScore(p.black, p.white)} />
-                  <ScoreCell score={p.black} />
-                  <ScoreCell score={p.white} />
+                  <ScoreCell
+                    label="All"
+                    score={totalScore(p.black, p.white)}
+                  />
+                  <ScoreCell label="Black" score={p.black} />
+                  <ScoreCell label="White" score={p.white} />
                 </TableRow>
               );
             })}
