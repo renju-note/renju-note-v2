@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
+import { CommentInput } from "@/components/notebook/CommentInput";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
-import { Textarea } from "@/components/ui/textarea";
 import {
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -116,9 +116,8 @@ export function GameInfo({
           <div className="col-span-2">
             <Field label="Note">
               {(id) => (
-                <Textarea
+                <CommentInput
                   id={id}
-                  className="text-foreground"
                   value={game.note ?? ""}
                   onChange={(e) =>
                     onChange({ ...game, note: e.target.value || undefined })
