@@ -40,6 +40,7 @@ import {
   type PlayerDto,
   type PointDto,
 } from "@/engine/types";
+import { canHover } from "@/lib/pointer";
 import { cn } from "@/lib/utils";
 import {
   DatabaseConditions,
@@ -416,14 +417,16 @@ function NextMoves(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
             <TableHead className="text-right">White</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody onMouseLeave={() => props.onHoverMove(null)}>
+        <TableBody onPointerLeave={() => props.onHoverMove(null)}>
           {moves.map((m) => {
             const decided = m.blackWins + m.whiteWins + m.draws;
             return (
               <TableRow
                 key={`${m.point.x}-${m.point.y}`}
                 className="cursor-pointer"
-                onMouseEnter={() => props.onHoverMove(m.point)}
+                onPointerEnter={(e) =>
+                  canHover(e) && props.onHoverMove(m.point)
+                }
                 onClick={() => props.onPlayMove(m.point)}
               >
                 <TableCell className="font-medium">

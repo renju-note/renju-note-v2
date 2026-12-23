@@ -16,6 +16,7 @@ import {
   type PointDto,
   type RootMoveDto,
 } from "@/engine/types";
+import { canHover } from "@/lib/pointer";
 
 const MAX_CANDIDATE_ROWS = 10;
 
@@ -134,13 +135,15 @@ export function RootMovesTable({
                   rowRefs.current[i] = el;
                 }}
                 className={`font-mono tabular-nums ${i === focusedIndex ? "bg-muted/50" : ""}`}
-                onMouseEnter={(e) =>
+                onPointerEnter={(e) =>
+                  canHover(e) &&
                   setHovered({ index: i, x: e.clientX, y: e.clientY })
                 }
-                onMouseMove={(e) =>
+                onPointerMove={(e) =>
+                  canHover(e) &&
                   setHovered({ index: i, x: e.clientX, y: e.clientY })
                 }
-                onMouseLeave={() => setHovered(null)}
+                onPointerLeave={() => setHovered(null)}
               >
                 <CandidateCells row={row} />
               </TableRow>
