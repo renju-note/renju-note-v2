@@ -502,13 +502,11 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                   </TableCell>
                   <PlayerCell name={p.name} />
                   <TableCell className="text-right tabular-nums">
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1.5">
                       {p.games.toLocaleString()}
-                      <span className="inline-flex items-center text-muted-foreground">
-                        (
+                      <span className="inline-flex items-center gap-1 text-muted-foreground">
                         <ColorGames color="black" games={p.black.games} />
-                        <span className="w-1" />
-                        <ColorGames color="white" games={p.white.games} />)
+                        <ColorGames color="white" games={p.white.games} />
                       </span>
                     </span>
                   </TableCell>
