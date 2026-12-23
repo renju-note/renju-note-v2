@@ -1,5 +1,6 @@
 import { ArrowLeftRight, RotateCcw } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { ParamName } from "@/components/settings/ParamName";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -530,12 +531,12 @@ function ParamRowView({ row }: { row: ParamRow }) {
         <TooltipTrigger asChild>
           <span
             className={cn(
-              "min-w-0 flex-1 truncate font-mono text-xs",
+              "min-w-0 flex-1 font-mono text-xs leading-tight wrap-anywhere",
               modified && "font-semibold text-blue-700 dark:text-blue-300",
               row.disabled && "text-muted-foreground",
             )}
           >
-            {row.name}
+            <ParamName name={row.name} />
           </span>
         </TooltipTrigger>
         <TooltipContent side="top">{row.summary}</TooltipContent>

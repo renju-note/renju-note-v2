@@ -10,6 +10,7 @@ import {
 import {
   compareRootMoves,
   dotMoveFn,
+  formatCount,
   formatMoveValue,
   formatWinRate,
   pointToNotation,
@@ -110,18 +111,22 @@ export function RootMovesTable({
   return (
     <>
       <Table
-        containerClassName="max-h-full overflow-y-auto rounded-md border portrait:max-h-none portrait:overflow-visible"
-        className="table-fixed"
+        containerClassName="@container max-h-full overflow-y-auto rounded-md border portrait:max-h-none portrait:overflow-visible"
+        className="table-fixed @max-md:text-xs @max-md:[&_td]:px-1 @max-md:[&_th]:px-1"
       >
         <TableHeader className="sticky top-0 z-10 bg-background">
           <TableRow className="hover:bg-transparent">
-            <TableHead className="w-[8%] text-right">#</TableHead>
-            <TableHead className="w-[12%]">move</TableHead>
-            <TableHead className="w-[11%] text-right">depth</TableHead>
-            <TableHead className="w-[15%] text-right">rate</TableHead>
-            <TableHead className="w-[16%] text-right">value</TableHead>
-            <TableHead className="w-[19%] text-right">nodes(tr)</TableHead>
-            <TableHead className="w-[19%] text-right">nodes(qs)</TableHead>
+            <TableHead className="w-[8%] @max-md:w-[7%] text-right">#</TableHead>
+            <TableHead className="w-[12%] @max-md:w-[12%]">move</TableHead>
+            <TableHead className="w-[11%] @max-md:w-[13%] text-right">depth</TableHead>
+            <TableHead className="w-[15%] @max-md:w-[17%] text-right">rate</TableHead>
+            <TableHead className="w-[16%] @max-md:w-[17%] text-right">value</TableHead>
+            <TableHead className="w-[19%] @max-md:w-[17%] text-right">
+              <NodesLabel of="tr" />
+            </TableHead>
+            <TableHead className="w-[19%] @max-md:w-[17%] text-right">
+              <NodesLabel of="qs" />
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -196,6 +201,26 @@ export function RootMovesTable({
   );
 }
 
+/** The header of a column of nodes, shorter where the table is narrow. */
+function NodesLabel({ of }: { of: string }) {
+  return (
+    <>
+      <span className="@max-md:hidden">nodes({of})</span>
+      <span className="@md:hidden">n({of})</span>
+    </>
+  );
+}
+
+/** A count of nodes, rounded where the table is narrow. */
+function NodeCount({ count }: { count: number }) {
+  return (
+    <>
+      <span className="@max-md:hidden">{count.toLocaleString()}</span>
+      <span className="@md:hidden">{formatCount(count)}</span>
+    </>
+  );
+}
+
 function CandidateCells({ row }: { row: Row }) {
   const m = row.move;
   return (
@@ -212,10 +237,10 @@ function CandidateCells({ row }: { row: Row }) {
         {formatMoveValue(m.value, m.upperBound)}
       </TableCell>
       <TableCell className="text-right">
-        {hasSplit(m) ? m.split.tree.toLocaleString() : "—"}
+        {hasSplit(m) ? <NodeCount count={m.split.tree} /> : "—"}
       </TableCell>
       <TableCell className="text-right">
-        {hasSplit(m) ? m.split.quiescence.toLocaleString() : "—"}
+        {hasSplit(m) ? <NodeCount count={m.split.quiescence} /> : "—"}
       </TableCell>
     </>
   );

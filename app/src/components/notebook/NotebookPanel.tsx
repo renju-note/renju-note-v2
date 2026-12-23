@@ -211,7 +211,7 @@ export function NotebookPanel({
         {top.moves.length > 0 && (
           <button
             type="button"
-            className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md pointer-coarse:py-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
             onClick={() => onSelectMoves(top.moves.slice(0, -1))}
           >
             <CornerLeftUp className="size-3" />
@@ -307,7 +307,7 @@ function FoldedVariation({
     <button
       type="button"
       style={style}
-      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md text-left text-sm text-muted-foreground tabular-nums outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md text-left pointer-coarse:py-1.5 text-sm text-muted-foreground tabular-nums outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       onClick={onSelect}
     >
       <GitBranch className="size-3.5 shrink-0" aria-label="Variation" />
@@ -374,7 +374,7 @@ function NotebookRow({
   return (
     <TraceCollapsible open={open} onOpenChange={onOpenChange}>
       <TraceCollapsibleTrigger
-        className="w-full"
+        className="w-full pointer-coarse:py-1.5"
         aria-current={current ? "step" : undefined}
         onClick={onSelect}
       >

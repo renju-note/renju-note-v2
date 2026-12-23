@@ -39,59 +39,61 @@ export function MateBar({
 }) {
   const paramsTooltip = showParams ? "Hide the parameters" : "Parameters";
   return (
-    <div className="flex items-center gap-1.5">
-      <Segmented
-        aria-label="Mode of the mate solver"
-        items={SOLVE_MODES.map((m) => ({ value: m.id, label: m.label }))}
-        value={mode}
-        onValueChange={onSelectMode}
-      />
-      <Segmented
-        aria-label="Attacker"
-        items={MATE_ATTACKERS.map((a) => ({
-          value: a.id,
-          label: a.label,
-          hint:
-            a.id === "auto"
-              ? "The attacker is the side to move"
-              : `${a.label} attacks`,
-        }))}
-        value={attacker}
-        onValueChange={onSelectAttacker}
-      />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={paramsTooltip}
-            aria-expanded={showParams}
-            // Purple while some parameter is off its default, open or not.
-            className={cn("ml-auto", paramsChanged && PURPLE_BUTTON_CLASS)}
-            onClick={() => onToggleParams(!showParams)}
-          >
-            <SlidersHorizontal />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{paramsTooltip}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          {/* A span keeps the tooltip while the button is disabled. */}
-          <span className="flex">
+    <div className="@container">
+      <div className="flex items-center gap-1.5 @max-[21rem]:gap-1 @max-[21rem]:[&_[role=radio]]:px-1">
+        <Segmented
+          aria-label="Mode of the mate solver"
+          items={SOLVE_MODES.map((m) => ({ value: m.id, label: m.label }))}
+          value={mode}
+          onValueChange={onSelectMode}
+        />
+        <Segmented
+          aria-label="Attacker"
+          items={MATE_ATTACKERS.map((a) => ({
+            value: a.id,
+            label: a.label,
+            hint:
+              a.id === "auto"
+                ? "The attacker is the side to move"
+                : `${a.label} attacks`,
+          }))}
+          value={attacker}
+          onValueChange={onSelectAttacker}
+        />
+        <Tooltip>
+          <TooltipTrigger asChild>
             <Button
               variant="outline"
               size="icon"
-              aria-label="Reset the parameters"
-              disabled={!paramsChanged}
-              onClick={onResetParams}
+              aria-label={paramsTooltip}
+              aria-expanded={showParams}
+              // Purple while some parameter is off its default, open or not.
+              className={cn("ml-auto", paramsChanged && PURPLE_BUTTON_CLASS)}
+              onClick={() => onToggleParams(!showParams)}
             >
-              <RotateCcw />
+              <SlidersHorizontal />
             </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>Reset the parameters</TooltipContent>
-      </Tooltip>
+          </TooltipTrigger>
+          <TooltipContent>{paramsTooltip}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {/* A span keeps the tooltip while the button is disabled. */}
+            <span className="flex">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Reset the parameters"
+                disabled={!paramsChanged}
+                onClick={onResetParams}
+              >
+                <RotateCcw />
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>Reset the parameters</TooltipContent>
+        </Tooltip>
+      </div>
     </div>
   );
 }

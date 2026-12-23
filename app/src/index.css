@@ -105,6 +105,17 @@
   }
 }
 
+/* iOS and iPadOS zoom the page into a focused field whose text is smaller
+   than 16px. Over the fields' own size classes, as it is in no layer; with the
+   copy that sets a comment's height, which must match its field. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  [data-slot="textarea-copy"] {
+    font-size: 1rem;
+  }
+}
+
 /* iOS and iPadOS (the only browsers with -webkit-touch-callout), installed
    on the Home Screen, upright: from iOS 26 the system blurs the top of the
    page just below the status bar, whether the page scrolls or not. Keep the

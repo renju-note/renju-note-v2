@@ -19,8 +19,8 @@ export function SearchStats({
 }) {
   const unit = (
     <>
-      <span className="sm:hidden">n</span>
-      <span className="max-sm:hidden">nodes</span>
+      <span className="md:hidden">n</span>
+      <span className="max-md:hidden">nodes</span>
     </>
   );
   return (
