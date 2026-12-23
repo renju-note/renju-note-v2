@@ -29,12 +29,13 @@ import {
 import {
   percent,
   pointToNotation,
+  resultText,
   type DatabaseGameRowDto,
   type DatabaseInfoDto,
   type DatabasePlayerStatsDto,
+  type DatabaseScoreDto,
   type DatabaseSearchDto,
   type DatabaseSuggestionDto,
-  type GameResultDto,
   type PlayerDto,
   type PointDto,
 } from "@/engine/types";
@@ -87,19 +88,6 @@ export interface DatabasePanelProps {
   menu?: ReactNode;
 }
 
-export function resultText(r: GameResultDto): string {
-  switch (r) {
-    case "black":
-      return "1–0";
-    case "white":
-      return "0–1";
-    case "draw":
-      return "½–½";
-    default:
-      return "?";
-  }
-}
-
 /** The Database tab: the games of a RIF file the user opens that meet the
  * players and events of its search box and the conditions under it, the
  * moves played next in the board's position, and the players of the games
@@ -147,29 +135,32 @@ function Results(props: DatabasePanelProps) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 transition-opacity",
+        "@container flex flex-col gap-3 transition-opacity",
         props.searching && "opacity-60",
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-3 pl-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 px-2 text-sm">
         <span className="font-medium">{r.total.toLocaleString()} games</span>
-        {decided > 0 &&
-          (
-            [
-              ["black", "Black wins", r.blackWins],
-              ["draw", "Draws", r.draws],
-              ["white", "White wins", r.whiteWins],
-            ] as const
-          ).map(([color, label, n]) => (
-            <span
-              key={color}
-              className="flex items-center gap-1 text-muted-foreground tabular-nums"
-              title={label}
-            >
-              <Stone color={color} />
-              {percent(n, decided)}
-            </span>
-          ))}
+        {decided > 0 && (
+          <div className="ml-auto flex items-center gap-x-3">
+            {(
+              [
+                ["black", "Black wins", r.blackWins],
+                ["draw", "Draws", r.draws],
+                ["white", "White wins", r.whiteWins],
+              ] as const
+            ).map(([color, label, n]) => (
+              <span
+                key={color}
+                className="flex items-center gap-1 text-muted-foreground tabular-nums"
+                title={label}
+              >
+                <Stone color={color} />
+                {percent(n, decided)}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
       <Tabs
         value={props.view}
@@ -309,17 +300,44 @@ function shortName(name: string): string {
   return `${first}. ${name.slice(space + 1).trim()}`;
 }
 
-/** A player's name; in portrait, where the table is narrow, the first name
- * by its initial. */
-function PlayerName({ name }: { name: string }) {
+/** The width of a player's name: a longer one is cut short. */
+const NAME_CELL = "max-w-36 truncate @max-lg:max-w-20";
+
+/** A table with smaller text and closer columns where the panel is narrow. */
+const COMPACT_TABLE =
+  "@max-lg:text-xs @max-lg:[&_td]:px-1 @max-lg:[&_th]:px-1";
+
+/** A text, and a shorter one where the panel is narrow. */
+function Shortened({ text, short }: { text: string; short: string }) {
   return (
     <>
-      <span className="portrait:hidden">{name}</span>
-      <span className="hidden portrait:inline" title={name}>
-        {shortName(name)}
-      </span>
+      <span className="@max-lg:hidden">{text}</span>
+      <span className="hidden @max-lg:inline">{short}</span>
     </>
   );
+}
+
+/** A player's name; where the panel is narrow, the first name by its
+ * initial. */
+function PlayerCell({ name }: { name: string }) {
+  return (
+    <TableCell className={NAME_CELL} title={name}>
+      <Shortened text={name} short={shortName(name)} />
+    </TableCell>
+  );
+}
+
+/** "2026-12-24" as "26-12-24"; a year alone stays as it is. */
+function shortDate(date: string): string {
+  return date.replace(/^\d\d(?=\d\d-)/, "");
+}
+
+/** A player's results with one colour: the share of the points, a draw
+ * being half a win, and the wins, draws and losses. */
+function scoreText({ wins, draws, losses }: DatabaseScoreDto): string {
+  const decided = wins + draws + losses;
+  if (decided === 0) return "–";
+  return `${percent(wins + draws / 2, decided)} (${wins}-${draws}-${losses})`;
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
@@ -330,7 +348,8 @@ function NextMoves(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
   const moves = props.result.nextMoves;
   return (
     <div className="rounded-md border">
-      <Table>
+      {/* Every column as wide, whatever is in it. */}
+      <Table className="table-fixed">
         <TableHeader>
           <TableRow>
             <TableHead>Next</TableHead>
@@ -397,46 +416,41 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="rounded-md border">
-        <Table>
+        <Table className={COMPACT_TABLE}>
           <TableHeader>
             <TableRow>
+              {/* The narrow column of the abbreviations has no name to see. */}
+              <TableHead className="w-0">
+                <span className="sr-only">Country</span>
+              </TableHead>
               <TableHead>Player</TableHead>
               <TableHead className="text-right">Games</TableHead>
-              <TableHead className="text-right">Win</TableHead>
-              <TableHead className="text-right">Draw</TableHead>
-              <TableHead className="text-right">Loss</TableHead>
+              <TableHead>Black</TableHead>
+              <TableHead>White</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {r.players.map((p) => {
-              const decided = p.wins + p.draws + p.losses;
               const added = tagged(props, p);
               return (
                 <TableRow
                   key={p.id}
                   className={cn(!added && "cursor-pointer")}
-                  title={`${p.name}${p.country ? ` (${p.country})` : ""} · Black ${p.blackGames.toLocaleString()} · White ${(p.games - p.blackGames).toLocaleString()}`}
+                  title={`${p.name}${p.country ? ` (${p.country})` : ""} · Black ${p.black.games.toLocaleString()} · White ${p.white.games.toLocaleString()}`}
                   onClick={() => addPlayer(p)}
                 >
-                  <TableCell className="max-w-48 truncate">
-                    <PlayerName name={p.name} />
-                    {p.country && (
-                      <span className="ml-1.5 text-xs text-muted-foreground">
-                        {p.country}
-                      </span>
-                    )}
+                  <TableCell className="text-xs text-muted-foreground">
+                    {p.country}
                   </TableCell>
+                  <PlayerCell name={p.name} />
                   <TableCell className="text-right tabular-nums">
                     {p.games.toLocaleString()}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {percent(p.wins, decided)}
+                  <TableCell className="tabular-nums @max-lg:tracking-tight">
+                    {scoreText(p.black)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {percent(p.draws, decided)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {percent(p.losses, decided)}
+                  <TableCell className="tabular-nums @max-lg:tracking-tight">
+                    {scoreText(p.white)}
                   </TableCell>
                 </TableRow>
               );
@@ -460,11 +474,10 @@ function Players(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
 
 function Games(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
   const r = props.result;
-  const withNext = props.filters.usePosition;
   return (
     <div className="flex flex-col gap-2">
       <div className="rounded-md border">
-        <Table>
+        <Table className={COMPACT_TABLE}>
           <TableHeader>
             <TableRow>
               <TableHead>Date</TableHead>
@@ -472,7 +485,6 @@ function Games(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
               <TableHead className="text-center">Result</TableHead>
               <TableHead>White</TableHead>
               <TableHead className="text-right">Moves</TableHead>
-              {withNext && <TableHead>Next</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -487,23 +499,16 @@ function Games(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                 onClick={() => props.onLoadGame(g)}
               >
                 <TableCell className="tabular-nums text-muted-foreground">
-                  {g.date}
+                  <Shortened text={g.date} short={shortDate(g.date)} />
                 </TableCell>
-                <TableCell className="max-w-36 truncate">
-                  <PlayerName name={g.black} />
-                </TableCell>
+                <PlayerCell name={g.black} />
                 <TableCell className="text-center tabular-nums">
                   {resultText(g.result)}
                 </TableCell>
-                <TableCell className="max-w-36 truncate">
-                  <PlayerName name={g.white} />
-                </TableCell>
+                <PlayerCell name={g.white} />
                 <TableCell className="text-right tabular-nums">
                   {g.moves}
                 </TableCell>
-                {withNext && (
-                  <TableCell>{g.next ? pointToNotation(g.next) : "–"}</TableCell>
-                )}
               </TableRow>
             ))}
           </TableBody>

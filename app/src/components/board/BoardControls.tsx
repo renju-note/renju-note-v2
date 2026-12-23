@@ -1,6 +1,5 @@
 import {
   Ban,
-  BookOpen,
   Camera,
   ChartPie,
   ChevronLeft,
@@ -14,9 +13,11 @@ import {
   Film,
   Gauge,
   GitBranch,
+  GitBranchPlus,
   Hash,
   PanelLeft,
   PanelRight,
+  Replace,
   Eraser,
   type LucideIcon,
   Play,
@@ -147,12 +148,18 @@ export interface DatabaseControls {
   showMarks: boolean;
   onToggleMarks: () => void;
   /** A game found, shown on the board in place of the game's position:
-   * its line takes the toolbar's upper row, and Open alone the lower. */
+   * its line takes the toolbar's upper row, and Replace and Add as
+   * variant alone the lower. */
   preview: { label: string; result: string; moves: number } | null;
   /** Lets the game shown go, back to the board's own. */
   onClosePreview: () => void;
-  /** Puts the game shown in the board's moves. */
-  onOpenPreview: () => void;
+  /** Whether Replace is the main button rather than Add as variant: the
+   * notebook has no game info of its own. */
+  replaceFirst: boolean;
+  /** Puts the game shown in place of the notebook's. */
+  onReplaceWithPreview: () => void;
+  /** Adds the game shown to the notebook's moves as a variation. */
+  onAddPreview: () => void;
 }
 
 /** In the Notebook tab, in Start's place: buttons to the other tabs, the
@@ -298,7 +305,8 @@ export function BoardControls({
   onSaveAnimation,
   onPasteMoves,
 }: BoardControlsProps) {
-  /** A game found is shown on the board: the toolbar is its line and Open. */
+  /** A game found is shown on the board: the toolbar is its line and what
+   * to do with it. */
   const preview = database?.preview ?? null;
   const locked = preview !== null;
   const lockClass = locked ? "invisible" : undefined;
@@ -610,15 +618,37 @@ export function BoardControls({
             </Tooltip>
           </div>
         ) : database?.preview ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button className="w-28 max-sm:w-24" onClick={database.onOpenPreview}>
-                <BookOpen />
-                Open
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Put this game on the board</TooltipContent>
-          </Tooltip>
+          /* The gap between the two aligns with the board center. */
+          <div className="grid grid-cols-2 gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={database.replaceFirst ? "default" : "outline"}
+                  onClick={database.onReplaceWithPreview}
+                >
+                  <Replace />
+                  Replace
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Open this game in place of the notebook&apos;s
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={database.replaceFirst ? "outline" : "default"}
+                  onClick={database.onAddPreview}
+                >
+                  <GitBranchPlus />
+                  Add as variant
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Add this game to the notebook from where it leaves its moves
+              </TooltipContent>
+            </Tooltip>
+          </div>
         ) : database !== null ? (
           <Tooltip>
             <TooltipTrigger asChild>

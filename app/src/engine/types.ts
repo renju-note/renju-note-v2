@@ -1111,7 +1111,15 @@ export interface DatabasePlayerStatsDto {
   country: string;
   games: number;
   /** The games played with Black. */
-  blackGames: number;
+  black: DatabaseScoreDto;
+  /** The games played with White. */
+  white: DatabaseScoreDto;
+}
+
+/** A player's results with one colour. The games whose result is unknown are
+ * in `games` only. */
+export interface DatabaseScoreDto {
+  games: number;
   wins: number;
   draws: number;
   losses: number;
@@ -1136,6 +1144,20 @@ export interface DatabaseGameDto {
   blackTime: number | null;
   whiteTime: number | null;
   info: string;
+}
+
+/** A game's result as records have it. */
+export function resultText(r: GameResultDto): string {
+  switch (r) {
+    case "black":
+      return "1–0";
+    case "white":
+      return "0–1";
+    case "draw":
+      return "½–½";
+    default:
+      return "?";
+  }
 }
 
 /** The share of `part` in `total`, as a whole percentage. */

@@ -14,6 +14,7 @@ import {
   type NotebookGame,
 } from "@/lib/notebook";
 import {
+  withGameAsVariation,
   withMainLine,
   withMovesBack,
   withPlayed,
@@ -99,6 +100,23 @@ export function useNotebook() {
     },
     [change],
   );
+  /** Adds a game as a variation: see `withGameAsVariation`, whose `at` and
+   * `added` it gives. */
+  const addGame = useCallback(
+    (moves: PointDto[], game: NotebookGame) => {
+      const { data: next, at, added } = withGameAsVariation(
+        dataRef.current,
+        moves,
+        game,
+      );
+      if (added) {
+        change(() => next);
+        setWritten(true);
+      }
+      return { at, added };
+    },
+    [change],
+  );
   const setMainLine = useCallback(
     (line: PointDto[]) => {
       change((d) => withMainLine(d, line));
@@ -161,6 +179,7 @@ export function useNotebook() {
     setGame,
     addPlayed,
     addVariation,
+    addGame,
     setMainLine,
     deleteMoves,
     addAnalysis,

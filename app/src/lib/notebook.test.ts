@@ -6,6 +6,7 @@ import {
   blackEvaluation,
   blackWinRate,
   latestAnalysis,
+  gameInfoIsEmpty,
   looksLikeNotebook,
   mateLines,
   notebookFileName,
@@ -85,6 +86,13 @@ describe("the file", () => {
     expect(notebookFileName("C:\\a\\my.game.txt")).toBe("my.game.renju.json");
     expect(notebookFileName("/a.b/game")).toBe("game.renju.json");
   });
+});
+
+it("tells whether any game info is set", () => {
+  expect(gameInfoIsEmpty({})).toBe(true);
+  expect(gameInfoIsEmpty({ black: undefined, result: "unknown" })).toBe(true);
+  expect(gameInfoIsEmpty({ result: "draw" })).toBe(false);
+  expect(gameInfoIsEmpty({ white: { name: "W" } })).toBe(false);
 });
 
 describe("engine results", () => {
