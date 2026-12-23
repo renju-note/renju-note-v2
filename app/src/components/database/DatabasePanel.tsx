@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  ExternalLink,
   FolderOpen,
   Grid3x3,
   LoaderCircle,
@@ -88,6 +89,9 @@ export interface DatabasePanelProps {
   menu?: ReactNode;
 }
 
+/** Where RenjuNet offers its database of games as a RIF file. */
+const RENJUNET_GAMES_URL = "https://www.renju.net/game/";
+
 /** The Database tab: the games of a RIF file the user opens that meet the
  * players and events of its search box and the conditions under it, the
  * moves played next in the board's position, and the players of the games
@@ -97,7 +101,7 @@ export function DatabasePanel(props: DatabasePanelProps) {
   const { info } = props;
   if (info === null) {
     return (
-      <div className="flex flex-col items-start">
+      <div className="flex flex-col items-start gap-3">
         <Button size="sm" onClick={props.onOpen} disabled={props.opening}>
           {props.opening ? (
             <LoaderCircle className="animate-spin" />
@@ -106,6 +110,19 @@ export function DatabasePanel(props: DatabasePanelProps) {
           )}
           {props.opening ? "Reading…" : "Open RIF file"}
         </Button>
+        <p className="text-sm text-muted-foreground">
+          No RIF file yet? Download RenjuNet&apos;s games database from{" "}
+          <a
+            href={RENJUNET_GAMES_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-foreground underline underline-offset-4 hover:no-underline"
+          >
+            renju.net/game
+            <ExternalLink aria-hidden="true" className="size-3.5" />
+          </a>{" "}
+          (XML.GZ or XML) and open it here.
+        </p>
       </div>
     );
   }
