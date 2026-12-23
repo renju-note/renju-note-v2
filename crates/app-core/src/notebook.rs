@@ -1,5 +1,5 @@
-//! The notebook file: a game with its metadata and, by position, the
-//! user's comment, the engines' results and the mates found. JSON, described
+//! The notebook file: a game with its metadata, its variations and, by
+//! position, the user's comment, the engines' results and the mates found. JSON, described
 //! by `app/public/schemas/notebook-v1.schema.json`, which a test here
 //! generates from these types (their doc comments are its descriptions).
 //!
@@ -11,7 +11,7 @@
 //! Anything else (another meaning, a new value of an enum, a new required
 //! property) takes a new [`VERSION`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use quintet::board::Point;
 #[cfg(test)]
@@ -72,8 +72,8 @@ impl JsonSchema for Coord {
     }
 }
 
-/// A Renju Note notebook: a game with its metadata and, by position,
-/// comments, engine results and mates. Properties that are not described
+/// A Renju Note notebook: a game with its metadata, its variations and, by
+/// position, comments, engine results and mates. Properties that are not described
 /// here are allowed, and kept by the app.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(JsonSchema))]
@@ -94,8 +94,14 @@ pub struct Notebook {
     pub game: GameInfo,
     /// The game's moves from the empty board, Black first.
     pub moves: Vec<Coord>,
-    /// The positions that have a comment, an engine result or a mate, those
-    /// off the game's moves included.
+    /// The variations: lines that leave the game's moves, or go on after
+    /// their end. Each is every move from the empty board, Black first. The
+    /// lines make a tree with the game's moves; of the moves that follow a
+    /// position, the one whose line comes first is the first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variations: Vec<Vec<Coord>>,
+    /// The positions that have a comment, an engine result or a mate. The
+    /// moves of one on none of the lines are a variation.
     #[serde(default)]
     pub positions: Vec<Position>,
     #[serde(flatten)]
@@ -452,6 +458,9 @@ impl Notebook {
     /// figures in range.
     fn validate(&self) -> Result<(), String> {
         Game::from_moves(&points(&self.moves)).map_err(|e| format!("moves: {e}"))?;
+        for (i, line) in self.variations.iter().enumerate() {
+            Game::from_moves(&points(line)).map_err(|e| format!("variations[{i}]: {e}"))?;
+        }
         for (i, position) in self.positions.iter().enumerate() {
             position
                 .validate()
@@ -461,7 +470,8 @@ impl Notebook {
     }
 
     /// Merges the entries of the same position, engine or mate, and drops
-    /// the positions nothing is known about.
+    /// the positions nothing is known about. Every position left is on one of
+    /// the lines, and no variation is only the start of another line.
     fn normalize(&mut self) {
         let mut merged: Vec<Position> = Vec::new();
         let mut index: HashMap<Vec<Coord>, usize> = HashMap::new();
@@ -479,6 +489,21 @@ impl Notebook {
         }
         merged.retain(|p| !p.is_empty());
         self.positions = merged;
+
+        let mut lines = std::mem::take(&mut self.variations);
+        lines.extend(self.positions.iter().map(|p| p.moves.clone()));
+        // The positions a line goes on from: a line that is one of them is
+        // only the start of another.
+        let mut passed: HashSet<&[Coord]> = HashSet::new();
+        for line in lines.iter().chain([&self.moves]) {
+            passed.extend((0..line.len()).map(|n| &line[..n]));
+        }
+        let mut seen: HashSet<&[Coord]> = HashSet::from([&self.moves[..]]);
+        self.variations = lines
+            .iter()
+            .filter(|line| !passed.contains(&line[..]) && seen.insert(line))
+            .cloned()
+            .collect();
     }
 }
 

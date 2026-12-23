@@ -89,12 +89,21 @@ import {
   EMPTY_NOTEBOOK,
   looksLikeNotebook,
   notebookFileName,
+  notebookOf,
   openNotebook,
+  parsePoint,
   toNotebook,
   withGame,
   type NotebookAnalysis,
   type NotebookData,
 } from "@/lib/notebook";
+import {
+  hasMoves,
+  lineThrough,
+  nextMoves,
+  startsWithMoves,
+  variationMarks,
+} from "@/lib/variations";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { TABS, type TabId } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
@@ -209,10 +218,13 @@ export function App() {
   );
   const [analyses, setAnalyses] = useState<AnalysisState[]>([]);
   const notebook = useNotebook();
-  const { addAnalysis, open: openInNotebook } = notebook;
+  const { addAnalysis, addPlayed, open: openInNotebook } = notebook;
+  const notebookRef = notebook.dataRef;
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [showNumbers, setShowNumbers] = useState(true);
   const [showForbiddens, setShowForbiddens] = useState(true);
+  /** On the Notebook tab, the moves that follow the board's position. */
+  const [showVariations, setShowVariations] = useState(true);
   const [boardColor, setBoardColor] = useState<BoardColor>("kaya");
   const [boardSide, setBoardSide] = useState<BoardSide>("left");
   const [status, setStatus] = useState("");
@@ -337,6 +349,29 @@ export function App() {
     }
   }, [stopSearch]);
 
+  /** Shows the game after a move played: the move is in the notebook, and
+   * the board on the line that goes through it, whose later moves the arrows
+   * go on to. */
+  const showPlayed = useCallback(
+    (next: GameSnapshotDto) => {
+      addPlayed(next.moves);
+      const allMoves = lineThrough(
+        notebookRef.current,
+        next.moves,
+        gameRef.current.allMoves,
+      );
+      const shown = {
+        ...next,
+        allMoves,
+        canRedo: allMoves.length > next.moves.length,
+      };
+      gameRef.current = shown;
+      setGame(shown);
+      setStatus("");
+    },
+    [addPlayed, notebookRef],
+  );
+
   const applyPlayMove = useCallback(
     async (p: PointDto) => {
       // Mark the move in flight before the stop yields: stopping clears
@@ -349,9 +384,7 @@ export function App() {
       try {
         const next = await client.playMove(gameRef.current.moves, p.x, p.y);
         if (searchSeqRef.current === seq) {
-          gameRef.current = next;
-          setGame(next);
-          setStatus("");
+          showPlayed(next);
         }
       } catch (err) {
         if (searchSeqRef.current === seq) {
@@ -363,21 +396,18 @@ export function App() {
         }
       }
     },
-    [client, stopSearch],
+    [client, showPlayed, stopSearch],
   );
 
-  const navigateToPly = useCallback(
-    async (targetPly: number) => {
+  /** Shows the position after `ply` moves of `line`. */
+  const navigateTo = useCallback(
+    async (line: PointDto[], ply: number) => {
       stopAutoPlay();
       await stopSearch();
-      const clamped = Math.max(
-        0,
-        Math.min(gameRef.current.allMoves.length, targetPly),
-      );
       try {
         const next = await client.gameSnapshot(
-          gameRef.current.allMoves,
-          clamped,
+          line,
+          Math.max(0, Math.min(line.length, ply)),
         );
         gameRef.current = next;
         setGame(next);
@@ -389,11 +419,23 @@ export function App() {
     [client, stopAutoPlay, stopSearch],
   );
 
+  /** Shows the position after `moves`, on the board's line if it goes
+   * through it. */
+  const showMoves = useCallback(
+    (moves: PointDto[]) =>
+      navigateTo(
+        lineThrough(notebookRef.current, moves, gameRef.current.allMoves),
+        moves.length,
+      ),
+    [navigateTo, notebookRef],
+  );
+
   const handleReport = useCallback(
     (seq: number, report: EngineReportDto) => {
       const currentThinking = thinkingRef.current;
       if (!currentThinking || currentThinking.seq !== seq) return;
-      const { ply, engine, moves } = currentThinking;
+      const { engine, moves } = currentThinking;
+      const key = movesKey(moves);
 
       if (report.kind === "failed") {
         setAnalyses((prev) => prev.filter((a) => a.engine !== engine));
@@ -427,7 +469,7 @@ export function App() {
 
       setAnalyses((prev) =>
         prev.map((a) => {
-          if (a.engine !== engine || a.ply !== ply) return a;
+          if (a.engine !== engine || a.movesKey !== key) return a;
           switch (report.kind) {
             case "root":
               return {
@@ -461,7 +503,7 @@ export function App() {
       if (report.kind === "done") {
         if (
           currentThinking.autoPlay &&
-          ply === gameRef.current.ply &&
+          key === movesKey(gameRef.current.moves) &&
           !currentThinking.holdMove
         ) {
           const best = report.result.best;
@@ -473,11 +515,9 @@ export function App() {
                 .playMove(moves, best.x, best.y)
                 .then((next) => {
                   if (searchSeqRef.current !== seq) return;
-                  gameRef.current = next;
                   inFlightMoveRef.current = false;
-                  setGame(next);
+                  showPlayed(next);
                   showThinking(null);
-                  setStatus("");
                 })
                 .catch((err) => {
                   if (searchSeqRef.current !== seq) return;
@@ -506,7 +546,7 @@ export function App() {
         showThinking(null);
       }
     },
-    [addAnalysis, client, showThinking],
+    [addAnalysis, client, showPlayed, showThinking],
   );
 
   /** Shows `thinking` and starts its job with `start`: a job that cannot
@@ -559,7 +599,7 @@ export function App() {
       setAnalyses((prev) => [
         ...prev.filter((a) => a.engine !== name),
         {
-          ply: g.ply,
+          movesKey: movesKey(g.moves),
           turn: g.turn,
           engine: name,
           multipv: multipvOn(player.params),
@@ -647,7 +687,8 @@ export function App() {
       const g = gameRef.current;
       if ((kind === "first" || kind === "undo") && !g.canUndo) return false;
       if ((kind === "redo" || kind === "last") && !g.canRedo) return false;
-      void navigateToPly(
+      void navigateTo(
+        g.allMoves,
         kind === "first"
           ? 0
           : kind === "undo"
@@ -658,7 +699,26 @@ export function App() {
       );
       return true;
     },
-    [mate.navigate, navigateToPly],
+    [mate.navigate, navigateTo],
+  );
+
+  /** Shows the move played instead of the board's last, the one `step` after
+   * it in the tree: false when there is none, or the board's moves are not
+   * the game's own. */
+  const navigateSibling = useCallback(
+    (step: 1 | -1): boolean => {
+      const { moves } = gameRef.current;
+      if (mate.mode || mate.editing || moves.length === 0) return false;
+      const before = moves.slice(0, -1);
+      const siblings = nextMoves(notebookRef.current, before);
+      const last = movesKey(moves.slice(-1));
+      const at = siblings.findIndex((p) => movesKey([p]) === last);
+      const target = siblings[at + step];
+      if (at < 0 || !target) return false;
+      void showMoves([...before, target]);
+      return true;
+    },
+    [mate.editing, mate.mode, notebookRef, showMoves],
   );
 
   /** Loads a game, shown at `ply` (else its end). */
@@ -673,7 +733,7 @@ export function App() {
         gameRef.current = next;
         setGame(next);
         openInNotebook(
-          { moves: next.allMoves, data: rec.data ?? EMPTY_NOTEBOOK },
+          rec.data ?? notebookOf(next.allMoves),
           file,
         );
         setAnalyses([]);
@@ -704,9 +764,13 @@ export function App() {
     ): Promise<GameSnapshotDto | "pick" | null> => {
       loadingFileRef.current = null;
       if (looksLikeNotebook(text)) {
-        const { moves, data } = openNotebook(await client.parseNotebook(text));
+        const data = openNotebook(await client.parseNotebook(text));
         loadingFileRef.current = path === null ? null : { path, notebook: true };
-        return loadRecord({ label: path ?? "notebook", moves, data });
+        return loadRecord({
+          label: path ?? "notebook",
+          moves: data.moves.map(parsePoint),
+          data,
+        });
       }
       const parsed = await client.parseRecords(text);
       if (parsed.length > 0 || text.trim() === "") {
@@ -741,7 +805,7 @@ export function App() {
   /** Whether another game may take the notebook's place: asked when it has
    * unsaved changes. */
   const mayDiscard = async (): Promise<boolean> => {
-    if (!notebook.asksBeforeLeaving(mate.ownGame().moves)) return true;
+    if (!notebook.asksBeforeLeaving) return true;
     return new Promise((resolve) =>
       setAnswerDiscard({
         answer: (discard) => {
@@ -753,13 +817,12 @@ export function App() {
   };
 
   // The browser asks before the page goes with unsaved changes.
-  const asksBeforeLeavingRef = useRef<() => boolean>(() => false);
-  asksBeforeLeavingRef.current = () =>
-    notebook.asksBeforeLeaving(mate.ownGame().moves);
+  const asksBeforeLeavingRef = useRef(false);
+  asksBeforeLeavingRef.current = notebook.asksBeforeLeaving;
   useEffect(() => {
     if (client.isNative) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (asksBeforeLeavingRef.current()) e.preventDefault();
+      if (asksBeforeLeavingRef.current) e.preventDefault();
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
@@ -849,7 +912,7 @@ export function App() {
       }
       const name = engineDisplayName(players[sideIdx]);
       const existing = analyses.find(
-        (a) => a.engine === name && a.ply === game.ply,
+        (a) => a.engine === name && a.movesKey === movesKey(game.moves),
       );
       const best = existing?.done?.result.best;
       if (best) {
@@ -888,6 +951,21 @@ export function App() {
         if (e.key === "Escape") closeDatabasePreview();
         return;
       }
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        // A menu or a dialog has its own use for them.
+        const taken =
+          e.defaultPrevented ||
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          (e.target as HTMLElement | null)?.closest?.(
+            "[role=menu],[role=dialog],[role=alertdialog]",
+          );
+        if (!taken && navigateSibling(e.key === "ArrowUp" ? -1 : 1)) {
+          e.preventDefault();
+        }
+        return;
+      }
       const kind: NavKind | null =
         e.key === "ArrowLeft"
           ? "undo"
@@ -902,14 +980,14 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate, closeDatabasePreview]);
-
-  const currentAnalysis = useMemo(
-    () => [...analyses].reverse().find((a) => a.ply === game.ply),
-    [analyses, game.ply],
-  );
+  }, [navigate, navigateSibling, closeDatabasePreview]);
 
   const currentKey = movesKey(game.moves);
+  const currentAnalysis = useMemo(
+    () => [...analyses].reverse().find((a) => a.movesKey === currentKey),
+    [analyses, currentKey],
+  );
+
   const database = useDatabase(
     client,
     game.moves,
@@ -950,16 +1028,43 @@ export function App() {
       ),
     [shownOverlay, currentAnalysis, mate.shownRun, game.turn, game.fourBlock],
   );
+  /** On the Notebook tab, the notebook's moves from the board's position. */
+  const variationMarkList = useMemo(
+    () =>
+      tab === "notebook" && showVariations
+        ? variationMarks(notebook.data, game.moves, game.allMoves)
+        : [],
+    [tab, showVariations, notebook.data, game.moves, game.allMoves],
+  );
   /** The line on the board: in Mate mode the rest of the mate line, in the
-   * Database tab the moves played next as marks, else the overlay's. */
+   * Database tab the moves played next as marks, else the overlay's, the
+   * notebook's moves over its marks. */
   const { line, marks, lineFirst } = useMemo(
     () =>
       mate.rest !== null
         ? { line: mate.rest, marks: [], lineFirst: game.turn }
         : tab === "database"
           ? { line: [], marks: databaseMarkList, lineFirst: game.turn }
-          : overlayContent,
-    [mate.rest, game.turn, overlayContent, databaseMarkList, tab],
+          : {
+              ...overlayContent,
+              marks: [
+                ...overlayContent.marks.filter(
+                  (m) =>
+                    !variationMarkList.some(
+                      (v) => movesKey([v.point]) === movesKey([m.point]),
+                    ),
+                ),
+                ...variationMarkList,
+              ],
+            },
+    [
+      mate.rest,
+      game.turn,
+      overlayContent,
+      databaseMarkList,
+      variationMarkList,
+      tab,
+    ],
   );
 
   /** Moving to the Mate or Database tab stops the engine: it keeps running
@@ -991,10 +1096,11 @@ export function App() {
     const player = players[sideIndex(game.turn)];
     if (player.manual) return null;
     const name = engineDisplayName(player);
-    const a = analyses.find((x) => x.engine === name && x.ply === game.ply);
+    const a = analyses.find(
+      (x) => x.engine === name && x.movesKey === currentKey,
+    );
     return a?.done?.result.best ?? a?.iterations.at(-1)?.result.best ?? null;
-  }, [analyses, autoPlaying, game, players]);
-
+  }, [analyses, autoPlaying, currentKey, game, players]);
 
   const humanToMove =
     game.outcome === null &&
@@ -1035,7 +1141,7 @@ export function App() {
         {
           label: g.label,
           moves: g.moves,
-          data: withGame(EMPTY_NOTEBOOK, databaseGameInfo(g)),
+          data: withGame(notebookOf(g.moves), databaseGameInfo(g)),
         },
         g.ply,
       );
@@ -1058,7 +1164,7 @@ export function App() {
     setAnalyses([]);
     mate.forgetGame();
     setStatus("");
-    openInNotebook({ moves: [], data: EMPTY_NOTEBOOK }, null);
+    openInNotebook(EMPTY_NOTEBOOK, null);
   };
 
   /** Reset: back to the notebook as recorded in the game's file. */
@@ -1066,7 +1172,11 @@ export function App() {
     const { file, saved } = notebook;
     if (file === null) return;
     loadingFileRef.current = file;
-    void loadRecord({ label: file.path, ...saved });
+    void loadRecord({
+      label: file.path,
+      moves: saved.moves.map(parsePoint),
+      data: saved,
+    });
   };
 
   /** Open: the system's open dialog, or the browser's file picker. */
@@ -1084,20 +1194,15 @@ export function App() {
     }
   };
 
-  /** Save: the notebook with every move of the game, to its file, or where
+  /** Save: the notebook, to its file, or where
    * the system's save dialog says for a game of no notebook file; off the
    * desktop app, a download. */
   const handleSaveFile = async () => {
-    const content = {
-      moves: mate.ownGame().moves,
-      data: notebook.dataRef.current,
-    };
+    const content = notebookRef.current;
     const file = notebook.file;
     const name = notebookFileName(file?.path ?? null);
     try {
-      const text = await client.formatNotebook(
-        toNotebook(content.moves, content.data),
-      );
+      const text = await client.formatNotebook(toNotebook(content));
       let saved: string | null;
       if (client.saveGameFile && client.saveFile) {
         if (file?.notebook) {
@@ -1197,9 +1302,67 @@ export function App() {
 
   /** Shows a mate kept for a position of the game in the Mate tab. */
   const showMate = async (line: MateLine) => {
-    await navigateToPly(line.baseMoves.length);
+    await showMoves(line.baseMoves);
     mate.recall(line);
     changeTab("mate");
+  };
+
+  /** The variations have changed: the board's line goes on as the tree does
+   * now, the position staying. */
+  const refreshLine = () => {
+    const { moves, allMoves } = gameRef.current;
+    const line = lineThrough(
+      notebookRef.current,
+      hasMoves(notebookRef.current, allMoves) ? allMoves : moves,
+    );
+    const next = {
+      ...gameRef.current,
+      allMoves: line,
+      canRedo: line.length > moves.length,
+    };
+    gameRef.current = next;
+    setGame(next);
+  };
+
+  /** Adds `line`, an engine's or a mate's after the position of `moves`, as
+   * a variation. */
+  const handleAddVariation = async (moves: PointDto[], line: PointDto[]) => {
+    const all = [...moves, ...line];
+    try {
+      // An engine's line may break the rules.
+      await client.gameSnapshot(all, all.length);
+      notebook.addVariation(all);
+      refreshLine();
+      toast.success("Added the variation");
+    } catch (err) {
+      toast.error("Could not add the variation", {
+        description: errorText(err),
+      });
+    }
+  };
+
+  /** Makes the line through the position of `moves` the game's moves. */
+  const handleSetMainLine = (moves: PointDto[]) =>
+    notebook.setMainLine(
+      lineThrough(notebookRef.current, moves, gameRef.current.allMoves),
+    );
+
+  /** Deletes the last of `moves` and what follows it. The board, if it is
+   * past them, goes back to the position before them. */
+  const handleDeleteMoves = (moves: PointDto[]) => {
+    const shown = gameRef.current.moves;
+    const inside = startsWithMoves(shown, moves);
+    // A search there would note its results on a position that is gone.
+    if (inside) {
+      stopAutoPlay();
+      void stopSearch();
+    }
+    notebook.deleteMoves(moves, () => {
+      if (inside) void showMoves(shown);
+      else refreshLine();
+    });
+    if (inside) void showMoves(moves.slice(0, -1));
+    else refreshLine();
   };
 
   /** The engine's time control, at the top of the Engine tab. */
@@ -1330,6 +1493,7 @@ export function App() {
                   mateLine={mate.mode ? { onClear: mate.clearLine } : null}
                   showNumbers={showNumbers}
                   showForbiddens={showForbiddens}
+                  showVariations={showVariations}
                   boardColor={boardColor}
                   layout={
                     portrait
@@ -1393,6 +1557,7 @@ export function App() {
                   onLast={() => navigate("last")}
                   onToggleNumbers={() => setShowNumbers((v) => !v)}
                   onToggleForbiddens={() => setShowForbiddens((v) => !v)}
+                  onToggleVariations={() => setShowVariations((v) => !v)}
                   onSelectBoardColor={setBoardColor}
                   onStartAuto={() => setEnginePlays([true, true])}
                   onStopAuto={stopAutoPlay}
@@ -1431,16 +1596,21 @@ export function App() {
 
                 <TabsContent value="notebook" className="min-h-0 overflow-y-auto">
                   <NotebookPanel
-                    allMoves={game.allMoves}
-                    ply={game.ply}
+                    moves={game.moves}
+                    line={game.allMoves}
                     data={notebook.data}
                     onChangeGame={notebook.setGame}
                     onChangeComment={notebook.setComment}
                     onShowMate={(line) => void showMate(line)}
-                    onSelectPly={(p) => void navigateToPly(p)}
+                    onSelectMoves={(moves) => void showMoves(moves)}
+                    onSetMainLine={handleSetMainLine}
+                    onDeleteMoves={handleDeleteMoves}
+                    onAddVariation={(moves, line) =>
+                      void handleAddVariation(moves, line)
+                    }
                     file={notebook.file?.path ?? null}
-                    changed={notebook.isChanged(game.allMoves)}
-                    canSave={notebook.canSave(game.allMoves)}
+                    changed={notebook.changed}
+                    canSave={notebook.canSave}
                     onClose={handleClose}
                     onReset={handleReset}
                     onOpenFile={() => void handleOpenFile()}

@@ -687,16 +687,6 @@ export function useMate({
     [setExtraStones],
   );
 
-  /** The game's own moves and place, whatever the Mate tab has on the board
-   * in their place. */
-  const ownGame = useCallback((): SavedBoard => {
-    // Mate mode may have been entered with the stones added on the board.
-    const saved = editReturnRef.current ?? modeReturnRef.current;
-    return (
-      saved ?? { moves: gameRef.current.allMoves, ply: gameRef.current.ply }
-    );
-  }, [gameRef]);
-
   /** A game loaded or reset takes the board's place: Mate mode ends without giving the board back, and the stones added are
    * put on the new position while in the Mate tab. */
   const forgetGame = useCallback(() => {
@@ -742,7 +732,6 @@ export function useMate({
     animationSource,
     leave,
     recall,
-    ownGame,
     forgetGame,
   };
 }

@@ -61,20 +61,17 @@ describe("the file", () => {
       version: 1,
       game: { black: { name: "B", rating: 1 }, venue: "V" },
       moves: ["H8", "O15"],
+      variations: [["H8", "I9"]],
       positions: [
         { moves: [], comment: "start", mood: "x" },
         { moves: ["H8"], analyses: [analysis("X", null, 3)] },
       ],
       theme: "dark",
     } as unknown as Notebook;
-    const { moves, data } = openNotebook(file);
-    expect(moves).toEqual([
-      { x: 7, y: 7 },
-      { x: 14, y: 14 },
-    ]);
-    expect(toNotebook(moves, data)).toEqual(file);
+    const data = openNotebook(file);
+    expect(toNotebook(data)).toEqual(file);
     const changed = withComment(data, [], "new");
-    expect(toNotebook(moves, changed).positions[0]).toEqual({
+    expect(toNotebook(changed).positions[0]).toEqual({
       moves: [],
       comment: "new",
       mood: "x",

@@ -483,7 +483,8 @@ export type BoardOverlay =
   | "candidates";
 
 export interface AnalysisState {
-  ply: number;
+  /** The position searched: its `movesKey`. */
+  movesKey: string;
   turn: PlayerDto;
   engine: string;
   /** Whether the search read several root moves exactly (`multipv` above
