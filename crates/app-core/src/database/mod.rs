@@ -212,7 +212,17 @@ pub struct DatabasePlayerStatsDto {
     pub country: String,
     pub games: usize,
     /// The games played with Black.
-    pub black_games: usize,
+    pub black: DatabaseScoreDto,
+    /// The games played with White.
+    pub white: DatabaseScoreDto,
+}
+
+/// A player's results with one colour. The games whose result is unknown
+/// are in `games` only.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseScoreDto {
+    pub games: usize,
     pub wins: usize,
     pub draws: usize,
     pub losses: usize,
@@ -602,10 +612,8 @@ impl Database {
                 .map(|p| p.country.clone())
                 .unwrap_or_default(),
             games: 0,
-            black_games: 0,
-            wins: 0,
-            draws: 0,
-            losses: 0,
+            black: DatabaseScoreDto::default(),
+            white: DatabaseScoreDto::default(),
         }
     }
 
@@ -727,18 +735,16 @@ impl DatabasePlayerStatsDto {
     /// Counts a game the player played, with Black if `black`.
     fn add(&mut self, result: GameResult, black: bool) {
         self.games += 1;
-        if black {
-            self.black_games += 1;
-        }
-        let (won, lost) = if black {
-            (GameResult::Black, GameResult::White)
+        let (score, won, lost) = if black {
+            (&mut self.black, GameResult::Black, GameResult::White)
         } else {
-            (GameResult::White, GameResult::Black)
+            (&mut self.white, GameResult::White, GameResult::Black)
         };
+        score.games += 1;
         match result {
-            r if r == won => self.wins += 1,
-            r if r == lost => self.losses += 1,
-            GameResult::Draw => self.draws += 1,
+            r if r == won => score.wins += 1,
+            r if r == lost => score.losses += 1,
+            GameResult::Draw => score.draws += 1,
             _ => {}
         }
     }

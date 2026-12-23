@@ -1111,7 +1111,15 @@ export interface DatabasePlayerStatsDto {
   country: string;
   games: number;
   /** The games played with Black. */
-  blackGames: number;
+  black: DatabaseScoreDto;
+  /** The games played with White. */
+  white: DatabaseScoreDto;
+}
+
+/** A player's results with one colour. The games whose result is unknown are
+ * in `games` only. */
+export interface DatabaseScoreDto {
+  games: number;
   wins: number;
   draws: number;
   losses: number;
