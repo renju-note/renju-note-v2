@@ -135,18 +135,23 @@ export function App() {
     !players[1].manual,
   ];
 
-  /** Start, in the Engine tab, where the Notebook tab's goes too. */
+  /** Start, in the Engine tab. */
   const startEngine = () => {
     changeTab("engine");
     engine.start();
   };
 
+  /** Goes to the Engine tab and starts the engine there; with both colours
+   * set to Manual there is no engine to start. */
+  const openEngine = () => {
+    if (canStart(engineSides)) startEngine();
+    else changeTab("engine");
+  };
+
   /** Starts the engine on the position after `moves`, in the Engine tab. */
   const analyzePosition = async (moves: PointDto[]) => {
     await variations.showMoves(moves);
-    // With both colours set to Manual there is no engine to start.
-    if (canStart(engineSides)) startEngine();
-    else changeTab("engine");
+    openEngine();
   };
 
   /** Goes to the Mate tab and solves the board's position there. */
@@ -299,6 +304,7 @@ export function App() {
                   engine={engine}
                   engineSides={engineSides}
                   onStartEngine={startEngine}
+                  onOpenEngine={openEngine}
                   mate={mate}
                   onOpenMate={solvePosition}
                   database={database}
@@ -332,8 +338,8 @@ export function App() {
                 onValueChange={(v) => changeTab(v as TabId)}
                 className="min-h-0 flex-1"
               >
-                {/* In portrait the toolbar's tab button stands in for the
-                    bar, leaving the tab its height. */}
+                {/* In portrait the toolbar's buttons, to the other tabs and
+                    back, stand in for the bar, leaving the tab its height. */}
                 <TabsList
                   variant="line"
                   className="w-full justify-start border-b p-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
