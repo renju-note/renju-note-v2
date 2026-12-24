@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15](https://github.com/renju-note/renju-note-v2/compare/v0.1.14...v0.1.15) - 2026-12-24
+
+### Other
+
+- Fix the release PR by restoring the release unit's package name ([#78](https://github.com/renju-note/renju-note-v2/pull/78))
+- Count the web build's visits with Firebase Analytics ([#77](https://github.com/renju-note/renju-note-v2/pull/77))
+- Use engine 0.3.2 ([#76](https://github.com/renju-note/renju-note-v2/pull/76))
+- Make the app consistent and split it into smaller modules ([#75](https://github.com/renju-note/renju-note-v2/pull/75))
+- Fit the app to touch and narrow screens ([#74](https://github.com/renju-note/renju-note-v2/pull/74))
+- Align the search summaries across tabs and link to RenjuNet's database ([#73](https://github.com/renju-note/renju-note-v2/pull/73))
+- Add a database's game to the notebook as a variation, and tidy the Database tables ([#72](https://github.com/renju-note/renju-note-v2/pull/72))
+- Tidy the Notebook tab and open the other tabs from it ([#71](https://github.com/renju-note/renju-note-v2/pull/71))
+- Give each tab its own controls and keep the engine on while navigating ([#70](https://github.com/renju-note/renju-note-v2/pull/70))
+- Keep variations in the Notebook tab ([#69](https://github.com/renju-note/renju-note-v2/pull/69))
+- Use engine 0.3.1 ([#68](https://github.com/renju-note/renju-note-v2/pull/68))
+- update quintet to v1.0.0 ([#67](https://github.com/renju-note/renju-note-v2/pull/67))
+- Save comments, engine results and mates in notebook files ([#66](https://github.com/renju-note/renju-note-v2/pull/66))
+- Add a Multi PV switch to the Engine tab, off by default ([#65](https://github.com/renju-note/renju-note-v2/pull/65))
+- Improve TabMenu responsiveness and update tab icons ([#64](https://github.com/renju-note/renju-note-v2/pull/64))
+- Fix and refactor the engine's and the Database tab's code ([#63](https://github.com/renju-note/renju-note-v2/pull/63))
+- Choose the Mate tab's attacker and add stones to its position ([#62](https://github.com/renju-note/renju-note-v2/pull/62))
+- Add a Players tab to the Database tab and rename Stats to Moves ([#61](https://github.com/renju-note/renju-note-v2/pull/61))
+- Stop the engine and the mate solver when their tab is left ([#60](https://github.com/renju-note/renju-note-v2/pull/60))
+- Refactor Mate and Analysis summaries to single-line layout ([#59](https://github.com/renju-note/renju-note-v2/pull/59))
+- Save the animation as a GIF again, on a flat board ([#58](https://github.com/renju-note/renju-note-v2/pull/58))
+- Save an animation of the moves as an animated WebP ([#57](https://github.com/renju-note/renju-note-v2/pull/57))
+- Rework the layout of the board, toolbar and tabs ([#56](https://github.com/renju-note/renju-note-v2/pull/56))
+- Replace Session tab with Notebook: game file and move history ([#55](https://github.com/renju-note/renju-note-v2/pull/55))
+- Search the database with a tags input in the Database tab ([#54](https://github.com/renju-note/renju-note-v2/pull/54))
+- Replace the app icon with an open notebook on Kaya ([#53](https://github.com/renju-note/renju-note-v2/pull/53))
+- Show database games in their own orientation ([#52](https://github.com/renju-note/renju-note-v2/pull/52))
+- Deploy to Firebase Hosting with Workload Identity Federation ([#51](https://github.com/renju-note/renju-note-v2/pull/51))
+- Publish as Renju Note at v2.renju-note.com ([#50](https://github.com/renju-note/renju-note-v2/pull/50))
+
 ## [0.1.14](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.13...v0.1.14) - 2026-12-17
 
 ### Other
