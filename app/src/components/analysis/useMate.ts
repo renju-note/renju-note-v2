@@ -1,31 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { MateLineView } from "@/components/board/BoardControls";
+import type { MateLineView } from "@/components/board/mate-line-view";
 import type { AnimationSource } from "@/components/file/AnimationDialog";
 import type { EngineClient } from "@/engine/client";
+import type {
+  EngineReportDto,
+  ExtraStoneDto,
+  GameSnapshotDto,
+  MateQueryDto,
+  PlayerDto,
+  PointDto,
+  SetupDto,
+  StoneDto,
+} from "@/engine/types";
 import {
   mateFinishSegments,
   mateKey,
   mateLineKey,
   mateLineSetup,
-  type EngineReportDto,
-  type ExtraStoneDto,
-  type GameSnapshotDto,
   type MateLine,
-  type MateQueryDto,
   type MateRun,
-  type PlayerDto,
-  type PointDto,
-  type SetupDto,
-  type StoneDto,
-} from "@/engine/types";
+} from "@/lib/mate";
 import {
   DEFAULT_MATE_FORM,
   mateQueryOf,
   type MateAttacker,
   type MateForm,
-} from "./MatePanel";
+} from "@/components/analysis/mate-form";
 import { errorText } from "@/lib/error-text";
+import { navTarget, type NavKind } from "@/lib/navigation";
+import { samePoint } from "@/lib/points";
 
 export type MateReport = Extract<EngineReportDto, { kind: "mate" }>;
 
@@ -45,8 +49,6 @@ export type StartMateCall = (
   onMate: (report: MateReport) => void,
   deviation?: boolean,
 ) => Promise<void>;
-
-export type NavKind = "first" | "undo" | "redo" | "last";
 
 /** A game and the board's place in it, given back later. */
 interface SavedBoard {
@@ -75,24 +77,6 @@ export interface MateDeps {
   keepLine: (line: MateLine) => void;
   /** Drops the mate of `line`'s base and attacker. */
   dropLine: (line: MateLine) => void;
-}
-
-function samePoint(a: PointDto, b: PointDto): boolean {
-  return a.x === b.x && a.y === b.y;
-}
-
-/** The step of `kind` from `step` on a line of `length` moves. */
-function navTarget(kind: NavKind, step: number, length: number): number {
-  switch (kind) {
-    case "first":
-      return 0;
-    case "undo":
-      return step - 1;
-    case "redo":
-      return step + 1;
-    case "last":
-      return length;
-  }
 }
 
 /**
@@ -495,6 +479,33 @@ export function useMate({
     });
   }, [gameRef, keepLine, query, startMateCall]);
 
+  /** Solve is to start once the Mate tab is entered (`solveOnEntry`). */
+  const solvePendingRef = useRef(false);
+
+  /** Has the Mate tab, entered next, start Solve on the board's position. */
+  const solveOnEntry = useCallback(() => {
+    solvePendingRef.current = true;
+  }, []);
+
+  // The Mate tab entered to solve: once the stones added are on the board,
+  // unless Mate mode comes back on a mate kept, or Solve is off.
+  useEffect(() => {
+    if (!solvePendingRef.current || !active || busy || !boardHasExtras) return;
+    solvePendingRef.current = false;
+    if (mode || lines[mateLineKey(currentKey, attacker)]) return;
+    if (solveBlocked === null) solve();
+  }, [
+    active,
+    attacker,
+    boardHasExtras,
+    busy,
+    currentKey,
+    lines,
+    mode,
+    solve,
+    solveBlocked,
+  ]);
+
   /** A new attacker: Mate mode on another one ends, and comes back on the
    * one chosen if a mate is kept for it. On the same one (Auto and its
    * colour), it stays as it is. */
@@ -668,6 +679,7 @@ export function useMate({
   /** Leaving the Mate tab: the solver stops, Mate mode ends and the stones
    * added come off the board, kept for the tab's return. */
   const leave = useCallback(() => {
+    solvePendingRef.current = false;
     if (thinkingRef.current?.kind === "mate") void stopSearch();
     setPlacing(null);
     void exitMode().then(takeExtraStonesOff);
@@ -686,16 +698,6 @@ export function useMate({
     },
     [setExtraStones],
   );
-
-  /** The game's own moves and place, whatever the Mate tab has on the board
-   * in their place. */
-  const ownGame = useCallback((): SavedBoard => {
-    // Mate mode may have been entered with the stones added on the board.
-    const saved = editReturnRef.current ?? modeReturnRef.current;
-    return (
-      saved ?? { moves: gameRef.current.allMoves, ply: gameRef.current.ply }
-    );
-  }, [gameRef]);
 
   /** A game loaded or reset takes the board's place: Mate mode ends without giving the board back, and the stones added are
    * put on the new position while in the Mate tab. */
@@ -728,6 +730,7 @@ export function useMate({
     solveBlocked,
     solving: thinking?.kind === "mate",
     solve,
+    solveOnEntry,
     selectAttacker,
     clearLine,
     clearExtraStones,
@@ -742,7 +745,6 @@ export function useMate({
     animationSource,
     leave,
     recall,
-    ownGame,
     forgetGame,
   };
 }

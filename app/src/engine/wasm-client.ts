@@ -1,6 +1,7 @@
 import { legacyLinkMoves } from "../lib/legacy-link";
 import type { Notebook } from "../lib/notebook";
 import type { EngineClient, MateParams, SearchParams } from "./client";
+import type { HelloDto } from "@/engine/qai";
 import type {
   DatabaseGameDto,
   DatabaseInfoDto,
@@ -11,13 +12,12 @@ import type {
   EngineReportDto,
   SetupDto,
   GameSnapshotDto,
-  HelloDto,
   PointDto,
   PresetDto,
   RecordDto,
   StartupArgsDto,
-} from "./types";
-import { NO_SETUP } from "./types";
+} from "@/engine/types";
+import { NO_SETUP } from "@/engine/types";
 
 interface PendingReply {
   /** The worker asked: its replies are lost when it is terminated. */
@@ -71,7 +71,10 @@ export class WasmEngineClient implements EngineClient {
   private nextReqId = 1;
   private nextJobId = 1;
   private pending = new Map<number, PendingReply>();
-  private reportListeners = new Map<number, (report: EngineReportDto) => void>();
+  private reportListeners = new Map<
+    number,
+    (report: EngineReportDto) => void
+  >();
   private hello: Promise<HelloDto> | null = null;
   private stoppable: Stoppable | null = null;
   private stopping: Promise<void> | null = null;
@@ -210,7 +213,11 @@ export class WasmEngineClient implements EngineClient {
       moves = legacyLinkMoves(window.location.hash);
       // The fragment is v1's; it means nothing once the moves are loaded.
       if (moves !== null) {
-        history.replaceState(null, "", window.location.pathname + window.location.search);
+        history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search,
+        );
       }
     }
     return {
@@ -297,7 +304,8 @@ export class WasmEngineClient implements EngineClient {
       onReport({
         kind: "failed",
         id: jobId,
-        error: "External piskvork engines are only available in the desktop app.",
+        error:
+          "External piskvork engines are only available in the desktop app.",
       });
       return jobId;
     }

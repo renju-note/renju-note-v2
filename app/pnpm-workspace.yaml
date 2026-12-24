@@ -1,2 +1,6 @@
 allowBuilds:
   esbuild: true
+  # Only bakes FIREBASE_WEBAPP_CONFIG into the package, which is not used here.
+  '@firebase/util': false
+  # Only warns about how dependents write its version.
+  protobufjs: false

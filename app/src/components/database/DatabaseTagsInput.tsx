@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/popover";
 import type { DatabaseSuggestionDto } from "@/engine/types";
 import { cn } from "@/lib/utils";
-import { Stone } from "./Stone";
+import { Stone } from "@/components/common/Stone";
 import type { DatabaseTag, PlayerColor } from "./useDatabase";
 
 /** How many players, and how many tournaments, are offered at once. */
@@ -95,9 +95,9 @@ function tagTitle(tag: DatabaseTag): string {
     case "player":
       return `Player ${COLORS.find((c) => c.color === tag.color)?.text}: ${tag.name}`;
     case "event":
-      return `Event: ${tag.name}`;
+      return `Tournament: ${tag.name}`;
     case "keyword":
-      return `In a player's or the event's name: ${tag.text}`;
+      return `In a player's or the tournament's name: ${tag.text}`;
   }
 }
 
@@ -311,7 +311,7 @@ export function DatabaseTagsInput({
               )}
               <button
                 type="button"
-                className="rounded-sm p-0.5 text-muted-foreground hover:bg-background/60 hover:text-foreground"
+                className="relative rounded-sm p-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-1 text-muted-foreground hover:bg-background/60 hover:text-foreground"
                 aria-label={`Remove ${tagText(tag)}`}
                 onClick={() => remove(i)}
               >
@@ -326,9 +326,9 @@ export function DatabaseTagsInput({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={open ? optionId(current) : undefined}
-            aria-label="Search players and events"
+            aria-label="Search players and tournaments"
             className="h-6 min-w-24 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-            placeholder={tags.length === 0 ? "Player, event…" : ""}
+            placeholder={tags.length === 0 ? "Player, tournament…" : ""}
             value={text}
             onChange={(e) => {
               setText(e.target.value);

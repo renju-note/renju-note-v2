@@ -1,8 +1,17 @@
-import { MATE_TOGGLE_ON_CLASS } from "@/components/board/BoardControls";
+import { TOGGLE_ON_CLASS } from "@/components/common/button-styles";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
 import type { DatabaseInfoDto } from "@/engine/types";
 import { cn } from "@/lib/utils";
-import { Stone } from "./Stone";
+import { Stone } from "@/components/common/Stone";
 import {
   DEFAULT_DATABASE_FILTERS,
   RULE_CATEGORIES,
@@ -11,13 +20,10 @@ import {
   type RuleFilter,
 } from "./useDatabase";
 
-const SELECT_CLASS =
-  "h-8 min-w-0 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
-
 const RESULTS: { value: DecidedResult; label: string; short: string }[] = [
   { value: "black", label: "Black wins", short: "Black" },
-  { value: "white", label: "White wins", short: "White" },
   { value: "draw", label: "Draw", short: "Draw" },
+  { value: "white", label: "White wins", short: "White" },
 ];
 
 /** A toggle of a group, joined to its neighbours. */
@@ -59,58 +65,50 @@ export function DatabaseConditions({
   return (
     <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-2 rounded-md border p-3 text-sm">
       <span className="text-muted-foreground">Rule</span>
-      <select
-        className={cn(SELECT_CLASS, "w-full")}
-        aria-label="Rule"
+      <Select
         value={f.rule}
-        onChange={(e) => set({ rule: e.target.value as RuleFilter })}
+        onValueChange={(rule) => set({ rule: rule as RuleFilter })}
       >
-        <option value="all">All rules</option>
-        {categories.map((c) => (
-          <option key={c.value} value={c.value}>
-            {c.label}
-          </option>
-        ))}
-        {rules.map((r) => (
-          <option key={r.id} value={String(r.id)}>
-            {r.name} ({r.games.toLocaleString()})
-          </option>
-        ))}
-      </select>
+        <SelectTrigger size="sm" className="w-full min-w-0" aria-label="Rule">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="max-h-72">
+          <SelectGroup>
+            <SelectItem value="all">All rules</SelectItem>
+            {categories.map((c) => (
+              <SelectItem key={c.value} value={c.value}>
+                {c.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+          <SelectSeparator />
+          <SelectGroup>
+            {rules.map((r) => (
+              <SelectItem key={r.id} value={String(r.id)}>
+                {r.name} ({r.games.toLocaleString()})
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
 
       <span className="text-muted-foreground">Years</span>
       <div className="flex min-w-0 items-center gap-2">
-        <select
-          className={cn(SELECT_CLASS, "flex-1")}
-          aria-label="From the year"
+        <YearSelect
+          label="From the year"
+          none="From"
+          years={info.years.filter((y) => !(y > to))}
           value={f.yearFrom}
-          onChange={(e) => set({ yearFrom: e.target.value })}
-        >
-          <option value="">From</option>
-          {info.years
-            .filter((y) => !(y > to))
-            .map((y) => (
-              <option key={y} value={String(y)}>
-                {y}
-              </option>
-            ))}
-        </select>
+          onChange={(yearFrom) => set({ yearFrom })}
+        />
         –
-        <select
-          className={cn(SELECT_CLASS, "flex-1")}
-          aria-label="To the year"
+        <YearSelect
+          label="To the year"
+          none="To"
+          years={info.years.filter((y) => !(y < from))}
           value={f.yearTo}
-          onChange={(e) => set({ yearTo: e.target.value })}
-        >
-          <option value="">To</option>
-          {info.years
-            .filter((y) => !(y < from))
-            .map((y) => (
-              <option key={y} value={String(y)}>
-                {y}
-              </option>
-            ))}
-        </select>
+          onChange={(yearTo) => set({ yearTo })}
+        />
       </div>
 
       <span className="text-muted-foreground">Result</span>
@@ -120,7 +118,7 @@ export function DatabaseConditions({
             key={r.value}
             variant="outline"
             size="sm"
-            className={cn("min-w-0 flex-1 px-2", GROUPED, MATE_TOGGLE_ON_CLASS)}
+            className={cn("min-w-0 flex-1 px-2", GROUPED, TOGGLE_ON_CLASS)}
             aria-label={r.label}
             pressed={f.results.includes(r.value)}
             onPressedChange={(on) =>
@@ -141,5 +139,42 @@ export function DatabaseConditions({
         ))}
       </div>
     </div>
+  );
+}
+
+/** The value of the item for no year: an item's cannot be empty. */
+const NO_YEAR = "none";
+
+/** One end of the years; `none` is what it shows without one. */
+function YearSelect({
+  label,
+  none,
+  years,
+  value,
+  onChange,
+}: {
+  label: string;
+  none: string;
+  years: number[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select
+      value={value || NO_YEAR}
+      onValueChange={(v) => onChange(v === NO_YEAR ? "" : v)}
+    >
+      <SelectTrigger size="sm" className="min-w-0 flex-1" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="max-h-72">
+        <SelectItem value={NO_YEAR}>{none}</SelectItem>
+        {years.map((y) => (
+          <SelectItem key={y} value={String(y)}>
+            {y}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

@@ -17,6 +17,7 @@ import {
   rememberedFile,
 } from "./remembered";
 import { errorText } from "@/lib/error-text";
+import { countOf } from "@/lib/format";
 
 /** The rules a search keeps: all, RenjuNet's categories, or one rule's id. */
 export type RuleFilter = "all" | RuleCategory | `${number}`;
@@ -250,7 +251,10 @@ export function useDatabase(
                 key: prev.key,
                 result:
                   page === "games"
-                    ? { ...prev.result, games: [...prev.result.games, ...more.games] }
+                    ? {
+                        ...prev.result,
+                        games: [...prev.result.games, ...more.games],
+                      }
                     : {
                         ...prev.result,
                         players: [...prev.result.players, ...more.players],
@@ -296,7 +300,7 @@ export function useDatabase(
       }));
       toast.success(
         again ? "Opened the last games database" : "Opened the games database",
-        { description: `${fileName}: ${next.games.toLocaleString()} games` },
+        { description: `${fileName}: ${countOf(next.games, "game")}` },
       );
     },
     [],
@@ -306,7 +310,9 @@ export function useDatabase(
   const openFailed = useCallback(
     (err: unknown) => {
       reset();
-      toast.error("Could not open the database", { description: errorText(err) });
+      toast.error("Could not open the database", {
+        description: errorText(err),
+      });
     },
     [reset],
   );
@@ -321,7 +327,8 @@ export function useDatabase(
     setOpening(true);
     (async () => {
       if (last.kind === "path") {
-        if (!client.openDatabasePath) throw new Error("cannot read a path here");
+        if (!client.openDatabasePath)
+          throw new Error("cannot read a path here");
         return client.openDatabasePath(last.path);
       }
       const bytes = await rememberedFile();

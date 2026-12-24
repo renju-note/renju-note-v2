@@ -1,7 +1,8 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { applyPalette, GIFEncoder, quantize } from "gifenc";
-import { BoardView, type BoardColor } from "@/components/board/BoardView";
+import type { BoardColor } from "@/components/board/board-theme";
+import { BoardView } from "@/components/board/BoardView";
 import type { ExtraStoneDto, PointDto, StoneDto } from "@/engine/types";
 import { svgToCanvas } from "@/lib/image";
 
@@ -119,8 +120,7 @@ export async function boardAnimation({
 
     const gif = GIFEncoder();
     for (let ply = from; ply <= to; ply++) {
-      const image =
-        ply === from ? first : ply === to ? last : await frame(ply);
+      const image = ply === from ? first : ply === to ? last : await frame(ply);
       gif.writeFrame(
         applyPalette(image.data, palette),
         image.width,

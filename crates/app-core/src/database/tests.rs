@@ -516,7 +516,8 @@ fn real_file() {
 fn players_are_counted_over_the_games_found() {
     let d = db();
     let r = d.search(&DatabaseQueryDto::default()).unwrap();
-    let rows: Vec<(String, &str, usize, usize, usize, usize, usize)> = r
+    let score = |s: &DatabaseScoreDto| (s.games, s.wins, s.draws, s.losses);
+    let rows: Vec<_> = r
         .players
         .iter()
         .map(|p| {
@@ -524,10 +525,8 @@ fn players_are_counted_over_the_games_found() {
                 p.name.clone(),
                 p.country.as_str(),
                 p.games,
-                p.black_games,
-                p.wins,
-                p.draws,
-                p.losses,
+                score(&p.black),
+                score(&p.white),
             )
         })
         .collect();
@@ -536,9 +535,19 @@ fn players_are_counted_over_the_games_found() {
     assert_eq!(total, 2 * r.total);
     // Most games first; wins and losses by the player's own colour.
     assert_eq!(rows[0].0, "Taro Yamada");
+    assert_eq!((rows[0].3, rows[0].4), ((3, 3, 0, 0), (2, 1, 1, 0)));
     assert!(rows.windows(2).all(|w| w[0].2 >= w[1].2));
     let ando = rows.iter().find(|p| p.0 == "Ando O'Meritee").unwrap();
-    assert_eq!(*ando, ("Ando O'Meritee".into(), "EST", 2, 1, 0, 0, 2));
+    assert_eq!(
+        *ando,
+        (
+            "Ando O'Meritee".into(),
+            "EST",
+            2,
+            (1, 0, 0, 1),
+            (1, 0, 0, 1)
+        )
+    );
 
     // Only the games found, and the page asked for.
     let r = d
@@ -551,5 +560,5 @@ fn players_are_counted_over_the_games_found() {
         .unwrap();
     assert_eq!(r.player_total, 2);
     assert_eq!(r.players.len(), 1);
-    assert_eq!((r.players[0].games, r.players[0].draws), (1, 1));
+    assert_eq!((r.players[0].games, r.players[0].white.draws), (1, 1));
 }

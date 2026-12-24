@@ -43,7 +43,7 @@ jobs:
     outputs:
       release-id: ${{ steps.release.outputs.id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ env.TAG || github.sha }}
           persist-credentials: false
@@ -51,7 +51,7 @@ jobs:
         if: env.TAG != ''
         run: |
           version="$(cargo metadata --no-deps --format-version 1 \
-            | jq -r '.packages[] | select(.name == "renju-note") | .version')"
+            | jq -r '.packages[] | select(.name == "quintet-ai-gui") | .version')"
           if [ "v$version" != "$TAG" ]; then
             echo "::error::tag $TAG does not match the version in Cargo.toml, $version"
             exit 1
@@ -80,20 +80,21 @@ jobs:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ env.TAG || github.sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@v1
         with:
+          toolchain: stable
           targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2.9.3
       - name: System dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
-      - uses: ./.github/actions/web-tools
+      - uses: $/.github/actions/web-tools
         if: runner.os == 'Linux'
       - name: wasm-bindgen (macOS, Windows)
         if: runner.os != 'Linux'
@@ -102,11 +103,11 @@ jobs:
           version="$(cargo metadata --format-version 1 --locked \
             | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version')"
           cargo install wasm-bindgen-cli --version "$version" --locked
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@v6.1.1
         if: runner.os != 'Linux'
         with:
           version: 10.28.0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         if: runner.os != 'Linux'
         with:
           node-version: 22
@@ -116,7 +117,7 @@ jobs:
         run: scripts/build-wasm.sh
       - run: pnpm --dir app install --frozen-lockfile
       # tauri.conf.json's beforeBuildCommand fetches the engine (fetch-engine).
-      - uses: tauri-apps/tauri-action@v1
+      - uses: tauri-apps/tauri-action@v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -131,28 +132,29 @@ jobs:
       contents: read
       id-token: write # to sign in with Workload Identity Federation
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ env.TAG || github.sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@v1
         with:
+          toolchain: stable
           targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-      - uses: ./.github/actions/web-tools
+      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: $/.github/actions/web-tools
       - run: scripts/build-wasm.sh
       - run: node scripts/fetch-engine.mjs --wasm-only
       - run: pnpm --dir app install --frozen-lockfile
       - run: pnpm --dir app build
       # After checkout, which would delete the credentials file it writes.
       - if: needs.prepare.outputs.release-id != ''
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@v3.1.0
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER_RENJU_NOTE }}
           service_account: ${{ vars.GCP_SA_RENJU_NOTE }}
       - name: Deploy to v2.renju-note.com
         if: needs.prepare.outputs.release-id != ''
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        uses: FirebaseExtended/action-hosting-deploy@v0.12.0
         with:
           projectId: renju-note
           target: app

@@ -1,1243 +1,256 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { startAnalytics } from "@/analytics";
+import { BoardArea } from "@/app/BoardArea";
+import { BoardToaster } from "@/app/BoardToaster";
+import { BoardToolbar } from "@/app/BoardToolbar";
+import { DatabaseTab } from "@/app/DatabaseTab";
+import { EngineTab } from "@/app/EngineTab";
+import { FileInput } from "@/app/FileInput";
+import { MateTab } from "@/app/MateTab";
+import { SettingsDialog } from "@/app/SettingsDialog";
+import { useBoardExport } from "@/app/useBoardExport";
+import { useDatabaseTab, warnIllegal } from "@/app/useDatabaseTab";
+import { useEngine } from "@/app/useEngine";
+import { useGame } from "@/app/useGame";
+import { useGameFile } from "@/app/useGameFile";
+import { useKeyboard } from "@/app/useKeyboard";
+import { usePlayers } from "@/app/usePlayers";
+import { useStartup } from "@/app/useStartup";
+import { useVariations } from "@/app/useVariations";
+import { useMate } from "@/components/analysis/useMate";
+import { canStart } from "@/components/board/EngineControls";
 import {
-  MatePanel,
-  MateParams,
-  mateParamsChanged,
-  resetMateParams,
-} from "@/components/analysis/MatePanel";
-import { PositionSummary } from "@/components/analysis/PositionSummary";
-import { MateBar } from "@/components/analysis/MateBar";
-import { RootMovesTable } from "@/components/analysis/RootMovesTable";
-import {
-  useMate,
-  type MateReport,
-  type NavKind,
-  type StartMateCall,
-} from "@/components/analysis/useMate";
-import {
-  BoardControls,
-  type BoardSide,
-} from "@/components/board/BoardControls";
-import { BoardView, type BoardColor } from "@/components/board/BoardView";
-import { DatabaseMenu } from "@/components/database/DatabaseMenu";
-import { PresetBar } from "@/components/settings/PresetBar";
+  DEFAULT_DISPLAY_OPTIONS,
+  type DisplayOptions,
+} from "@/components/board/OptionsMenu";
+import { AnimationDialog } from "@/components/file/AnimationDialog";
 import {
   DiscardChangesDialog,
   PasteMovesDialog,
   PickGameDialog,
 } from "@/components/file/FileDialogs";
-import {
-  ANIMATION_LAST_FRAME_HOLD,
-  AnimationDialog,
-  type AnimationRequest,
-  type AnimationSource,
-} from "@/components/file/AnimationDialog";
 import { NotebookPanel } from "@/components/notebook/NotebookPanel";
-import { useNotebook, type GameFile } from "@/components/notebook/useNotebook";
-import { SettingsPanel } from "@/components/settings/SettingsPanel";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { useNotebook } from "@/components/notebook/useNotebook";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  DatabasePanel,
-  type DatabaseView,
-  resultText,
-} from "@/components/database/DatabasePanel";
-import { useDatabase } from "@/components/database/useDatabase";
-import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { getEngineClient } from "@/engine";
-import {
-  boardMultipvOn,
-  boardPresetOf,
-  computeOverlayContent,
-  databaseMarks,
-  engineDisplayName,
-  maxMultipv,
-  movesKey,
-  multipvOn,
-  pointToNotation,
-  type AnalysisState,
-  type BoardOverlay,
-  type EngineParamDto,
-  type EngineReportDto,
-  type MateLine,
-  type RootAnalysisDto,
-  type GameSnapshotDto,
-  playerFromPreset,
-  playerLimits,
-  type PlayerSettings,
-  type PlayerDto,
-  type PointDto,
-  type PresetDto,
-  type DatabaseGameDto,
-  type DatabaseGameRowDto,
-  type RecordDto,
-  shownPresets,
-  withMultipv,
-} from "@/engine/types";
-import { boardAnimation, stonesOf } from "@/lib/board-animation";
-import { downloadBlob, svgToPng } from "@/lib/image";
-import {
-  analysisOf,
-  databaseGameInfo,
-  EMPTY_NOTEBOOK,
-  looksLikeNotebook,
-  notebookFileName,
-  openNotebook,
-  toNotebook,
-  withGame,
-  type NotebookAnalysis,
-  type NotebookData,
-} from "@/lib/notebook";
-import { useMediaQuery } from "@/lib/use-media-query";
+import { getEngineClient, isTauriRuntime } from "@/engine";
+import type { DatabaseGameDto, PointDto } from "@/engine/types";
+import type { BoardOverlay } from "@/lib/board-marks";
+import { releaseClickFocus } from "@/lib/keyboard";
+import type { MateLine } from "@/lib/mate";
+import { navTarget, type NavKind } from "@/lib/navigation";
+import { databaseGameInfo, notebookOf, withGame } from "@/lib/notebook";
+import { pointToNotation } from "@/lib/points";
 import { TABS, type TabId } from "@/lib/tabs";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
-import { errorText } from "@/lib/error-text";
 
-interface ThinkingState {
-  seq: number;
-  /** A search by an engine, or a direct call of quintet's mate solver. */
-  kind: "search" | "mate";
-  since: number;
-  engine: string;
-  ply: number;
-  turn: PlayerDto;
-  moves: PointDto[];
-  autoPlay: boolean;
-  /** The search's time limit, or `null` for none. */
-  timeMs: number | null;
-  /** In Auto mode, a move found before the search is stopped is not played:
-   * the player has no limits (`analyze`). */
-  holdMove: boolean;
-  /** A mate call's answer goes here. */
-  onMate?: (report: MateReport) => void;
-  /** A mate call in Mate mode, after the defender left the mate line: the
-   * defender's move stays on the board until the answer comes. */
-  deviation?: boolean;
-}
-
-const EMPTY_GAME: GameSnapshotDto = {
-  stones: [],
-  moves: [],
-  allMoves: [],
-  ply: 0,
-  turn: "black",
-  lastMove: null,
-  forbiddens: [],
-  fourBlock: null,
-  outcome: null,
-  canUndo: false,
-  canRedo: false,
-};
-
-const DEFAULT_EXTERNAL_COMMAND = "";
-
-/** A game to load, with its notebook if it has one. */
-interface LoadedGame extends RecordDto {
-  data?: NotebookData;
-}
-
-/** What the running search's results are recorded with. */
-interface SearchRecord {
-  seq: number;
-  engine: NotebookAnalysis["engine"];
-  limits: NonNullable<NotebookAnalysis["limits"]>;
-  root: RootAnalysisDto | undefined;
-}
-
-/** Until the presets arrive: the "analyze" preset's numbers. */
-const INITIAL_PLAYER: PlayerSettings = {
-  engine: "alphabeta",
-  externalCommand: DEFAULT_EXTERNAL_COMMAND,
-  turnMs: 0,
-  fraction: 0.9,
-  maxNodes: 0,
-  timePreset: "analyze",
-  params: {},
-};
-
-/** H8, the centre: the built-in engine's first move on the empty board. */
-const OPENING_MOVE: PointDto = { x: 7, y: 7 };
-
-function sideIndex(turn: "black" | "white"): 0 | 1 {
-  return turn === "black" ? 0 : 1;
-}
-
-/** A player without a time limit or node cap (`analyze`): its search runs
- * until stopped, so one that ends by itself (a mate found) is not played in
- * Auto mode; the move waits for Play now. */
-function analyzesOnly(s: PlayerSettings): boolean {
-  const { maxNodes, timeMs } = playerLimits(s);
-  return timeMs === null && maxNodes === 0;
-}
-
-/** How far above the board's bottom edge toasts sit. */
-const TOAST_INSET = 16;
+/** The files the Database tab opens: a game's are not XML, or compressed. */
+const DATABASE_FILE = /\.(rif|xml|gz)$/i;
 
 export function App() {
   const client = useMemo(() => getEngineClient(), []);
-
-  const [game, setGame] = useState<GameSnapshotDto>(EMPTY_GAME);
-  const [presets, setPresets] = useState<PresetDto[]>([]);
-  const [engineParams, setEngineParams] = useState<EngineParamDto[]>([]);
-  const [players, setPlayers] = useState<[PlayerSettings, PlayerSettings]>([
-    INITIAL_PLAYER,
-    INITIAL_PLAYER,
-  ]);
-  const [tab, setTab] = useState<TabId>("notebook");
-  /** The per-colour settings, opened by "Custom" in the time control menu. */
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const portrait = useMediaQuery("(orientation: portrait)");
-  /** The candidate hovered in the Engine tab. */
-  const [candidateFocus, setCandidateFocus] = useState<PointDto | null>(null);
-  /** The board point under the cursor: its row in the candidate table is
-   * pointed out. */
-  const [boardHover, setBoardHover] = useState<PointDto | null>(null);
-  const [enginePlays, setEnginePlaysState] = useState<[boolean, boolean]>([
-    false,
-    false,
-  ]);
-  const [thinking, setThinking] = useState<ThinkingState | null>(null);
-  const [thinkingElapsedSec, setThinkingElapsedSec] = useState<number | null>(
-    null,
+
+  const [tab, setTab] = useState<TabId>("notebook");
+  const [options, setOptions] = useState<DisplayOptions>(
+    DEFAULT_DISPLAY_OPTIONS,
   );
-  const [analyses, setAnalyses] = useState<AnalysisState[]>([]);
-  const notebook = useNotebook();
-  const { addAnalysis, open: openInNotebook } = notebook;
+  /** What of the engine's search is on the board, on the Engine tab. */
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
-  const [showNumbers, setShowNumbers] = useState(true);
-  const [showForbiddens, setShowForbiddens] = useState(true);
-  const [boardColor, setBoardColor] = useState<BoardColor>("kaya");
-  const [boardSide, setBoardSide] = useState<BoardSide>("left");
-  const [status, setStatus] = useState("");
-  const [movesText, setMovesText] = useState("");
-  const [records, setRecords] = useState<RecordDto[]>([]);
+  /** The per-colour settings, opened by "Custom" in the Engine tab. */
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
-  /** The moves Save animation offers, while its dialog is open. */
-  const [animationSource, setAnimationSource] =
-    useState<AnimationSource | null>(null);
-  /** Answers the dialog that asks whether unsaved changes may go; `null`
-   * while it is closed. */
-  const [answerDiscard, setAnswerDiscard] = useState<{
-    answer: (discard: boolean) => void;
-  } | null>(null);
-  /** The file the game being loaded comes from, taken by `loadRecord`: null
-   * for a game from no file (pasted, from the database, …). */
-  const loadingFileRef = useRef<GameFile | null>(null);
-  /** The browser's file picker, for Open off the desktop app. */
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const databaseInputRef = useRef<HTMLInputElement>(null);
-  /** A game found, shown over the board until it is opened or let go. */
-  const [databasePreview, setDatabasePreview] =
-    useState<DatabaseGameDto | null>(null);
-  const databasePreviewSeq = useRef(0);
-  const databasePreviewRef = useRef(false);
-  databasePreviewRef.current = databasePreview !== null;
-  const closeDatabasePreview = useCallback(() => {
-    databasePreviewSeq.current++;
-    setDatabasePreview(null);
-  }, []);
-  /** The moves played next, on the board in the Database tab. */
-  const [showDatabaseMarks, setShowDatabaseMarks] = useState(true);
-  const [databaseView, setDatabaseView] = useState<DatabaseView>("games");
-  /** Whether the Database tab shows its detailed search conditions. */
-  const [databaseConditions, setDatabaseConditions] = useState(false);
-
-  /** Wraps the board, whose SVG Screenshot renders. */
+  const [movesText, setMovesText] = useState("");
+  /** The move whose row is hovered in the Engine or the Database tab. */
+  const [rowHover, setRowHover] = useState<PointDto | null>(null);
+  /** The board point under the cursor. */
+  const [boardHover, setBoardHover] = useState<PointDto | null>(null);
+  /** Wraps the board. */
   const boardRef = useRef<HTMLDivElement>(null);
-  /** Where the board is in the viewport: toasts show over it, centered,
-   * just above its bottom edge. */
-  const [boardBox, setBoardBox] = useState<{
-    centerX: number;
-    bottomGap: number;
-  } | null>(null);
-  useEffect(() => {
-    const board = boardRef.current;
-    if (!board) return;
-    const measure = () => {
-      const rect = board.getBoundingClientRect();
-      setBoardBox({
-        centerX: rect.left + rect.width / 2,
-        bottomGap: window.innerHeight - rect.bottom,
-      });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(board);
-    window.addEventListener("resize", measure);
-    // A scrolled container (or page) may move the board.
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
-  }, []);
-  const searchSeqRef = useRef(0);
-  const searchRecordRef = useRef<SearchRecord | null>(null);
-  const inFlightMoveRef = useRef(false);
-  const enginePlaysRef = useRef<[boolean, boolean]>([false, false]);
-  const thinkingRef = useRef<ThinkingState | null>(null);
-  const gameRef = useRef<GameSnapshotDto>(game);
-  gameRef.current = game;
 
-  const setEnginePlays = useCallback(
-    (
-      next:
-        | [boolean, boolean]
-        | ((prev: [boolean, boolean]) => [boolean, boolean]),
-    ) => {
-      setEnginePlaysState((prev) => {
-        const resolved = typeof next === "function" ? next(prev) : next;
-        enginePlaysRef.current = resolved;
-        return resolved;
-      });
-    },
-    [],
-  );
-
-  /** Shows what the engine or the mate solver is thinking about, or that
-   * it thinks about nothing, kept in `thinkingRef` too for the callbacks. */
-  const showThinking = useCallback((next: ThinkingState | null) => {
-    thinkingRef.current = next;
-    setThinking(next);
-  }, []);
-
-  // Tick elapsed timer while thinking.
-  useEffect(() => {
-    if (!thinking) {
-      setThinkingElapsedSec(null);
-      return;
-    }
-    const update = () =>
-      setThinkingElapsedSec((performance.now() - thinking.since) / 1000);
-    update();
-    const timer = window.setInterval(update, 100);
-    return () => window.clearInterval(timer);
-  }, [thinking]);
-
-  const stopSearch = useCallback(async () => {
-    searchSeqRef.current += 1;
-    inFlightMoveRef.current = false;
-    showThinking(null);
-    await client.stopSearch();
-  }, [client, showThinking]);
-
-  const stopAutoPlay = useCallback(() => {
-    enginePlaysRef.current = [false, false];
-    setEnginePlaysState([false, false]);
-    if (thinkingRef.current?.autoPlay) {
-      void stopSearch();
-    }
-  }, [stopSearch]);
-
-  const applyPlayMove = useCallback(
-    async (p: PointDto) => {
-      // Mark the move in flight before the stop yields: stopping clears
-      // `thinking`, and the auto-play effect must not start a search on the
-      // old position in the render that follows.
-      const stopping = stopSearch();
-      inFlightMoveRef.current = true;
-      const seq = searchSeqRef.current;
-      await stopping;
-      try {
-        const next = await client.playMove(gameRef.current.moves, p.x, p.y);
-        if (searchSeqRef.current === seq) {
-          gameRef.current = next;
-          setGame(next);
-          setStatus("");
-        }
-      } catch (err) {
-        if (searchSeqRef.current === seq) {
-          setStatus(errorText(err));
-        }
-      } finally {
-        if (searchSeqRef.current === seq) {
-          inFlightMoveRef.current = false;
-        }
-      }
-    },
-    [client, stopSearch],
-  );
-
-  const navigateToPly = useCallback(
-    async (targetPly: number) => {
-      stopAutoPlay();
-      await stopSearch();
-      const clamped = Math.max(
-        0,
-        Math.min(gameRef.current.allMoves.length, targetPly),
-      );
-      try {
-        const next = await client.gameSnapshot(
-          gameRef.current.allMoves,
-          clamped,
-        );
-        gameRef.current = next;
-        setGame(next);
-        setStatus("");
-      } catch (err) {
-        setStatus(errorText(err));
-      }
-    },
-    [client, stopAutoPlay, stopSearch],
-  );
-
-  const handleReport = useCallback(
-    (seq: number, report: EngineReportDto) => {
-      const currentThinking = thinkingRef.current;
-      if (!currentThinking || currentThinking.seq !== seq) return;
-      const { ply, engine, moves } = currentThinking;
-
-      if (report.kind === "failed") {
-        setAnalyses((prev) => prev.filter((a) => a.engine !== engine));
-        showThinking(null);
-        setStatus(report.error);
-        return;
-      }
-
-      if (report.kind === "mate") {
-        showThinking(null);
-        currentThinking.onMate?.(report);
-        return;
-      }
-
-      const record = searchRecordRef.current;
-      if (record?.seq === seq) {
-        if (report.kind === "engine") {
-          record.engine = { name: report.name, version: report.version };
-          return;
-        }
-        if (report.kind === "root") record.root = report.analysis;
-        if (report.kind === "progress" || report.kind === "done") {
-          const analysis = analysisOf(report.result, record.root, {
-            engine: record.engine,
-            elapsedMs: report.elapsedMs,
-            limits: record.limits,
-          });
-          if (analysis !== null) addAnalysis(moves, analysis);
-        }
-      }
-
-      setAnalyses((prev) =>
-        prev.map((a) => {
-          if (a.engine !== engine || a.ply !== ply) return a;
-          switch (report.kind) {
-            case "root":
-              return {
-                ...a,
-                root: {
-                  analysis: report.analysis,
-                  elapsedMs: report.elapsedMs,
-                },
-              };
-            case "rootMoves":
-              return { ...a, rootMoves: report.moves };
-            case "progress":
-              return {
-                ...a,
-                iterations: [
-                  ...a.iterations,
-                  { result: report.result, elapsedMs: report.elapsedMs },
-                ],
-              };
-            case "done":
-              return {
-                ...a,
-                done: { result: report.result, elapsedMs: report.elapsedMs },
-              };
-            default:
-              return a;
-          }
-        }),
-      );
-
-      if (report.kind === "done") {
-        if (
-          currentThinking.autoPlay &&
-          ply === gameRef.current.ply &&
-          !currentThinking.holdMove
-        ) {
-          const best = report.result.best;
-          if (best) {
-            inFlightMoveRef.current = true;
-            const play = () => {
-              if (searchSeqRef.current !== seq) return;
-              void client
-                .playMove(moves, best.x, best.y)
-                .then((next) => {
-                  if (searchSeqRef.current !== seq) return;
-                  gameRef.current = next;
-                  inFlightMoveRef.current = false;
-                  setGame(next);
-                  showThinking(null);
-                  setStatus("");
-                })
-                .catch((err) => {
-                  if (searchSeqRef.current !== seq) return;
-                  inFlightMoveRef.current = false;
-                  showThinking(null);
-                  setStatus(errorText(err));
-                });
-            };
-            // A search that ends early (a mate found) still takes its time:
-            // the move is played when the time is up.
-            const waitMs =
-              currentThinking.timeMs === null
-                ? 0
-                : currentThinking.since +
-                  currentThinking.timeMs -
-                  performance.now();
-            if (waitMs > 0) {
-              window.setTimeout(play, waitMs);
-            } else {
-              play();
-            }
-            return;
-          }
-          setStatus("engine found no move");
-        }
-        showThinking(null);
-      }
-    },
-    [addAnalysis, client, showThinking],
-  );
-
-  /** Shows `thinking` and starts its job with `start`: a job that cannot
-   * start ends with its error, unless another has started since. */
-  const runThinking = useCallback(
-    async (thinking: ThinkingState, start: () => Promise<unknown>) => {
-      showThinking(thinking);
-      try {
-        await start();
-      } catch (err) {
-        if (thinkingRef.current?.seq === thinking.seq) {
-          showThinking(null);
-          setStatus(errorText(err));
-        }
-      }
-    },
-    [showThinking],
-  );
-
-  const startSearch = useCallback(
-    async (autoPlay: boolean) => {
-      const g = gameRef.current;
-      if (g.outcome !== null) return;
-      const player = players[sideIndex(g.turn)];
-      const name = engineDisplayName(player);
-      const { maxNodes, timeMs } = playerLimits(player);
-
-      const seq = ++searchSeqRef.current;
-      const nextThinking: ThinkingState = {
-        seq,
-        kind: "search",
-        since: performance.now(),
-        engine: name,
-        ply: g.ply,
-        turn: g.turn,
-        moves: [...g.moves],
-        autoPlay,
-        timeMs,
-        holdMove: analyzesOnly(player),
-      };
-
-      searchRecordRef.current = {
-        seq,
-        // Until the engine gives its own name and version.
-        engine: { name, version: null },
-        limits: { timeMs, maxNodes: maxNodes > 0 ? maxNodes : null },
-        root: undefined,
-      };
-
-      setAnalyses((prev) => [
-        ...prev.filter((a) => a.engine !== name),
-        {
-          ply: g.ply,
-          turn: g.turn,
-          engine: name,
-          multipv: multipvOn(player.params),
-          root: null,
-          rootMoves: [],
-          iterations: [],
-          done: null,
-        },
-      ]);
-
-      await runThinking(nextThinking, () =>
-        client.startSearch(
-          {
-            moves: g.moves,
-            engineKind: player.engine,
-            externalCommand: player.externalCommand,
-            params: player.params,
-            maxNodes,
-            timeMs,
-          },
-          (report) => handleReport(seq, report),
-        ),
-      );
-    },
-    [client, handleReport, players, runThinking],
-  );
-
-  /** Asks quintet `query` on the position after `moves` with `setup`; the
-   * answer goes to `onMate`. */
-  const startMateCall: StartMateCall = useCallback(
-    async (query, moves, setup, onMate, deviation = false) => {
-      const g = gameRef.current;
-      const seq = ++searchSeqRef.current;
-      const nextThinking: ThinkingState = {
-        seq,
-        kind: "mate",
-        since: performance.now(),
-        engine: "quintet",
-        ply: g.ply,
-        turn: g.turn,
-        moves: [...moves],
-        autoPlay: false,
-        timeMs: null,
-        holdMove: false,
-        onMate,
-        deviation,
-      };
-      await runThinking(nextThinking, () =>
-        client.startMate({ moves, setup, query }, (report) =>
-          handleReport(seq, report),
-        ),
-      );
-    },
-    [client, handleReport, runThinking],
-  );
-
-  const showGame = useCallback((next: GameSnapshotDto) => {
-    gameRef.current = next;
-    setGame(next);
-    setStatus("");
-  }, []);
-
+  const board = useGame();
+  const { game, gameRef, status, setStatus } = board;
+  const settings = usePlayers();
+  const { players } = settings;
+  const notebook = useNotebook();
+  const engine = useEngine({ client, board, players, notebook });
   const mate = useMate({
     client,
     game,
     gameRef,
-    showGame,
+    showGame: board.showGame,
     setStatus,
     active: tab === "mate",
-    thinking,
-    thinkingRef,
-    stopSearch,
-    startMateCall,
+    thinking: engine.thinking,
+    thinkingRef: engine.thinkingRef,
+    stopSearch: engine.stopSearch,
+    startMateCall: engine.startMateCall,
     lines: notebook.lines,
     keepLine: notebook.keepMate,
     dropLine: notebook.dropMate,
   });
+  const files = useGameFile({
+    client,
+    board,
+    engine,
+    notebook,
+    forgetMates: mate.forgetGame,
+  });
+  const variations = useVariations({ client, board, engine, notebook });
+  const database = useDatabaseTab(client, game, tab === "database");
+  const boardExport = useBoardExport(client, boardRef, options);
 
-  /** The arrows (and their keys): the game's moves, or what the Mate tab
-   * walks instead. */
-  const navigate = useCallback(
-    (kind: NavKind): boolean => {
-      const inMate = mate.navigate(kind);
-      if (inMate !== null) return inMate;
-      const g = gameRef.current;
-      if ((kind === "first" || kind === "undo") && !g.canUndo) return false;
-      if ((kind === "redo" || kind === "last") && !g.canRedo) return false;
-      void navigateToPly(
-        kind === "first"
-          ? 0
-          : kind === "undo"
-            ? g.ply - 1
-            : kind === "redo"
-              ? g.ply + 1
-              : g.allMoves.length,
-      );
-      return true;
-    },
-    [mate.navigate, navigateToPly],
-  );
+  useStartup({ client, settings, files, setOverlay, setMovesText, setStatus });
 
-  /** Loads a game, shown at `ply` (else its end). */
-  const loadRecord = useCallback(
-    async (rec: LoadedGame, ply?: number) => {
-      const file = loadingFileRef.current;
-      loadingFileRef.current = null;
-      stopAutoPlay();
-      await stopSearch();
-      try {
-        const next = await client.gameSnapshot(rec.moves, ply ?? rec.moves.length);
-        gameRef.current = next;
-        setGame(next);
-        openInNotebook(
-          { moves: next.allMoves, data: rec.data ?? EMPTY_NOTEBOOK },
-          file,
-        );
-        setAnalyses([]);
-        mate.forgetGame();
-        setStatus(
-          next.ply === next.allMoves.length
-            ? `loaded ${next.ply} moves (${rec.label})`
-            : `loaded ${next.allMoves.length} moves, at move ${next.ply} (${rec.label})`,
-        );
-        return next;
-      } catch (err) {
-        setStatus(
-          `cannot load ${rec.label}: ${errorText(err)}`,
-        );
-        return null;
-      }
-    },
-    [client, mate.forgetGame, openInNotebook, stopAutoPlay, stopSearch],
-  );
-
-  /** Loads the game in `text`, a notebook or move lists, the game then being
-   * that of the file at `path` if given; with several games, offers them to
-   * pick from and gives `"pick"`. */
-  const loadText = useCallback(
-    async (
-      text: string,
-      path: string | null = null,
-    ): Promise<GameSnapshotDto | "pick" | null> => {
-      loadingFileRef.current = null;
-      if (looksLikeNotebook(text)) {
-        const { moves, data } = openNotebook(await client.parseNotebook(text));
-        loadingFileRef.current = path === null ? null : { path, notebook: true };
-        return loadRecord({ label: path ?? "notebook", moves, data });
-      }
-      const parsed = await client.parseRecords(text);
-      if (parsed.length > 0 || text.trim() === "") {
-        loadingFileRef.current = path === null ? null : { path, notebook: false };
-      }
-      if (parsed.length === 0) {
-        if (text.trim() === "") {
-          return loadRecord({ label: "empty board", moves: [] });
-        }
-        setStatus("cannot load: no moves found");
-        return null;
-      }
-      if (parsed.length === 1) {
-        setRecords([]);
-        return loadRecord(parsed[0]);
-      }
-      setRecords(parsed);
-      return "pick";
-    },
-    [client, loadRecord],
-  );
-
-  /** Loads the game in a file's text, saying why when it cannot. */
-  const loadFileText = async (text: string, path: string) => {
-    try {
-      await loadText(text, path);
-    } catch (err) {
-      toast.error("Could not open the file", { description: errorText(err) });
-    }
-  };
-
-  /** Whether another game may take the notebook's place: asked when it has
-   * unsaved changes. */
-  const mayDiscard = async (): Promise<boolean> => {
-    if (!notebook.asksBeforeLeaving(mate.ownGame().moves)) return true;
-    return new Promise((resolve) =>
-      setAnswerDiscard({
-        answer: (discard) => {
-          setAnswerDiscard(null);
-          resolve(discard);
-        },
-      }),
-    );
-  };
-
-  // The browser asks before the page goes with unsaved changes.
-  const asksBeforeLeavingRef = useRef<() => boolean>(() => false);
-  asksBeforeLeavingRef.current = () =>
-    notebook.asksBeforeLeaving(mate.ownGame().moves);
+  // From here rather than main.tsx: its notice needs the mounted toaster.
   useEffect(() => {
-    if (client.isNative) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (asksBeforeLeavingRef.current()) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [client]);
-
-  // Initial load: presets + CLI / URL startup options.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [loadedPresets, loadedParams, startup] = await Promise.all([
-          client.listPresets().then(shownPresets),
-          client.listEngineParams(),
-          client.getStartupArgs(),
-        ]);
-        if (cancelled) return;
-        setPresets(loadedPresets);
-        setEngineParams(loadedParams);
-        let activePreset = loadedPresets[0] ?? null;
-        if (startup.preset) {
-          const found = loadedPresets.find((p) => p.name === startup.preset);
-          if (found) activePreset = found;
-        }
-        if (activePreset) {
-          const player = playerFromPreset(
-            activePreset,
-            startup.external ?? DEFAULT_EXTERNAL_COMMAND,
-          );
-          if (startup.external) player.engine = "external";
-          setPlayers([player, { ...player }]);
-        }
-
-        if (startup.overlay) {
-          const valid: BoardOverlay[] = [
-            "none",
-            "eval",
-            "pv",
-            "candidates",
-          ];
-          if (valid.includes(startup.overlay as BoardOverlay)) {
-            setOverlay(startup.overlay as BoardOverlay);
-          }
-        }
-
-        if (startup.moves) {
-          setMovesText(startup.moves);
-          await loadText(startup.moves);
-        } else if (startup.open && client.openFile) {
-          const content = await client.openFile(startup.open);
-          await loadText(content, startup.open);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setStatus(errorText(err));
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // Run once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!import.meta.env.PROD || isTauriRuntime()) return;
+    // Offline or blocked, the app does without.
+    startAnalytics().catch(() => {});
   }, []);
 
-  // Advance engine auto-play whenever idle and it's an engine-controlled side's turn.
-  useEffect(() => {
-    if (game.outcome !== null) {
-      if (enginePlays[0] || enginePlays[1]) {
-        setEnginePlays([false, false]);
-      }
-      return;
-    }
-    const sideIdx = sideIndex(game.turn);
-    if (
-      !thinking &&
-      !thinkingRef.current &&
-      !inFlightMoveRef.current &&
-      enginePlays[sideIdx] &&
-      enginePlaysRef.current[sideIdx] &&
-      !players[sideIdx].manual
-    ) {
-      // On the empty board the built-in engine opens at H8 at once, whatever
-      // its time control: there is nothing to search.
-      if (game.moves.length === 0 && players[sideIdx].engine === "alphabeta") {
-        void applyPlayMove(OPENING_MOVE);
-        return;
-      }
-      const name = engineDisplayName(players[sideIdx]);
-      const existing = analyses.find(
-        (a) => a.engine === name && a.ply === game.ply,
-      );
-      const best = existing?.done?.result.best;
-      if (best) {
-        // Without limits the found move waits for Play now.
-        if (!analyzesOnly(players[sideIdx])) void applyPlayMove(best);
-      } else {
-        void startSearch(true);
-      }
-    }
-  }, [
-    analyses,
-    applyPlayMove,
-    enginePlays,
-    game,
-    players,
-    setEnginePlays,
-    startSearch,
-    thinking,
-  ]);
+  // --- Between the tabs ---
 
-  // A colour switched to Manual while the engine searches for it: stop.
-  useEffect(() => {
-    const t = thinkingRef.current;
-    if (t?.autoPlay && players[sideIndex(t.turn)].manual) {
-      void stopSearch();
-    }
-  }, [players, stopSearch]);
-
-  // Keyboard navigation shortcuts.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      // A game found is shown over the board: the board stays as it is.
-      if (databasePreviewRef.current) {
-        if (e.key === "Escape") closeDatabasePreview();
-        return;
-      }
-      const kind: NavKind | null =
-        e.key === "ArrowLeft"
-          ? "undo"
-          : e.key === "ArrowRight"
-            ? "redo"
-            : e.key === "Home"
-              ? "first"
-              : e.key === "End"
-                ? "last"
-                : null;
-      if (kind !== null && navigate(kind)) e.preventDefault();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate, closeDatabasePreview]);
-
-  const currentAnalysis = useMemo(
-    () => [...analyses].reverse().find((a) => a.ply === game.ply),
-    [analyses, game.ply],
-  );
-
-  const currentKey = movesKey(game.moves);
-  const database = useDatabase(
-    client,
-    game.moves,
-    currentKey,
-    tab === "database",
-    () => databaseInputRef.current?.click(),
-  );
-  // A game shown over the board is the database's it was found in.
-  useEffect(closeDatabasePreview, [database.info, closeDatabasePreview]);
-  /** The moves played next in the board's position, found by the Database
-   * tab's search, if it searches by position. */
-  const databaseNextMoves = database.filters.usePosition
-    ? (database.result?.nextMoves ?? null)
-    : null;
-  /** On the Database tab, the moves played next in the board's position. */
-  const databaseMarkList = useMemo(
-    () =>
-      showDatabaseMarks && databaseNextMoves !== null
-        ? databaseMarks(databaseNextMoves, game.turn)
-        : [],
-    [showDatabaseMarks, databaseNextMoves, game.turn],
-  );
-  /** On the Database tab, the next move played most in the board's
-   * position: what the toolbar's Play plays. */
-  const databaseMostPlayed = databaseNextMoves?.[0]?.point ?? null;
-  /** The Mate tab shows no overlay: only its own mate; the Database tab
-   * only the moves played next. */
-  const shownOverlay: BoardOverlay =
-    tab === "mate" || tab === "database" ? "none" : overlay;
-  const overlayContent = useMemo(
-    () =>
-      computeOverlayContent(
-        shownOverlay,
-        currentAnalysis,
-        mate.shownRun ?? undefined,
-        game.turn,
-        game.fourBlock,
-      ),
-    [shownOverlay, currentAnalysis, mate.shownRun, game.turn, game.fourBlock],
-  );
-  /** The line on the board: in Mate mode the rest of the mate line, in the
-   * Database tab the moves played next as marks, else the overlay's. */
-  const { line, marks, lineFirst } = useMemo(
-    () =>
-      mate.rest !== null
-        ? { line: mate.rest, marks: [], lineFirst: game.turn }
-        : tab === "database"
-          ? { line: [], marks: databaseMarkList, lineFirst: game.turn }
-          : overlayContent,
-    [mate.rest, game.turn, overlayContent, databaseMarkList, tab],
-  );
-
-  /** Moving to the Mate or Database tab stops the engine: it keeps running
-   * only where its search is shown, the Notebook and Engine tabs. Leaving the
-   * Mate tab stops the mate solver and ends Mate mode, the board back as it
-   * was before. */
+  /** Leaving the Engine tab stops the engine: it runs only where its search
+   * is shown. Leaving the Mate tab stops the mate solver and ends Mate mode,
+   * the board back as it was before. */
   const changeTab = (next: TabId) => {
     if (next === tab) return;
-    if (next === "mate" || next === "database") {
-      stopAutoPlay();
-      if (thinkingRef.current?.kind === "search") void stopSearch();
-    }
+    if (tab === "engine") engine.stop();
     if (tab === "mate") mate.leave();
-    if (next !== "database") closeDatabasePreview();
+    if (tab === "database") database.closePreview();
     setTab(next);
   };
 
-  const autoPlaying = enginePlays[0] && enginePlays[1];
-  /** The colours the engine plays in Auto mode: those not set to Manual. */
+  /** The colours the engine plays after Start: those not set to Manual. */
   const engineSides: [boolean, boolean] = [
     !players[0].manual,
     !players[1].manual,
   ];
 
-  /** In Auto mode, the best move so far of the engine to move: its finished
-   * search's, or else its latest iteration's. */
-  const playNowMove = useMemo(() => {
-    if (!autoPlaying || game.outcome !== null) return null;
-    const player = players[sideIndex(game.turn)];
-    if (player.manual) return null;
-    const name = engineDisplayName(player);
-    const a = analyses.find((x) => x.engine === name && x.ply === game.ply);
-    return a?.done?.result.best ?? a?.iterations.at(-1)?.result.best ?? null;
-  }, [analyses, autoPlaying, game, players]);
-
-
-  const humanToMove =
-    game.outcome === null &&
-    !(enginePlays[sideIndex(game.turn)] && engineSides[sideIndex(game.turn)]);
-
-  const handleCopyMoves = async () => {
-    try {
-      const formatted = await client.formatMoves(game.moves);
-      await navigator.clipboard.writeText(formatted);
-      toast.success("Copied the moves");
-    } catch (err) {
-      toast.error("Could not copy the moves", { description: errorText(err) });
-    }
+  /** Start, in the Engine tab. */
+  const startEngine = () => {
+    changeTab("engine");
+    engine.start();
   };
 
-  /** A game found in the database, shown over the board in its own
-   * orientation as recorded (as it would be loaded), at the board's
-   * position's ply when the search was by position. */
-  const previewDatabaseGame = async (row: DatabaseGameRowDto) => {
-    const seq = ++databasePreviewSeq.current;
-    try {
-      const g = await client.databaseGame(
-        row.index,
-        database.filters.usePosition ? game.moves : null,
-      );
-      if (seq === databasePreviewSeq.current) setDatabasePreview(g);
-    } catch (err) {
-      toast.error("Could not read the game", { description: errorText(err) });
-    }
+  /** Goes to the Engine tab and starts the engine there; with both colours
+   * set to Manual there is no engine to start. */
+  const openEngine = () => {
+    if (canStart(engineSides)) startEngine();
+    else changeTab("engine");
   };
 
-  /** The game shown over the board, put in the board's moves. */
-  const loadDatabaseGame = async (g: DatabaseGameDto) => {
-    if (!(await mayDiscard())) return;
-    closeDatabasePreview();
-    try {
-      const loaded = await loadRecord(
-        {
-          label: g.label,
-          moves: g.moves,
-          data: withGame(EMPTY_NOTEBOOK, databaseGameInfo(g)),
-        },
-        g.ply,
-      );
-      if (loaded && g.illegalAt !== null) {
-        toast.warning(`Loaded up to move ${g.illegalAt - 1}`, {
-          description: `Move ${g.illegalAt} of this game is not legal under Renju's rules.`,
-        });
-      }
-    } catch (err) {
-      toast.error("Could not load the game", { description: errorText(err) });
-    }
+  /** Starts the engine on the position after `moves`, in the Engine tab. */
+  const analyzePosition = async (moves: PointDto[]) => {
+    await variations.showMoves(moves);
+    openEngine();
   };
 
-  /** Close: an empty board for a new game, of no file. */
-  const handleClose = () => {
-    stopAutoPlay();
-    void stopSearch();
-    gameRef.current = EMPTY_GAME;
-    setGame(EMPTY_GAME);
-    setAnalyses([]);
-    mate.forgetGame();
-    setStatus("");
-    openInNotebook({ moves: [], data: EMPTY_NOTEBOOK }, null);
-  };
-
-  /** Reset: back to the notebook as recorded in the game's file. */
-  const handleReset = () => {
-    const { file, saved } = notebook;
-    if (file === null) return;
-    loadingFileRef.current = file;
-    void loadRecord({ label: file.path, ...saved });
-  };
-
-  /** Open: the system's open dialog, or the browser's file picker. */
-  const handleOpenFile = async () => {
-    if (!(await mayDiscard())) return;
-    if (!client.openGameFile) {
-      fileInputRef.current?.click();
-      return;
-    }
-    try {
-      const opened = await client.openGameFile();
-      if (opened !== null) await loadFileText(opened.text, opened.path);
-    } catch (err) {
-      toast.error("Could not open the file", { description: errorText(err) });
-    }
-  };
-
-  /** Save: the notebook with every move of the game, to its file, or where
-   * the system's save dialog says for a game of no notebook file; off the
-   * desktop app, a download. */
-  const handleSaveFile = async () => {
-    const content = {
-      moves: mate.ownGame().moves,
-      data: notebook.dataRef.current,
-    };
-    const file = notebook.file;
-    const name = notebookFileName(file?.path ?? null);
-    try {
-      const text = await client.formatNotebook(
-        toNotebook(content.moves, content.data),
-      );
-      let saved: string | null;
-      if (client.saveGameFile && client.saveFile) {
-        if (file?.notebook) {
-          await client.saveFile(file.path, text);
-          saved = file.path;
-        } else {
-          saved = await client.saveGameFile(text, name);
-        }
-      } else {
-        saved = file?.notebook ? file.path : name;
-        downloadBlob(new Blob([text], { type: "application/json" }), saved);
-      }
-      if (saved !== null) {
-        notebook.markSaved(content, saved);
-        toast.success("Saved the notebook", { description: saved });
-      }
-    } catch (err) {
-      toast.error("Could not save the notebook", { description: errorText(err) });
-    }
-  };
-
-  /** Saves the board as shown, overlay and all, as a PNG. */
-  const handleScreenshot = async () => {
-    const svg = boardRef.current?.querySelector("svg");
-    if (!svg) return;
-    const name = "quintet-board.png";
-    try {
-      const png = await svgToPng(svg);
-      if (client.saveImage) {
-        const path = await client.saveImage(png, name);
-        if (path !== null) {
-          toast.success("Saved the screenshot", { description: path });
-        }
-      } else {
-        downloadBlob(png, name);
-        toast.success("Saved the screenshot", { description: name });
-      }
-    } catch (err) {
-      toast.error("Could not save the screenshot", {
-        description: errorText(err),
-      });
-    }
-  };
-
-  /** Save animation: the moves the board walks, as the Mate tab has them. */
-  const openAnimationDialog = () => setAnimationSource(mate.animationSource());
-
-  /** Saves the board and its stones from one position to another as an
-   * animated GIF, in the board's colour and with its numbers as shown. */
-  const handleSaveAnimation = async ({
-    moves,
-    from,
-    to,
-    frameMs,
-  }: AnimationRequest) => {
-    const svg = boardRef.current?.querySelector("svg");
-    const name = "quintet-board.gif";
-    try {
-      const gif = await boardAnimation({
-        moves,
-        extra: animationSource?.extra,
-        passAt: animationSource?.passAt,
-        from,
-        to,
-        frameMs,
-        lastFrameMs: frameMs * ANIMATION_LAST_FRAME_HOLD,
-        showNumbers,
-        boardColor,
-        font: svg ? getComputedStyle(svg).fontFamily : "sans-serif",
-      });
-      let saved: string | null;
-      if (client.saveImage) {
-        saved = await client.saveImage(gif, name);
-      } else {
-        downloadBlob(gif, name);
-        saved = name;
-      }
-      if (saved !== null) {
-        setAnimationSource(null);
-        toast.success("Saved the animation", { description: saved });
-      }
-    } catch (err) {
-      toast.error("Could not save the animation", {
-        description: errorText(err),
-      });
-    }
-  };
-
-  const handleDropFile = (e: React.DragEvent) => {
-    e.preventDefault();
-    const file = e.dataTransfer.files[0];
-    if (!file) return;
-    void mayDiscard().then(async (yes) => {
-      if (yes) await loadFileText(await file.text(), file.name);
-    });
+  /** Goes to the Mate tab and solves the board's position there. */
+  const solvePosition = () => {
+    mate.solveOnEntry();
+    changeTab("mate");
   };
 
   /** Shows a mate kept for a position of the game in the Mate tab. */
   const showMate = async (line: MateLine) => {
-    await navigateToPly(line.baseMoves.length);
+    await variations.showMoves(line.baseMoves);
     mate.recall(line);
     changeTab("mate");
   };
 
-  /** The engine's time control, at the top of the Engine tab. */
-  const multipvMax = maxMultipv(engineParams);
-  const multipv = boardMultipvOn(players);
-  const presetBar = (
-    <PresetBar
-      presets={presets}
-      preset={boardPresetOf(players, presets, multipvMax)}
-      onSelectPreset={(p) =>
-        // A colour set to Manual stays so, and multipv as its switch shows.
-        setPlayers((prev) => {
-          const next = (s: PlayerSettings): PlayerSettings => {
-            const player = playerFromPreset(p, s.externalCommand);
-            return {
-              ...player,
-              manual: s.manual,
-              params: withMultipv(player.params, multipv ? multipvMax : 0),
-            };
-          };
-          return [next(prev[0]), next(prev[1])];
-        })
-      }
-      multipv={multipv}
-      onMultipvChange={(on) =>
-        setPlayers((prev) => {
-          const next = (s: PlayerSettings): PlayerSettings => ({
-            ...s,
-            params: withMultipv(s.params, on ? multipvMax : 0),
-          });
-          return [next(prev[0]), next(prev[1])];
-        })
-      }
-      // After the menu has closed and given focus back to its button, so
-      // that the dialog keeps the focus.
-      onSelectCustom={() => window.setTimeout(() => setSettingsOpen(true))}
-    />
+  // --- The games found in the database ---
+
+  /** Plays a next move of the Database tab, whose row goes with it. */
+  const playFoundMove = (p: PointDto) => {
+    setRowHover(null);
+    void engine.playMove(p);
+  };
+
+  /** Puts a game found in place of the notebook's and shows it in the
+   * Notebook tab. */
+  const replaceWithFound = async (found: DatabaseGameDto) => {
+    if (!(await files.mayDiscard())) return;
+    database.closePreview();
+    const loaded = await files.loadGame(
+      {
+        label: found.label,
+        moves: found.moves,
+        data: withGame(notebookOf(found.moves), databaseGameInfo(found)),
+      },
+      found.ply,
+    );
+    if (!loaded) return;
+    changeTab("notebook");
+    warnIllegal(found);
+  };
+
+  /** Adds a game found to the notebook as a variation. The Database tab and
+   * the board's position stay, to go on with the search. */
+  const addFound = (found: DatabaseGameDto) => {
+    database.closePreview();
+    const { at, added } = notebook.addGame(
+      found.moves,
+      databaseGameInfo(found),
+    );
+    if (added) {
+      variations.refreshLine();
+      toast.success("Added the game as a variation", {
+        description: `From move ${at.length}, ${pointToNotation(at[at.length - 1])}`,
+      });
+    } else {
+      toast.info("The notebook already has all the moves of this game");
+    }
+    warnIllegal(found);
+  };
+
+  const dropFile = async (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    if (DATABASE_FILE.test(file.name)) {
+      changeTab("database");
+      database.closePreview();
+      void database.openFile(file);
+    } else if (await files.mayDiscard()) {
+      await files.loadBrowserFile(file);
+    }
+  };
+
+  // --- The arrows and the keys ---
+
+  /** Goes along the game's moves, or what the Mate tab walks instead:
+   * false when there is nowhere to go. */
+  const { navigateTo, boardLine } = engine;
+  const navigate = useCallback(
+    (kind: NavKind): boolean => {
+      const inMate = mate.navigate(kind);
+      if (inMate !== null) return inMate;
+      // From where a press just before this one is still going.
+      const { line, ply } = boardLine();
+      const target = navTarget(kind, ply, line.length);
+      if (target < 0 || target > line.length || target === ply) return false;
+      void navigateTo(line, target);
+      return true;
+    },
+    [boardLine, mate.navigate, navigateTo],
   );
+
+  // In Mate mode or with stones added, the board's moves are not the game's
+  // own to walk.
+  const boardIsMates = mate.mode || mate.editing;
+  const { showSibling } = variations;
+  useKeyboard({
+    navigate,
+    showSibling: useCallback(
+      (step: 1 | -1) => !boardIsMates && showSibling(step),
+      [boardIsMates, showSibling],
+    ),
+    closePreview: database.preview && database.closePreview,
+  });
 
   return (
     <TooltipProvider>
@@ -1245,206 +258,126 @@ export function App() {
         <div
           className="app-frame mx-auto h-(--app-h) max-h-[720px] w-full max-w-[1280px] overflow-hidden portrait:flex portrait:max-h-none portrait:flex-col"
           onDragOver={(e) => e.preventDefault()}
-          onDrop={handleDropFile}
+          onDrop={(e) => void dropFile(e)}
         >
-          {/* Portrait (phones and tablets held upright): the two areas stack, the
-            board on top spanning the width and the tabs filling the rest. The
-            page itself never scrolls: the board and its controls stay put and
-            only the tab contents scroll. A page scrolled under the status bar
-            would also get the system's blur on iOS. */}
+          {/* Portrait (phones and tablets held upright): the two areas stack,
+              the board on top spanning the width and the tabs filling the
+              rest. The page itself never scrolls: the board and its controls
+              stay put and only the tab contents scroll. A page scrolled under
+              the status bar would also get the system's blur on iOS. */}
           <main className="grid h-full w-full grid-cols-2 portrait:flex portrait:min-h-0 portrait:flex-1 portrait:flex-col">
-            {/* Board area: Board + Controls sharing exact width, on the side
-              chosen in Display options (left by default). Its border divides
-              it from the tabs: vertical beside them, horizontal above them. */}
+            {/* The board and its toolbar, sharing their width, on the side
+                chosen in Display options. The border divides it from the
+                tabs: vertical beside them, horizontal above them. */}
             <section
               className={cn(
                 "flex h-full min-h-0 flex-col items-center justify-center p-4 portrait:order-none portrait:h-auto portrait:shrink-0 portrait:border-x-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2",
-                boardSide === "left" ? "border-r" : "order-last border-l",
+                options.boardSide === "left"
+                  ? "border-r"
+                  : "order-last border-l",
               )}
             >
               <div className="flex w-[min(600px,100%,calc(var(--app-h)-7.5rem))] flex-col gap-2 portrait:w-full">
-                <div ref={boardRef} className="relative">
-                  <div inert={databasePreview !== null}>
-                  <BoardView
-                    stones={
-                      databasePreview
-                        ? stonesOf(databasePreview.moves)
-                        : mate.stones
-                    }
-                    // In Mate mode, only the mate's moves are marked last:
-                    // not the game's own, on the mate's base.
-                    lastMove={
-                      databasePreview
-                        ? (databasePreview.moves.at(-1) ?? null)
-                        : mate.step === 0
-                          ? null
-                          : game.lastMove
-                    }
-                    veil={databasePreview !== null}
-                    showNumbers={showNumbers}
-                    boardColor={boardColor}
-                    forbiddens={
-                      showForbiddens && !databasePreview ? game.forbiddens : []
-                    }
-                    line={databasePreview ? [] : line}
-                    lineFirst={lineFirst}
-                    lineStart={
-                      game.ply +
-                      mate.numberOffset +
-                      (lineFirst === game.turn ? 1 : 2)
-                    }
-                    highlightFirst={
-                      shownOverlay === "pv" ||
-                      mate.shownRun !== null ||
-                      mate.mode
-                    }
-                    finish={databasePreview ? [] : mate.finish}
-                    marks={databasePreview ? [] : marks}
-                    hoverStone={
-                      databasePreview ? null : mate.hoverStone(humanToMove)
-                    }
-                    focus={
-                      !databasePreview && candidateFocus
-                        ? { point: candidateFocus, player: game.turn }
-                        : null
-                    }
-                    onPlay={(pt) => {
-                      if (!mate.play(pt)) void applyPlayMove(pt);
-                    }}
-                    onHoverPoint={setBoardHover}
-                  />
-                  </div>
-                </div>
-
-                <BoardControls
-                  canUndo={
-                    mate.step !== null
-                      ? mate.step > 0
-                      : !mate.editing && game.canUndo
-                  }
-                  canRedo={
-                    mate.line !== null && mate.step !== null
-                      ? !mate.deviating && mate.step < mate.line.path.length
-                      : !mate.editing && game.canRedo
-                  }
-                  mateLine={mate.mode ? { onClear: mate.clearLine } : null}
-                  showNumbers={showNumbers}
-                  showForbiddens={showForbiddens}
-                  boardColor={boardColor}
-                  layout={
-                    portrait
-                      ? null
-                      : { boardSide, onSelectBoardSide: setBoardSide }
-                  }
-                  tabs={portrait ? { tab, onSelectTab: changeTab } : null}
+                <BoardArea
+                  boardRef={boardRef}
+                  tab={tab}
+                  game={game}
+                  engine={engine}
+                  mate={mate}
+                  database={database}
+                  notebook={notebook}
+                  options={options}
                   overlay={overlay}
-                  mate={
-                    tab === "mate"
-                      ? {
-                          lineView: mate.lineView,
-                          onSelectLineView: mate.setLineView,
-                          canSolve: mate.solveBlocked === null,
-                          solving: mate.solving,
-                          solveBlocked: mate.solveBlocked,
-                          onSolve: mate.solve,
-                          onStop: () => void stopSearch(),
-                          placing: mate.placing,
-                          onSelectPlacing: mate.setPlacing,
-                          canPlace: mate.canPlace,
-                          extraStones: mate.extraStones.length,
-                          onClearExtraStones: mate.clearExtraStones,
-                        }
-                      : null
-                  }
-                  database={
-                    tab === "database"
-                      ? {
-                          mostPlayed:
-                            databaseMostPlayed &&
-                            pointToNotation(databaseMostPlayed),
-                          onPlayMostPlayed: () => {
-                            if (databaseMostPlayed === null) return;
-                            setCandidateFocus(null);
-                            void applyPlayMove(databaseMostPlayed);
-                          },
-                          preview: databasePreview && {
-                            label: databasePreview.label,
-                            result: resultText(databasePreview.row.result),
-                            moves: databasePreview.moves.length,
-                          },
-                          onClosePreview: closeDatabasePreview,
-                          onOpenPreview: () => {
-                            if (databasePreview) {
-                              void loadDatabaseGame(databasePreview);
-                            }
-                          },
-                          showMarks: showDatabaseMarks,
-                          onToggleMarks: () =>
-                            setShowDatabaseMarks((v) => !v),
-                        }
-                      : null
-                  }
-                  autoPlaying={autoPlaying}
+                  focus={rowHover}
+                  onHover={setBoardHover}
+                />
+                <BoardToolbar
+                  tab={tab}
+                  onSelectTab={changeTab}
+                  portrait={portrait}
+                  game={game}
+                  engine={engine}
                   engineSides={engineSides}
-                  canPlayNow={playNowMove !== null}
-                  onFirst={() => navigate("first")}
-                  onUndo={() => navigate("undo")}
-                  onRedo={() => navigate("redo")}
-                  onLast={() => navigate("last")}
-                  onToggleNumbers={() => setShowNumbers((v) => !v)}
-                  onToggleForbiddens={() => setShowForbiddens((v) => !v)}
-                  onSelectBoardColor={setBoardColor}
-                  onStartAuto={() => setEnginePlays([true, true])}
-                  onStopAuto={stopAutoPlay}
-                  onPlayNow={() => {
-                    if (playNowMove) void applyPlayMove(playNowMove);
-                  }}
+                  onStartEngine={startEngine}
+                  onOpenEngine={openEngine}
+                  mate={mate}
+                  onOpenMate={solvePosition}
+                  database={database}
+                  onPlayMove={playFoundMove}
+                  // With no game info of its own, the notebook is likely
+                  // there to be replaced.
+                  onReplaceGame={(found) => void replaceWithFound(found)}
+                  onAddGame={addFound}
+                  onNavigate={navigate}
+                  options={options}
+                  onChangeOptions={setOptions}
+                  overlay={overlay}
                   onSelectOverlay={setOverlay}
-                  onCopyMoves={() => void handleCopyMoves()}
-                  onScreenshot={() => void handleScreenshot()}
-                  onSaveAnimation={openAnimationDialog}
-                  onPasteMoves={() => setPasteOpen(true)}
+                  actions={{
+                    onCopyMoves: () => void boardExport.copyMoves(game.moves),
+                    onPasteMoves: () => setPasteOpen(true),
+                    onScreenshot: () => void boardExport.saveScreenshot(),
+                    // The moves the board walks, as the Mate tab has them.
+                    onSaveAnimation: () =>
+                      boardExport.setAnimation(mate.animationSource()),
+                  }}
                 />
               </div>
             </section>
 
-            {/* Tabs area (640x720), beside the board, below it in portrait */}
+            {/* The tabs, beside the board, below it in portrait. */}
             <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 portrait:h-auto portrait:flex-1 portrait:px-2 portrait:pt-3">
               <Tabs
                 value={tab}
                 onValueChange={(v) => changeTab(v as TabId)}
                 className="min-h-0 flex-1"
               >
-                {/* In portrait the toolbar's tab button stands in for the
-                  bar, leaving the tab its height. */}
+                {/* In portrait the toolbar's buttons, to the other tabs and
+                    back, stand in for the bar, leaving the tab its height. */}
                 <TabsList
                   variant="line"
                   className="w-full justify-start border-b p-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
                 >
                   {TABS.map(({ id, label, icon: Icon }) => (
-                    <TabsTrigger key={id} value={id} className="flex-none px-3">
+                    <TabsTrigger
+                      key={id}
+                      value={id}
+                      className="flex-none px-3 max-lg:px-1.5 max-[840px]:[&>svg]:hidden"
+                      onClick={releaseClickFocus}
+                    >
                       <Icon />
                       {label}
                     </TabsTrigger>
                   ))}
                 </TabsList>
 
-                <TabsContent value="notebook" className="min-h-0 overflow-y-auto">
+                <TabsContent
+                  value="notebook"
+                  className="min-h-0 overflow-y-auto"
+                >
                   <NotebookPanel
-                    allMoves={game.allMoves}
-                    ply={game.ply}
+                    moves={game.moves}
+                    line={game.allMoves}
                     data={notebook.data}
                     onChangeGame={notebook.setGame}
                     onChangeComment={notebook.setComment}
+                    onAnalyze={(moves) => void analyzePosition(moves)}
                     onShowMate={(line) => void showMate(line)}
-                    onSelectPly={(p) => void navigateToPly(p)}
+                    onSelectMoves={(moves) => void variations.showMoves(moves)}
+                    onSetMainLine={variations.setMainLine}
+                    onDeleteMoves={variations.deleteMoves}
+                    onAddVariation={(moves, line) =>
+                      void variations.add(moves, line)
+                    }
                     file={notebook.file?.path ?? null}
-                    changed={notebook.isChanged(game.allMoves)}
-                    canSave={notebook.canSave(game.allMoves)}
-                    onClose={handleClose}
-                    onReset={handleReset}
-                    onOpenFile={() => void handleOpenFile()}
-                    onSaveFile={() => void handleSaveFile()}
+                    changed={notebook.changed}
+                    canSave={notebook.canSave}
+                    onClose={files.close}
+                    onReset={files.reset}
+                    onOpenFile={() => void files.openFile()}
+                    onSaveFile={() => void files.save()}
+                    showInfo={notebook.showInfo}
+                    onToggleInfo={notebook.setShowInfo}
                   />
                 </TabsContent>
 
@@ -1454,18 +387,13 @@ export function App() {
                   // with the table instead of squeezing it.
                   className="flex min-h-0 flex-col gap-3 overflow-hidden portrait:overflow-y-auto"
                 >
-                  <div className="shrink-0">{presetBar}</div>
-                  <div className="shrink-0">
-                    <PositionSummary current={currentAnalysis} />
-                  </div>
-                  <div className="min-h-0 flex-1 portrait:flex-none">
-                    <RootMovesTable
-                      rootMoves={analyses.at(-1)?.rootMoves ?? []}
-                      multipv={analyses.at(-1)?.multipv ?? false}
-                      onHoverMove={setCandidateFocus}
-                      boardFocus={boardHover}
-                    />
-                  </div>
+                  <EngineTab
+                    engine={engine}
+                    settings={settings}
+                    onOpenSettings={() => setSettingsOpen(true)}
+                    boardHover={boardHover}
+                    onHoverMove={setRowHover}
+                  />
                 </TabsContent>
 
                 <TabsContent
@@ -1474,87 +402,21 @@ export function App() {
                   // conditions under it.
                   className="flex min-h-0 flex-col gap-3 overflow-y-auto"
                 >
-                  <div className="shrink-0">
-                    <MateBar
-                      mode={mate.form.mode}
-                      onSelectMode={(mode) =>
-                        mate.setForm((f) => ({ ...f, mode }))
-                      }
-                      attacker={mate.form.attacker}
-                      onSelectAttacker={mate.selectAttacker}
-                      showParams={mate.showParams}
-                      onToggleParams={mate.setShowParams}
-                      paramsChanged={mateParamsChanged(mate.form)}
-                      onResetParams={() => mate.setForm(resetMateParams)}
-                    />
-                  </div>
-                  {mate.showParams && (
-                    <div className="shrink-0">
-                      <MateParams form={mate.form} onChangeForm={mate.setForm} />
-                    </div>
-                  )}
-                  <MatePanel
-                    form={mate.form}
+                  <MateTab
+                    mate={mate}
                     turn={game.turn}
-                    runningSec={mate.solving ? thinkingElapsedSec : null}
-                    run={mate.shownRun}
-                    line={
-                      mate.line !== null && mate.step !== null
-                        ? {
-                            line: mate.line,
-                            step: mate.step,
-                            fromOne: mate.lineView === "fromOne",
-                          }
-                        : null
-                    }
-                    extraStones={mate.mode ? [] : mate.extraStones}
+                    thinking={engine.thinking}
                   />
                 </TabsContent>
 
-
-                <TabsContent value="database" className="min-h-0 overflow-y-auto">
-                  <DatabasePanel
-                    menu={
-                      database.info !== null && (
-                        <DatabaseMenu
-                          file={{
-                            name: database.name,
-                            games: database.info.games,
-                            date: database.info.date,
-                          }}
-                          opening={database.opening}
-                          onOpen={database.open}
-                          onClose={() => {
-                            closeDatabasePreview();
-                            setCandidateFocus(null);
-                            database.close();
-                          }}
-                        />
-                      )
-                    }
-                    info={database.info}
-                    name={database.name}
-                    opening={database.opening}
-                    filters={database.filters}
-                    onChangeFilters={database.setFilters}
-                    onSuggest={database.suggest}
-                    showConditions={databaseConditions}
-                    onToggleConditions={setDatabaseConditions}
-                    result={database.result}
-                    searching={database.searching}
-                    turn={game.turn}
-                    onOpen={database.open}
-                    view={databaseView}
-                    onChangeView={setDatabaseView}
-                    onPlayMove={(pt) => {
-                      setCandidateFocus(null);
-                      void applyPlayMove(pt);
-                    }}
-                    onHoverMove={setCandidateFocus}
-                    onLoadGame={(row) => void previewDatabaseGame(row)}
-                    previewIndex={databasePreview?.row.index ?? null}
-                    onLoadMore={database.loadMore}
-                    onLoadMorePlayers={database.loadMorePlayers}
+                <TabsContent
+                  value="database"
+                  className="min-h-0 overflow-y-auto"
+                >
+                  <DatabaseTab
+                    database={database}
+                    onPlayMove={playFoundMove}
+                    onHoverMove={setRowHover}
                   />
                 </TabsContent>
               </Tabs>
@@ -1566,123 +428,48 @@ export function App() {
           </main>
         </div>
       </div>
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent
-          aria-describedby={undefined}
-          // Focus the dialog itself: focusing its first button would pop up
-          // the button's tooltip.
-          onOpenAutoFocus={(e) => {
-            e.preventDefault();
-            (e.currentTarget as HTMLElement).focus();
-          }}
-          className={
-            portrait
-              ? "flex max-h-[calc(var(--app-h)-2rem)] flex-col outline-none sm:max-w-lg"
-              : // As tall as the screen allows, whatever it shows, so that its
-                // size stays put when its contents change.
-                "flex h-[calc(var(--app-h)-2rem)] flex-col outline-none sm:max-w-[min(64rem,calc(100%-4rem))]"
-          }
-        >
-          <DialogHeader className="shrink-0 text-left">
-            <DialogTitle>Settings</DialogTitle>
-          </DialogHeader>
-          <SettingsPanel
-            layout={portrait ? "tabs" : "columns"}
-            onPickExternal={client.pickEngineFile}
-            presets={presets}
-            engineParams={engineParams}
-            players={players}
-            onChange={(idx, next) =>
-              setPlayers((prev) =>
-                idx === 0 ? [next, prev[1]] : [prev[0], next],
-              )
-            }
-          />
-        </DialogContent>
-      </Dialog>
-      <input
-        ref={fileInputRef}
-        type="file"
-        className="hidden"
-        accept=".json,.txt,.tsv,.psq,.renju,application/json,text/plain"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void file.text().then((txt) => loadFileText(txt, file.name));
-          e.target.value = "";
-        }}
-      />
-      <input
-        ref={databaseInputRef}
-        type="file"
-        className="hidden"
-        accept=".rif,.gz,.xml,application/gzip,application/xml,text/xml"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void database.openFile(file);
-          e.target.value = "";
-        }}
+
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        portrait={portrait}
+        settings={settings}
+        onPickExternal={client.pickEngineFile}
       />
       <PasteMovesDialog
         open={pasteOpen}
         onOpenChange={setPasteOpen}
         text={movesText}
         onChangeText={setMovesText}
-        onLoad={async (text) => {
-          if (!(await mayDiscard())) return false;
-          try {
-            return (await loadText(text)) !== null;
-          } catch (err) {
-            toast.error("Could not load the text", {
-              description: errorText(err),
-            });
-            return false;
-          }
-        }}
-      />
-      <DiscardChangesDialog
-        open={answerDiscard !== null}
-        onAnswer={(discard) => answerDiscard?.answer(discard)}
-      />
-      <AnimationDialog
-        source={animationSource}
-        onClose={() => setAnimationSource(null)}
-        onSave={handleSaveAnimation}
+        onLoad={async (text) =>
+          (await files.mayDiscard()) && files.loadPasted(text)
+        }
       />
       <PickGameDialog
-        records={records}
-        onPick={(rec) => {
-          setRecords([]);
-          void loadRecord(rec);
-        }}
-        onCancel={() => {
-          loadingFileRef.current = null;
-          setRecords([]);
-        }}
+        records={files.choice}
+        onPick={files.pick}
+        onCancel={files.cancelChoice}
       />
-      {/* Over the board, just above its bottom edge; on screens wider than
-          Sonner's mobile layout, centered on the board rather than the
-          window (in that layout the board spans the window). */}
-      <Toaster
-        position="bottom-center"
-        className="min-[601px]:left-(--board-center)!"
-        offset={
-          boardBox === null
-            ? undefined
-            : { bottom: boardBox.bottomGap + TOAST_INSET }
-        }
-        mobileOffset={
-          boardBox === null
-            ? undefined
-            : { bottom: boardBox.bottomGap + TOAST_INSET }
-        }
-        style={
-          boardBox === null
-            ? undefined
-            : ({
-                "--board-center": `${boardBox.centerX}px`,
-              } as React.CSSProperties)
-        }
+      <DiscardChangesDialog
+        open={files.discardQuestion !== null}
+        onAnswer={(discard) => files.discardQuestion?.answer(discard)}
       />
+      <AnimationDialog
+        source={boardExport.animation}
+        onClose={() => boardExport.setAnimation(null)}
+        onSave={boardExport.saveAnimation}
+      />
+      <FileInput
+        inputRef={files.fileInputRef}
+        accept=".json,.txt,.tsv,.psq,.renju,application/json,text/plain"
+        onPick={(file) => void files.loadBrowserFile(file)}
+      />
+      <FileInput
+        inputRef={database.fileInputRef}
+        accept=".rif,.gz,.xml,application/gzip,application/xml,text/xml"
+        onPick={(file) => void database.openFile(file)}
+      />
+      <BoardToaster boardRef={boardRef} />
     </TooltipProvider>
   );
 }

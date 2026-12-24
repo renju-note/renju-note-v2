@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
+import { releaseClickFocus } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedItem<T extends string> {
@@ -43,7 +44,8 @@ export function Segmented<T extends string>({
           key={item.value}
           value={item.value}
           title={item.hint}
-          className="inline-flex h-full shrink-0 items-center justify-center rounded-sm px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm max-sm:px-2"
+          onClick={releaseClickFocus}
+          className="inline-flex h-full shrink-0 items-center justify-center rounded-sm px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm max-lg:px-2"
         >
           {item.label}
         </ToggleGroupPrimitive.Item>

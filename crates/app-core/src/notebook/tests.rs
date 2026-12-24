@@ -29,6 +29,7 @@ fn full() -> Value {
         },
         // Black's three G8-I8, with White far away.
         "moves": ["G8", "A1", "H8", "A3", "I8", "O15"],
+        "variations": [["G8", "A1", "I7"], ["H8", "I9"]],
         "positions": [
             { "moves": [], "comment": "The start.\nTwo lines." },
             {
@@ -297,4 +298,45 @@ fn a_position_keeps_the_last_mate_of_an_attacker_and_stones() {
     let mates = read(&value).unwrap().positions.remove(0).mates;
     assert_eq!(mates.len(), 2);
     assert_eq!(mates[0].line[0].0.to_string(), "F8");
+}
+
+#[test]
+fn variations_are_whole_lines() {
+    let file = json!({
+        "format": "renju-note", "version": 1,
+        "moves": ["H8", "H9"],
+        "variations": [
+            ["H8"],
+            ["H8", "I9"],
+            ["H8", "H9", "J8"],
+            ["H8", "I9", "J8"],
+            ["H8", "I9", "J8"],
+            ["H8", "H9"]
+        ],
+        // A file from before variations: one on none of the lines.
+        "positions": [
+            { "moves": ["H8", "I9"], "comment": "On a variation." },
+            { "moves": ["A1"], "comment": "Off the lines." },
+            { "moves": ["B1"] }
+        ]
+    });
+    assert_eq!(
+        written(&file)["variations"],
+        json!([["H8", "H9", "J8"], ["H8", "I9", "J8"], ["A1"]])
+    );
+}
+
+#[test]
+fn a_game_without_variations_has_none_in_its_file() {
+    let file = json!({ "format": "renju-note", "version": 1, "moves": ["H8"] });
+    assert!(written(&file).get("variations").is_none());
+}
+
+#[test]
+fn variations_must_be_legal() {
+    let file = json!({
+        "format": "renju-note", "version": 1, "moves": [],
+        "variations": [["H8"], ["H8", "H8"]]
+    });
+    assert_eq!(error(&file), "variations[1]: move 2: H8 is not legal");
 }

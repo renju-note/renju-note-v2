@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { movesKey, type MateLine, type PointDto } from "@/engine/types";
+import { toast } from "sonner";
+import type { PointDto } from "@/engine/types";
+import type { MateLine } from "@/lib/mate";
 import {
   EMPTY_NOTEBOOK,
   mateLines,
@@ -12,6 +14,14 @@ import {
   type NotebookData,
   type NotebookGame,
 } from "@/lib/notebook";
+import {
+  withGameAsVariation,
+  withMainLine,
+  withMovesBack,
+  withPlayed,
+  withVariation,
+  withoutMoves,
+} from "@/lib/variations";
 
 /** The file a game is of. */
 export interface GameFile {
@@ -22,27 +32,25 @@ export interface GameFile {
   notebook: boolean;
 }
 
-/** A game with its notebook, as opened or saved. */
-export interface NotebookContent {
-  moves: PointDto[];
-  data: NotebookData;
-}
-
-const EMPTY: NotebookContent = { moves: [], data: EMPTY_NOTEBOOK };
+/** The toast that offers to take a deletion back. */
+const DELETED_TOAST = "notebook-deleted";
 
 /**
- * The notebook of the game on the board: its metadata and what is known by
- * position, the file it is of, and what of it is not saved. The moves are
- * the board's: they are given where they matter.
+ * The notebook of the game on the board: its metadata, its moves and
+ * variations and what is known by position, the file it is of, and what of it
+ * is not saved.
  */
 export function useNotebook() {
   const [data, setData] = useState<NotebookData>(EMPTY_NOTEBOOK);
   const dataRef = useRef(data);
   const [file, setFile] = useState<GameFile | null>(null);
   /** The content as last opened, saved or reset. */
-  const [saved, setSaved] = useState<NotebookContent>(EMPTY);
-  /** The user has written in it since: a comment or metadata. */
+  const [saved, setSaved] = useState<NotebookData>(EMPTY_NOTEBOOK);
+  /** The user has edited it since: a comment, metadata or the variations,
+   * but not only by playing moves. */
   const [written, setWritten] = useState(false);
+  /** Whether the game's metadata is shown in the Notebook tab. */
+  const [showInfo, setShowInfo] = useState(false);
 
   const change = useCallback((update: (d: NotebookData) => NotebookData) => {
     dataRef.current = update(dataRef.current);
@@ -51,8 +59,9 @@ export function useNotebook() {
 
   /** Another game takes the notebook's place. */
   const open = useCallback(
-    (content: NotebookContent, from: GameFile | null) => {
-      change(() => content.data);
+    (content: NotebookData, from: GameFile | null) => {
+      toast.dismiss(DELETED_TOAST);
+      change(() => content);
       setFile(from);
       setSaved(content);
       setWritten(false);
@@ -61,11 +70,11 @@ export function useNotebook() {
   );
 
   /** `content` is now in the file at `path`. */
-  const markSaved = useCallback((content: NotebookContent, path: string) => {
+  const markSaved = useCallback((content: NotebookData, path: string) => {
     setFile({ path, notebook: true });
     setSaved(content);
     // What was written while it was being saved is not.
-    if (dataRef.current === content.data) setWritten(false);
+    if (dataRef.current === content) setWritten(false);
   }, []);
 
   const setComment = useCallback(
@@ -79,6 +88,65 @@ export function useNotebook() {
     (game: NotebookGame) => {
       change((d) => withGame(d, game));
       setWritten(true);
+    },
+    [change],
+  );
+  /** Puts the last of `moves`, played on the board, in the tree. */
+  const addPlayed = useCallback(
+    (moves: PointDto[]) => change((d) => withPlayed(d, moves)),
+    [change],
+  );
+  const addVariation = useCallback(
+    (line: PointDto[]) => {
+      change((d) => withVariation(d, line));
+      setWritten(true);
+    },
+    [change],
+  );
+  /** Adds a game as a variation: see `withGameAsVariation`, whose `at` and
+   * `added` it gives. */
+  const addGame = useCallback(
+    (moves: PointDto[], game: NotebookGame) => {
+      const {
+        data: next,
+        at,
+        added,
+      } = withGameAsVariation(dataRef.current, moves, game);
+      if (added) {
+        change(() => next);
+        setWritten(true);
+      }
+      return { at, added };
+    },
+    [change],
+  );
+  const setMainLine = useCallback(
+    (line: PointDto[]) => {
+      change((d) => withMainLine(d, line));
+      setWritten(true);
+    },
+    [change],
+  );
+  /** Deletes the last of `moves` and what follows it, and offers to take
+   * that back, `onUndo` then being called. */
+  const deleteMoves = useCallback(
+    (moves: PointDto[], onUndo: () => void) => {
+      const before = dataRef.current;
+      change((d) => withoutMoves(d, moves));
+      const after = dataRef.current;
+      setWritten(true);
+      toast("Deleted the moves", {
+        id: DELETED_TOAST,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            change((d) =>
+              d === after ? before : withMovesBack(d, before, moves),
+            );
+            onUndo();
+          },
+        },
+      });
     },
     [change],
   );
@@ -99,9 +167,8 @@ export function useNotebook() {
   /** Every mate kept, by its `mateLineKey`. */
   const lines = useMemo(() => mateLines(data.positions), [data.positions]);
 
-  /** Whether the notebook with `moves` is not as last opened or saved. */
-  const isChanged = (moves: PointDto[]): boolean =>
-    data !== saved.data || movesKey(moves) !== movesKey(saved.moves);
+  /** Not as last opened or saved. */
+  const changed = data !== saved;
 
   return {
     data,
@@ -113,18 +180,23 @@ export function useNotebook() {
     markSaved,
     setComment,
     setGame,
+    addPlayed,
+    addVariation,
+    addGame,
+    setMainLine,
+    deleteMoves,
     addAnalysis,
     keepMate,
     dropMate,
-    isChanged,
+    showInfo,
+    setShowInfo,
+    changed,
     /** Whether Save has something to write. */
-    canSave: (moves: PointDto[]): boolean =>
-      isChanged(moves) ||
-      (file?.notebook !== true &&
-        (moves.length > 0 || data !== EMPTY_NOTEBOOK)),
+    canSave: changed || (file?.notebook !== true && data !== EMPTY_NOTEBOOK),
     /** Whether to ask before another game takes the notebook's place: for
      * what the user wrote, and for any change of a file's game. */
-    asksBeforeLeaving: (moves: PointDto[]): boolean =>
-      written || (file !== null && isChanged(moves)),
+    asksBeforeLeaving: written || (file !== null && changed),
   };
 }
+
+export type NotebookState = ReturnType<typeof useNotebook>;

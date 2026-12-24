@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Table,
   TableBody,
@@ -7,15 +7,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { PointDto, RootMoveDto } from "@/engine/types";
 import {
   compareRootMoves,
   dotMoveFn,
   formatMoveValue,
   formatWinRate,
-  pointToNotation,
-  type PointDto,
-  type RootMoveDto,
-} from "@/engine/types";
+} from "@/lib/evaluation";
+import { formatCount } from "@/lib/format";
+import { pointToNotation } from "@/lib/points";
+import { canHover } from "@/lib/pointer";
+import { cn } from "@/lib/utils";
 
 const MAX_CANDIDATE_ROWS = 10;
 
@@ -48,7 +50,8 @@ const hasSplit = (m: RootMoveDto) =>
 /**
  * The root candidates the board draws with a label (`dotMoveFn`), ranked by
  * `compareRootMoves`. A hovered row shows the candidate's
- * details next to the cursor and marks its point on the board.
+ * details next to the cursor and marks its point on the board. On touch, a
+ * tap on a row opens and closes the details its columns lack, under it.
  */
 export function RootMovesTable({
   rootMoves,
@@ -62,6 +65,11 @@ export function RootMovesTable({
     x: number;
     y: number;
   } | null>(null);
+
+  /** The row opened by a tap, by point, so it stays open when reordered. */
+  const [expanded, setExpanded] = useState<string | null>(null);
+  /** Whether a finger pressed last: not every browser says so on a click. */
+  const touched = useRef(false);
 
   const isDot = dotMoveFn(rootMoves, multipv);
   const ranked = rootMoves
@@ -102,18 +110,30 @@ export function RootMovesTable({
   return (
     <>
       <Table
-        containerClassName="max-h-full overflow-y-auto rounded-md border portrait:max-h-none portrait:overflow-visible"
-        className="table-fixed"
+        containerClassName="@container max-h-full overflow-y-auto rounded-md border portrait:max-h-none portrait:overflow-visible"
+        className="table-fixed @max-md:text-xs @max-md:[&_td]:px-1 @max-md:[&_th]:px-1"
       >
         <TableHeader className="sticky top-0 z-10 bg-background">
           <TableRow className="hover:bg-transparent">
-            <TableHead className="w-[8%] text-right">#</TableHead>
-            <TableHead className="w-[12%]">move</TableHead>
-            <TableHead className="w-[11%] text-right">depth</TableHead>
-            <TableHead className="w-[15%] text-right">rate</TableHead>
-            <TableHead className="w-[16%] text-right">value</TableHead>
-            <TableHead className="w-[19%] text-right">nodes(tr)</TableHead>
-            <TableHead className="w-[19%] text-right">nodes(qs)</TableHead>
+            <TableHead className="w-[8%] @max-md:w-[7%] text-right">
+              #
+            </TableHead>
+            <TableHead className="w-[12%] @max-md:w-[12%]">Move</TableHead>
+            <TableHead className="w-[11%] @max-md:w-[13%] text-right">
+              Depth
+            </TableHead>
+            <TableHead className="w-[15%] @max-md:w-[17%] text-right">
+              Rate
+            </TableHead>
+            <TableHead className="w-[16%] @max-md:w-[17%] text-right">
+              Value
+            </TableHead>
+            <TableHead className="w-[19%] @max-md:w-[17%] text-right">
+              <NodesLabel of="tr" />
+            </TableHead>
+            <TableHead className="w-[19%] @max-md:w-[17%] text-right">
+              <NodesLabel of="qs" />
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -127,24 +147,46 @@ export function RootMovesTable({
               </TableCell>
             </TableRow>
           ) : (
-            rows.map((row, i) => (
-              <TableRow
-                key={pointKey(row.point)}
-                ref={(el) => {
-                  rowRefs.current[i] = el;
-                }}
-                className={`font-mono tabular-nums ${i === focusedIndex ? "bg-muted/50" : ""}`}
-                onMouseEnter={(e) =>
-                  setHovered({ index: i, x: e.clientX, y: e.clientY })
-                }
-                onMouseMove={(e) =>
-                  setHovered({ index: i, x: e.clientX, y: e.clientY })
-                }
-                onMouseLeave={() => setHovered(null)}
-              >
-                <CandidateCells row={row} />
-              </TableRow>
-            ))
+            rows.map((row, i) => {
+              const key = pointKey(row.point);
+              const open = key === expanded;
+              return (
+                <Fragment key={key}>
+                  <TableRow
+                    ref={(el) => {
+                      rowRefs.current[i] = el;
+                    }}
+                    className={cn(
+                      "font-mono tabular-nums",
+                      i === focusedIndex && "bg-muted/50",
+                      open && "border-b-0",
+                    )}
+                    onPointerEnter={(e) =>
+                      canHover(e) &&
+                      setHovered({ index: i, x: e.clientX, y: e.clientY })
+                    }
+                    onPointerMove={(e) =>
+                      canHover(e) &&
+                      setHovered({ index: i, x: e.clientX, y: e.clientY })
+                    }
+                    onPointerLeave={() => setHovered(null)}
+                    onPointerDown={(e) => {
+                      touched.current = !canHover(e);
+                    }}
+                    // A mouse has the popup: it only closes what a tap opened.
+                    onClick={() => {
+                      if (open) setExpanded(null);
+                      else if (touched.current) setExpanded(key);
+                    }}
+                  >
+                    <CandidateCells row={row} />
+                  </TableRow>
+                  {open && (
+                    <CandidateDetails move={row.move} totalNodes={totalNodes} />
+                  )}
+                </Fragment>
+              );
+            })
           )}
         </TableBody>
       </Table>
@@ -166,6 +208,26 @@ export function RootMovesTable({
   );
 }
 
+/** The header of a column of nodes, shorter where the table is narrow. */
+function NodesLabel({ of }: { of: string }) {
+  return (
+    <>
+      <span className="@max-md:hidden">Nodes ({of})</span>
+      <span className="@md:hidden">N ({of})</span>
+    </>
+  );
+}
+
+/** A count of nodes, rounded where the table is narrow. */
+function NodeCount({ count }: { count: number }) {
+  return (
+    <>
+      <span className="@max-md:hidden">{count.toLocaleString()}</span>
+      <span className="@md:hidden">{formatCount(count)}</span>
+    </>
+  );
+}
+
 function CandidateCells({ row }: { row: Row }) {
   const m = row.move;
   return (
@@ -173,7 +235,9 @@ function CandidateCells({ row }: { row: Row }) {
       <TableCell className="text-right text-muted-foreground">
         {row.rank}
       </TableCell>
-      <TableCell className="font-medium">{pointToNotation(row.point)}</TableCell>
+      <TableCell className="font-medium">
+        {pointToNotation(row.point)}
+      </TableCell>
       <TableCell className="text-right">{m.depth}</TableCell>
       <TableCell className="text-right">
         {formatWinRate(m.winRate, m.upperBound)}%
@@ -182,12 +246,47 @@ function CandidateCells({ row }: { row: Row }) {
         {formatMoveValue(m.value, m.upperBound)}
       </TableCell>
       <TableCell className="text-right">
-        {hasSplit(m) ? m.split.tree.toLocaleString() : "—"}
+        {hasSplit(m) ? <NodeCount count={m.split.tree} /> : "—"}
       </TableCell>
       <TableCell className="text-right">
-        {hasSplit(m) ? m.split.quiescence.toLocaleString() : "—"}
+        {hasSplit(m) ? <NodeCount count={m.split.quiescence} /> : "—"}
       </TableCell>
     </>
+  );
+}
+
+/** The share of the search's nodes spent on a move. */
+function nodeShare(m: RootMoveDto, totalNodes: number): string {
+  return totalNodes > 0 ? `${((m.nodes / totalNodes) * 100).toFixed(1)}%` : "—";
+}
+
+/** The details of a candidate that its row's columns lack, as a row under
+ * it. */
+function CandidateDetails({
+  move: m,
+  totalNodes,
+}: {
+  move: RootMoveDto;
+  totalNodes: number;
+}) {
+  const items: [string, string][] = [
+    ["Nodes", m.nodes.toLocaleString()],
+    ["Node share", nodeShare(m, totalNodes)],
+  ];
+  if (hasSplit(m)) items.push(["Leaves (qs)", m.split.leaves.toLocaleString()]);
+  return (
+    <TableRow className="hover:bg-transparent">
+      <TableCell colSpan={7} className="pt-0 whitespace-normal">
+        <dl className="flex flex-wrap justify-end gap-x-4 gap-y-0.5 text-xs tabular-nums">
+          {items.map(([k, v]) => (
+            <div key={k} className="flex gap-1.5">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="font-mono">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -226,20 +325,17 @@ function CandidatePopup({
 }) {
   const m = row.move;
   const items: [string, string][] = [
-    ["depth", String(m.depth)],
-    ["win rate", `${formatWinRate(m.winRate, m.upperBound)}%`],
-    ["value", formatMoveValue(m.value, m.upperBound)],
-    ["nodes", m.nodes.toLocaleString()],
-    [
-      "node share",
-      totalNodes > 0 ? `${((m.nodes / totalNodes) * 100).toFixed(1)}%` : "—",
-    ],
+    ["Depth", String(m.depth)],
+    ["Win rate", `${formatWinRate(m.winRate, m.upperBound)}%`],
+    ["Value", formatMoveValue(m.value, m.upperBound)],
+    ["Nodes", m.nodes.toLocaleString()],
+    ["Node share", nodeShare(m, totalNodes)],
   ];
   if (hasSplit(m)) {
     items.push(
-      ["  tree", m.split.tree.toLocaleString()],
-      ["  quiescence", m.split.quiescence.toLocaleString()],
-      ["    of which leaves", m.split.leaves.toLocaleString()],
+      ["  Tree", m.split.tree.toLocaleString()],
+      ["  Quiescence", m.split.quiescence.toLocaleString()],
+      ["    Of which leaves", m.split.leaves.toLocaleString()],
     );
   }
   return (
