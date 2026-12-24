@@ -54,6 +54,7 @@ export function MateMainButton({
       tooltip={
         mate.solveBlocked ?? "Ask the mate solver with the Mate tab's settings"
       }
+      variant="outline"
       className={MAIN_BUTTON_CLASS}
       disabled={mate.solveBlocked !== null}
       onClick={mate.solve}

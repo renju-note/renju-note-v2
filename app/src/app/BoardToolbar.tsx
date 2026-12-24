@@ -47,7 +47,6 @@ export function BoardToolbar({
   onOpenMate,
   database,
   onPlayMove,
-  replaceFirst,
   onReplaceGame,
   onAddGame,
   onNavigate,
@@ -73,8 +72,6 @@ export function BoardToolbar({
   onOpenMate: () => void;
   database: DatabaseTabState;
   onPlayMove: (p: PointDto) => void;
-  /** Whether Replace is the main thing to do with a game found. */
-  replaceFirst: boolean;
   /** Puts a game found in place of the notebook's. */
   onReplaceGame: (game: DatabaseGameDto) => void;
   /** Adds a game found to the notebook as a variation. */
@@ -126,7 +123,6 @@ export function BoardToolbar({
     database: {
       main: preview ? (
         <PreviewActions
-          replaceFirst={replaceFirst}
           onReplace={() => onReplaceGame(preview)}
           onAdd={() => onAddGame(preview)}
         />

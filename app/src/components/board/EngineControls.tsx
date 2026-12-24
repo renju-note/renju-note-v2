@@ -60,6 +60,7 @@ export function EngineControls({
     return (
       <TooltipButton
         tooltip={startTooltip(engineSides)}
+        variant="outline"
         className="w-28 max-sm:w-24"
         disabled={!canStart(engineSides)}
         onClick={onStart}

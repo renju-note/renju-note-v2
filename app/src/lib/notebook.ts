@@ -415,14 +415,6 @@ export function withoutMate(data: NotebookData, line: MateLine): NotebookData {
   }));
 }
 
-/** Whether nothing is set in a game's metadata: a result set to unknown is
- * not either. */
-export function gameInfoIsEmpty(game: NotebookGame): boolean {
-  return Object.values(game).every(
-    (v) => v === undefined || v === "" || v === "unknown",
-  );
-}
-
 /** A game's metadata as a comment, for the move where the game is added as a
  * variation: a line for each of what is known. */
 export function gameComment(game: NotebookGame): string {
