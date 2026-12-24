@@ -1,24 +1,13 @@
-import { FileX, FolderOpen, Info, RotateCcw, Save } from "lucide-react";
+import { Info, Save } from "lucide-react";
 import { PURPLE_BUTTON_CLASS } from "@/components/common/button-styles";
-import { ConfirmButton } from "@/components/common/ConfirmButton";
 import { IconButton } from "@/components/common/TooltipButton";
+import { FileMenu, type FileMenuProps } from "@/components/notebook/FileMenu";
 import { gameInfoSet, gameSummary } from "@/components/notebook/GameInfo";
 import { Input } from "@/components/ui/input";
 import type { NotebookGame } from "@/lib/notebook";
 import { cn } from "@/lib/utils";
 
-export interface FileBarProps {
-  /** The game's file, as a path or a name; null for a game from no file. */
-  file: string | null;
-  /** The notebook has changed since it was opened, saved or reset. */
-  changed: boolean;
-  canSave: boolean;
-  /** Closes the file and clears the moves and all that is noted of them. */
-  onClose: () => void;
-  /** Goes back to the notebook as recorded in its file. */
-  onReset: () => void;
-  /** Opens a game file. */
-  onOpenFile: () => void;
+export interface FileBarProps extends FileMenuProps {
   /** Saves the notebook to a file. */
   onSaveFile: () => void;
   /** The game's metadata is shown, in a frame under the row. */
@@ -26,8 +15,8 @@ export interface FileBarProps {
   onToggleInfo: (show: boolean) => void;
 }
 
-/** The top row of the Notebook tab: the game's file, what can be done with
- * it, and at the right the toggle of the game's metadata. */
+/** The top row of the Notebook tab: the file's menu, the game's file and
+ * Save, and at the right the toggle of the game's metadata. */
 export function FileBar({
   file,
   changed,
@@ -43,30 +32,14 @@ export function FileBar({
   const summary = gameSummary(game);
   return (
     <div className="flex items-center gap-1.5">
-      <ConfirmButton
-        icon={<FileX />}
-        label={file !== null ? "Close" : "Clear"}
-        tooltip={
-          file !== null
-            ? "Close the file and clear the board"
-            : "Clear the board"
-        }
-        title={file !== null ? "Close the file?" : "Clear the board?"}
-        description={
-          file === null || changed
-            ? "The moves and their notes are cleared. What is not saved is lost."
-            : "The moves and their notes are cleared. The file stays as it is."
-        }
-        disabled={file === null && !canSave}
-        onConfirm={onClose}
+      <FileMenu
+        file={file}
+        changed={changed}
+        canSave={canSave}
+        onOpenFile={onOpenFile}
+        onReset={onReset}
+        onClose={onClose}
       />
-      <IconButton
-        tooltip="Open a notebook or a game record"
-        label="Open"
-        onClick={onOpenFile}
-      >
-        <FolderOpen />
-      </IconButton>
       <Input
         readOnly
         value={file ?? ""}
@@ -87,15 +60,6 @@ export function FileBar({
       >
         <Save />
       </IconButton>
-      <ConfirmButton
-        icon={<RotateCcw />}
-        label="Reset"
-        tooltip="Back to the game as saved in its file"
-        title="Go back to the saved game?"
-        description="The changes since the file was opened or saved are discarded."
-        disabled={file === null || !changed}
-        onConfirm={onReset}
-      />
       <IconButton
         tooltip={
           showInfo ? "Hide the game information" : summary || "Game information"
