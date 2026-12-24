@@ -51,7 +51,7 @@ jobs:
         if: env.TAG != ''
         run: |
           version="$(cargo metadata --no-deps --format-version 1 \
-            | jq -r '.packages[] | select(.name == "renju-note") | .version')"
+            | jq -r '.packages[] | select(.name == "quintet-ai-gui") | .version')"
           if [ "v$version" != "$TAG" ]; then
             echo "::error::tag $TAG does not match the version in Cargo.toml, $version"
             exit 1

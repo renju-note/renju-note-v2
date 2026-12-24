@@ -1,8 +1,11 @@
 # The root package is the unit release-plz releases (release-plz.toml): its
 # files are everything outside the crates (the frontend, scripts,
 # engine.lock.json, ...), and release-plz.toml adds the crates' commits.
+#
+# Do not rename it: release-plz looks for a package of this name in the last
+# release's tag, and fails if there is none. Users never see the name.
 [package]
-name = "renju-note"
+name = "quintet-ai-gui"
 description = "The release unit of Renju Note (see release-plz.toml)"
 version.workspace = true
 edition.workspace = true

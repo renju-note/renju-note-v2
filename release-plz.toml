@@ -25,7 +25,7 @@ changelog_update = false
 # The release unit: the repository outside the crates, plus the crates'
 # commits through changelog_include.
 [[package]]
-name = "renju-note"
+name = "quintet-ai-gui"
 changelog_update = true
 changelog_path = "CHANGELOG.md"
 changelog_include = [
