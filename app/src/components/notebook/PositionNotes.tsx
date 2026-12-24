@@ -10,10 +10,8 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { formatValueBare, formatWinRate } from "@/lib/evaluation";
 import { solveModeLabel } from "@/lib/mate";
 import {
-  blackWinRate,
   turnAt,
   type NotebookAnalysis,
-  type NotebookColor,
   type NotebookMate,
   type NotebookPoint,
   type NotebookPosition,
@@ -99,12 +97,13 @@ export function PositionNotes({
   );
 }
 
-/** One result, an engine's or a mate: a click anywhere but on the menu
- * opens it. */
+/** One result, an engine's or a mate: a header row, with the menu at its
+ * right end, over the details. A click anywhere but on the menu opens it. */
 function ResultCard({
   label,
   title,
   onOpen,
+  header,
   menu,
   children,
 }: {
@@ -112,14 +111,13 @@ function ResultCard({
   label: string;
   title?: string;
   onOpen: () => void;
-  /** At the top right. */
+  header: ReactNode;
   menu: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Card className="relative min-w-0 flex-row items-start gap-2 rounded-md p-3 text-muted-foreground shadow-none transition-colors has-[>button:hover]:bg-accent">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
-      {/* Over the whole card but the menu, which cannot be within it. */}
+    <Card className="relative min-w-0 gap-1 rounded-md p-3 text-muted-foreground shadow-none transition-colors has-[>button:hover]:bg-accent">
+      {/* Over the whole card but the menu, which comes after it. */}
       <button
         type="button"
         aria-label={label}
@@ -127,35 +125,35 @@ function ResultCard({
         className="absolute inset-0 cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         onClick={onOpen}
       />
-      {menu && <div className="relative -mt-1.5 -mr-1.5 flex">{menu}</div>}
+      <div className="flex items-center gap-2 text-sm">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+          {header}
+        </div>
+        {/* The margins keep the button from making the row higher, and put
+            its icon near the card's edge. */}
+        {menu && <div className="relative -my-1.5 -mr-1.5 flex">{menu}</div>}
+      </div>
+      {children}
     </Card>
   );
 }
 
-/** A result's evaluation: Black's, as the list has it, or whose the mate is. */
-function evaluationOf(
-  a: NotebookAnalysis,
-  ply: number,
-): { color: NotebookColor; text: string } | null {
+/** A result's evaluation for the side to move: its win rate and value, or
+ * the plies to a mate. */
+function evaluationOf(a: NotebookAnalysis): string {
   if (a.mateIn !== undefined) {
-    const wins = a.mateIn > 0 === (turnAt(ply) === "black");
-    return {
-      color: wins ? "black" : "white",
-      text: `mate in ${Math.abs(a.mateIn)}`,
-    };
+    return `${a.mateIn > 0 ? "mate" : "mated"} in ${Math.abs(a.mateIn)}`;
   }
-  const rate = blackWinRate(a, ply);
   const parts = [];
-  if (rate !== null) parts.push(`${formatWinRate(rate, false)}%`);
-  if (a.value !== undefined) {
-    const value = turnAt(ply) === "black" ? a.value : -a.value;
-    parts.push(`(${formatValueBare(value)})`);
+  if (a.winRate !== undefined) {
+    parts.push(`${formatWinRate(a.winRate, false)}%`);
   }
-  return parts.length > 0 ? { color: "black", text: parts.join(" ") } : null;
+  if (a.value !== undefined) parts.push(`(${formatValueBare(a.value)})`);
+  return parts.join(" ") || "—";
 }
 
-/** A line of a card, laid out as the Engine and Mate tabs' summaries. */
-const SUMMARY_CLASS = "flex flex-wrap items-center gap-x-3";
+/** The first line under a card's header, the search's figures at its right. */
+const STATS_CLASS = "flex flex-wrap items-center gap-x-3";
 
 function AnalysisNote({
   analysis: a,
@@ -168,7 +166,7 @@ function AnalysisNote({
   onAnalyze: () => void;
   menu: ReactNode;
 }) {
-  const evaluation = evaluationOf(a, ply);
+  const turn = turnAt(ply);
   return (
     <ResultCard
       label="Analyse in the Engine tab"
@@ -179,26 +177,23 @@ function AnalysisNote({
         .filter(Boolean)
         .join("\n")}
       onOpen={onAnalyze}
+      header={
+        <>
+          <span className="flex items-center gap-1 font-medium text-foreground tabular-nums">
+            <Rocket aria-hidden="true" className="size-3.5 shrink-0" />
+            <Stone color={turn} />
+            <span className="sr-only">{colorName(turn)}</span>
+            {evaluationOf(a)}
+          </span>
+          {a.best !== undefined && <BestMove move={a.best} />}
+        </>
+      }
       menu={menu}
     >
-      <span className="flex items-center gap-1 font-medium text-foreground">
-        <Rocket aria-hidden="true" className="size-3.5 shrink-0" />
-        {[a.engine.name, a.engine.version].filter(Boolean).join(" ")}
-      </span>
-      <div className={SUMMARY_CLASS}>
-        <span className="flex items-center gap-1 font-medium text-foreground tabular-nums">
-          {evaluation === null ? (
-            "—"
-          ) : (
-            <>
-              <Stone color={evaluation.color} />
-              <span className="sr-only">{colorName(evaluation.color)}</span>
-              {evaluation.text}
-            </>
-          )}
+      <div className={STATS_CLASS}>
+        <span>
+          {[a.engine.name, a.engine.version].filter(Boolean).join(" ")}
         </span>
-        {a.best !== undefined && <BestMove move={a.best} />}
-        {a.depth > 0 && <span className="tabular-nums">depth {a.depth}</span>}
         <SearchStats
           elapsedMs={a.elapsedMs}
           nodes={a.nodes > 0 ? a.nodes : null}
@@ -229,9 +224,7 @@ function MateNote({
       label="Show in the Mate tab"
       title={countOf(mate.nodes, "node")}
       onOpen={onShow}
-      menu={menu}
-    >
-      <div className={SUMMARY_CLASS}>
+      header={
         <span className="flex items-center gap-1 font-medium text-foreground">
           <Goal aria-hidden="true" className="size-3.5 shrink-0" />
           <Stone color={mate.attacker} />
@@ -240,6 +233,10 @@ function MateNote({
             {countOf(mate.line.length, "move")}
           </span>
         </span>
+      }
+      menu={menu}
+    >
+      <div className={STATS_CLASS}>
         <SearchStats
           elapsedMs={mate.elapsedMs}
           nodes={mate.nodes}
