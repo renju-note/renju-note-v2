@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16](https://github.com/renju-note/renju-note-v2/compare/v0.1.15...v0.1.16) - 2026-12-24
+
+### Other
+
+- Rearrange the engine and mate cards of the Notebook tab ([#84](https://github.com/renju-note/renju-note-v2/pull/84))
+- Decide on the build scripts of Firebase's dependencies ([#83](https://github.com/renju-note/renju-note-v2/pull/83))
+- Tidy the top of the Notebook tab ([#82](https://github.com/renju-note/renju-note-v2/pull/82))
+- Use the outline style for the toolbar's main buttons ([#81](https://github.com/renju-note/renju-note-v2/pull/81))
+- Go to the other tabs through the Notebook tab in portrait ([#80](https://github.com/renju-note/renju-note-v2/pull/80))
+
 ## [0.1.15](https://github.com/renju-note/renju-note-v2/compare/v0.1.14...v0.1.15) - 2026-12-24
 
 ### Other

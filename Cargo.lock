@@ -3032,7 +3032,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-app-core"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "flate2",
  "jsonschema",
@@ -3047,11 +3047,11 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-gui"
-version = "0.1.15"
+version = "0.1.16"
 
 [[package]]
 name = "quintet-ai-protocol"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "quintet",
  "serde",
@@ -3060,7 +3060,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-tauri"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "quintet",
  "quintet-ai-app-core",
@@ -3075,7 +3075,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-wasm"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "js-sys",
  "quintet",
