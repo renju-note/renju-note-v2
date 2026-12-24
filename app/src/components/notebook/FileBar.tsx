@@ -1,7 +1,11 @@
-import { FileX, FolderOpen, RotateCcw, Save } from "lucide-react";
+import { FileX, FolderOpen, Info, RotateCcw, Save } from "lucide-react";
+import { PURPLE_BUTTON_CLASS } from "@/components/common/button-styles";
 import { ConfirmButton } from "@/components/common/ConfirmButton";
 import { IconButton } from "@/components/common/TooltipButton";
+import { gameInfoSet, gameSummary } from "@/components/notebook/GameInfo";
 import { Input } from "@/components/ui/input";
+import type { NotebookGame } from "@/lib/notebook";
+import { cn } from "@/lib/utils";
 
 export interface FileBarProps {
   /** The game's file, as a path or a name; null for a game from no file. */
@@ -17,10 +21,13 @@ export interface FileBarProps {
   onOpenFile: () => void;
   /** Saves the notebook to a file. */
   onSaveFile: () => void;
+  /** The game's metadata is shown, in a frame under the row. */
+  showInfo: boolean;
+  onToggleInfo: (show: boolean) => void;
 }
 
-/** The top row of the Notebook tab: the game's file, and what can be done
- * with it. */
+/** The top row of the Notebook tab: the game's file, what can be done with
+ * it, and at the right the toggle of the game's metadata. */
 export function FileBar({
   file,
   changed,
@@ -29,7 +36,11 @@ export function FileBar({
   onReset,
   onOpenFile,
   onSaveFile,
-}: FileBarProps) {
+  showInfo,
+  onToggleInfo,
+  game,
+}: FileBarProps & { game: NotebookGame }) {
+  const summary = gameSummary(game);
   return (
     <div className="flex items-center gap-1.5">
       <ConfirmButton
@@ -85,6 +96,18 @@ export function FileBar({
         disabled={file === null || !changed}
         onConfirm={onReset}
       />
+      <IconButton
+        tooltip={
+          showInfo ? "Hide the game information" : summary || "Game information"
+        }
+        label={showInfo ? "Hide the game information" : "Game information"}
+        aria-expanded={showInfo}
+        // Purple while some of it is filled in, shown or not.
+        className={cn(gameInfoSet(game) && PURPLE_BUTTON_CLASS)}
+        onClick={() => onToggleInfo(!showInfo)}
+      >
+        <Info />
+      </IconButton>
     </div>
   );
 }
