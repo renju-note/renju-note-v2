@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 /** The tabs beside the board (below it in portrait), each with the icon
- * that stands for it in the tab bar and on the toolbar's tab button. */
+ * that stands for it in the tab bar and on the toolbar. */
 export const TABS = [
   { id: "notebook", label: "Notebook", icon: NotebookPen },
   { id: "engine", label: "Engine", icon: Rocket },

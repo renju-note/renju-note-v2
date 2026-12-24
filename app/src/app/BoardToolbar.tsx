@@ -6,6 +6,7 @@ import {
   ActionsMenu,
   type ActionsMenuProps,
 } from "@/components/board/ActionsMenu";
+import { BackToNotebook } from "@/components/board/BackToNotebook";
 import { BoardControls } from "@/components/board/BoardControls";
 import {
   NextMovesToggle,
@@ -23,7 +24,6 @@ import {
   OptionsMenu,
   type DisplayOptions,
 } from "@/components/board/OptionsMenu";
-import { TabMenu } from "@/components/board/TabMenu";
 import type {
   DatabaseGameDto,
   GameSnapshotDto,
@@ -42,6 +42,7 @@ export function BoardToolbar({
   engine,
   engineSides,
   onStartEngine,
+  onOpenEngine,
   mate,
   onOpenMate,
   database,
@@ -64,6 +65,9 @@ export function BoardToolbar({
   /** The colours the engine plays after Start (not set to Manual). */
   engineSides: [boolean, boolean];
   onStartEngine: () => void;
+  /** Goes to the Engine tab and starts the engine there, if it plays a
+   * colour. */
+  onOpenEngine: () => void;
   mate: MateState;
   /** Goes to the Mate tab and solves the board's position there. */
   onOpenMate: () => void;
@@ -91,8 +95,7 @@ export function BoardToolbar({
       main: (
         <NotebookControls
           engineSides={engineSides}
-          besideTabMenu={portrait}
-          onEngine={onStartEngine}
+          onEngine={onOpenEngine}
           onMate={onOpenMate}
           onDatabase={() => onSelectTab("database")}
         />
@@ -167,7 +170,12 @@ export function BoardToolbar({
           <PreviewLine game={preview} onClose={database.closePreview} />
         )
       }
-      tabMenu={portrait && <TabMenu tab={tab} onSelectTab={onSelectTab} />}
+      back={
+        portrait &&
+        tab !== "notebook" && (
+          <BackToNotebook onBack={() => onSelectTab("notebook")} />
+        )
+      }
       {...controls[tab]}
     />
   );

@@ -17,8 +17,9 @@ export interface BoardControlsProps {
   /** The line of a game shown on the board in place of the game's position:
    * it takes the upper row, and of the lower one only `main` is left. */
   preview: ReactNode;
-  /** At the start of the lower row: in portrait, the tab menu. */
-  tabMenu: ReactNode;
+  /** At the start of the lower row: in portrait, the way back to the
+   * Notebook tab. */
+  back: ReactNode;
   /** The tab's main buttons, in the middle of the lower row. */
   main: ReactNode;
   /** The tab's other controls, at the end of the lower row. */
@@ -36,7 +37,7 @@ export function BoardControls({
   options,
   actions,
   preview,
-  tabMenu,
+  back,
   main,
   side,
 }: BoardControlsProps) {
@@ -81,7 +82,7 @@ export function BoardControls({
           className={cn("flex min-w-0 items-center", locked && "invisible")}
           inert={locked}
         >
-          {tabMenu}
+          {back}
         </div>
         {main}
         <div
