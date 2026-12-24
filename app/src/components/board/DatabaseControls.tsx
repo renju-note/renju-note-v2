@@ -20,6 +20,7 @@ export function TopMoveButton({
           ? "No next move in the database for this position"
           : `Play the next move played most: ${pointToNotation(move)}`
       }
+      variant="outline"
       className="w-28 max-sm:w-24 max-sm:gap-1"
       disabled={move === null}
       onClick={() => move && onPlay(move)}
@@ -90,13 +91,9 @@ export function PreviewLine({
 
 /** What can be done with the game shown on the board. */
 export function PreviewActions({
-  replaceFirst,
   onReplace,
   onAdd,
 }: {
-  /** Whether Replace is the main button rather than Add as variation: the
-   * notebook has no game info of its own. */
-  replaceFirst: boolean;
   /** Puts the game shown in place of the notebook's. */
   onReplace: () => void;
   /** Adds the game shown to the notebook's moves as a variation. */
@@ -107,7 +104,7 @@ export function PreviewActions({
     <div className="grid grid-cols-2 gap-1">
       <TooltipButton
         tooltip="Open this game in place of the notebook's"
-        variant={replaceFirst ? "default" : "outline"}
+        variant="outline"
         className="w-full"
         onClick={onReplace}
       >
@@ -116,7 +113,7 @@ export function PreviewActions({
       </TooltipButton>
       <TooltipButton
         tooltip="Add this game to the notebook from where it leaves its moves"
-        variant={replaceFirst ? "outline" : "default"}
+        variant="outline"
         className="w-full"
         onClick={onAdd}
       >

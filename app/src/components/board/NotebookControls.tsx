@@ -57,6 +57,7 @@ function OpenTabButton({
   const { label, icon: Icon } = TABS.find((t) => t.id === tab)!;
   return (
     <TooltipButton
+      variant="outline"
       className="w-9 has-[>svg]:px-2 @min-[21rem]:w-26 @md:w-28"
       {...props}
     >

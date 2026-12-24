@@ -40,12 +40,7 @@ import type { BoardOverlay } from "@/lib/board-marks";
 import { releaseClickFocus } from "@/lib/keyboard";
 import type { MateLine } from "@/lib/mate";
 import { navTarget, type NavKind } from "@/lib/navigation";
-import {
-  databaseGameInfo,
-  gameInfoIsEmpty,
-  notebookOf,
-  withGame,
-} from "@/lib/notebook";
+import { databaseGameInfo, notebookOf, withGame } from "@/lib/notebook";
 import { pointToNotation } from "@/lib/points";
 import { TABS, type TabId } from "@/lib/tabs";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -311,7 +306,6 @@ export function App() {
                   onPlayMove={playFoundMove}
                   // With no game info of its own, the notebook is likely
                   // there to be replaced.
-                  replaceFirst={gameInfoIsEmpty(notebook.data.rest.game)}
                   onReplaceGame={(found) => void replaceWithFound(found)}
                   onAddGame={addFound}
                   onNavigate={navigate}
