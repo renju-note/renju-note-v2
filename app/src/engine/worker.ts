@@ -10,6 +10,7 @@ import type {
 import { QAI_VERSION, parseQaiLine } from "./types";
 import { errorText } from "../lib/error-text";
 import type { Notebook } from "../lib/notebook";
+import { type ThreadedEngineModule, threadedEngine } from "./threaded-engine";
 
 type WorkerRequest =
   | { reqId: number; op: "hello" }
@@ -62,11 +63,19 @@ type WorkerRequest =
 /** The GUI's own logic: rules, records, quintet calls. */
 type GuiModule = typeof import("../wasm-pkg/quintet_ai_wasm");
 /** The engine: a piskvork session with the QAI extension. */
-type EngineModule = typeof import("../engine-pkg/quintet_ai_engine_wasm");
+interface Engine {
+  /** One line in; `out` gets each line of the answer. */
+  feed: (line: string, out: (line: string) => void) => void;
+  /** The build with threads and its shared memory; `null` for the one
+   * without. */
+  threaded: { mod: ThreadedEngineModule; memory: WebAssembly.Memory } | null;
+}
 
 let guiReady: Promise<GuiModule> | null = null;
-let engineReady: Promise<EngineModule> | null = null;
+let engineReady: Promise<Engine> | null = null;
 let hello: HelloDto | null = null;
+/** The helper workers started. They end with this worker. */
+const helpers: Worker[] = [];
 
 function loadGui(): Promise<GuiModule> {
   if (!guiReady) {
@@ -79,15 +88,57 @@ function loadGui(): Promise<GuiModule> {
   return guiReady;
 }
 
-function loadEngine(): Promise<EngineModule> {
+function loadEngine(): Promise<Engine> {
   if (!engineReady) {
     engineReady = (async () => {
+      const threaded = await loadThreadedEngine();
+      if (threaded) return { feed: threaded.mod.feed, threaded };
       const mod = await import("../engine-pkg/quintet_ai_engine_wasm");
       await mod.default();
-      return mod;
+      return { feed: mod.feed, threaded: null };
     })();
   }
   return engineReady;
+}
+
+/** The engine's build with threads, offering up to one per logical core,
+ * half of them by default; `null` where it cannot run. */
+async function loadThreadedEngine(): Promise<Engine["threaded"]> {
+  const cores = navigator.hardwareConcurrency || 1;
+  const load = cores > 1 ? threadedEngine() : null;
+  if (!load) return null;
+  try {
+    const mod = await load();
+    const { memory } = await mod.default();
+    mod.offer_threads(Math.floor(cores / 2), cores);
+    return { mod, memory };
+  } catch (err) {
+    // E.g. no address space for the shared memory.
+    console.warn("the engine runs without threads:", err);
+    return null;
+  }
+}
+
+/** Has enough helper workers for searches with `threads` threads, once they
+ * are ready: a worker starts only while the one that made it is not busy, so
+ * they could not during a search. */
+async function startHelpers(memory: WebAssembly.Memory, threads: number) {
+  const starting: Promise<void>[] = [];
+  while (helpers.length < threads - 1) {
+    const helper = new Worker(new URL("./helper-worker.ts", import.meta.url), {
+      type: "module",
+    });
+    starting.push(
+      new Promise((resolve) => {
+        helper.onmessage = () => resolve();
+        // The search goes on without it.
+        helper.onerror = () => resolve();
+      }),
+    );
+    helper.postMessage(memory);
+    helpers.push(helper);
+  }
+  await Promise.all(starting);
 }
 
 /** The engine's answer to `QAI HELLO`, asked once per worker. */
@@ -186,6 +237,21 @@ async function search(msg: Extract<WorkerRequest, { op: "search" }>) {
     }
   };
   report({ kind: "engine", id, name: h.name, version: h.version });
+  if (engine.threaded) {
+    const { mod, memory } = engine.threaded;
+    const threads = h.params.find((p) => p.name === "threads");
+    if (threads) {
+      const wanted = msg.params.threads ?? threads.defaultValue;
+      await startHelpers(memory, Math.min(wanted, threads.max));
+    }
+    mod.begin_search(id);
+    self.postMessage({
+      kind: "stoppable",
+      jobId: id,
+      memory,
+      address: mod.stop_address(),
+    });
+  }
   for (const line of lines) engine.feed(line, onLine);
   // The engine answers within `feed`: no move by now is none at all.
   if (!done) report({ kind: "failed", id, error: "the engine gave no move" });
@@ -257,6 +323,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         break;
       case "search":
         await runJob(msg, () => search(msg));
+        self.postMessage({ kind: "searched", jobId: msg.jobId });
         break;
       case "mate":
         await runJob(msg, () => mate(msg));

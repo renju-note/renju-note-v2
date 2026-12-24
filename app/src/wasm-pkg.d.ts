@@ -31,6 +31,22 @@ declare module "*/wasm-pkg/quintet_ai_wasm" {
   ): string;
 }
 
+declare module "*/engine-pkg/threads/quintet_ai_engine_wasm" {
+  export default function init(options?: {
+    memory?: WebAssembly.Memory;
+  }): Promise<{ memory: WebAssembly.Memory }>;
+  export function feed(line: string, out: (line: string) => void): void;
+  /** Offers `threads` in `QAI HELLO`; before the first `feed`. */
+  export function offer_threads(byDefault: number, max: number): void;
+  /** Numbers the search that the next lines start; numbers grow from 1. */
+  export function begin_search(number: number): void;
+  /** Where in the memory (a `u32`) to write a search's number to stop it,
+   * and all before it. */
+  export function stop_address(): number;
+  /** Helps with the searches on this memory; does not return. */
+  export function help(): void;
+}
+
 declare module "*/engine-pkg/quintet_ai_engine_wasm" {
   export default function init(): Promise<unknown>;
   /** One piskvork line in; `out` gets each line of the answer. */

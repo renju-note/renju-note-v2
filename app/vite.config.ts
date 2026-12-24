@@ -5,6 +5,17 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 const host = process.env.TAURI_DEV_HOST;
+const tauri = !!process.env.TAURI_ENV_PLATFORM;
+
+// Cross-origin isolation, which the engine's threads (shared memory) need in
+// the browser; firebase.json sends the same. The desktop app's engine is a
+// process of its own, and its page's IPC is cross-origin.
+const isolation: Record<string, string> = tauri
+  ? {}
+  : {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
+    };
 
 export default defineConfig({
   // The web build is served from the root of its site; VITE_BASE serves it
@@ -17,7 +28,7 @@ export default defineConfig({
     // precaches the whole build so the app installs and starts offline. The
     // desktop build (Tauri sets TAURI_ENV_PLATFORM) needs neither.
     VitePWA({
-      disable: !!process.env.TAURI_ENV_PLATFORM,
+      disable: tauri,
       registerType: "prompt",
       injectRegister: false,
       manifest: {
@@ -55,7 +66,9 @@ export default defineConfig({
     },
   },
   clearScreen: false,
+  preview: { headers: isolation },
   server: {
+    headers: isolation,
     port: 1420,
     strictPort: true,
     host: host || false,
