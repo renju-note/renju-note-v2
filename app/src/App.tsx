@@ -376,6 +376,8 @@ export function App() {
                     onReset={files.reset}
                     onOpenFile={() => void files.openFile()}
                     onSaveFile={() => void files.save()}
+                    showInfo={notebook.showInfo}
+                    onToggleInfo={notebook.setShowInfo}
                   />
                 </TabsContent>
 

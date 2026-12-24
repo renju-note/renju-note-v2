@@ -49,10 +49,10 @@ export interface NotebookPanelProps extends FileBarProps {
   onAddVariation: (moves: PointDto[], line: PointDto[]) => void;
 }
 
-/** The Notebook tab: the game's file in one row, the game's metadata, then
- * the start position and one line per move, opened for what is known about
- * the position after it, with the variations under the moves they are played
- * instead of. */
+/** The Notebook tab: the game's file in one row, the game's metadata where
+ * it is shown, then the start position and one line per move, opened for
+ * what is known about the position after it, with the variations under the
+ * moves they are played instead of. */
 export function NotebookPanel({
   moves,
   line,
@@ -72,6 +72,8 @@ export function NotebookPanel({
   onReset,
   onOpenFile,
   onSaveFile,
+  showInfo,
+  onToggleInfo,
 }: NotebookPanelProps) {
   const currentKey = positionKey(moves);
   /** The position whose row is open: one at a time, the board's once the
@@ -80,7 +82,6 @@ export function NotebookPanel({
   useEffect(() => setOpenKey(currentKey), [currentKey]);
   const rows = useMemo(() => treeRows(data, line), [data, line]);
   const top = rows[0];
-  const [infoOpen, setInfoOpen] = useState(false);
   return (
     <div className="flex flex-col gap-3">
       <FileBar
@@ -91,13 +92,11 @@ export function NotebookPanel({
         onReset={onReset}
         onOpenFile={onOpenFile}
         onSaveFile={onSaveFile}
-      />
-      <GameInfo
+        showInfo={showInfo}
+        onToggleInfo={onToggleInfo}
         game={data.rest.game}
-        onChange={onChangeGame}
-        open={infoOpen}
-        onOpenChange={setInfoOpen}
       />
+      {showInfo && <GameInfo game={data.rest.game} onChange={onChangeGame} />}
       <Trace className="rounded-md border p-3">
         {top.moves.length > 0 && (
           <button

@@ -2,11 +2,6 @@ import { useId, type ReactNode } from "react";
 import { CommentInput } from "@/components/notebook/CommentInput";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
-import {
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-} from "@/components/ui/trace";
 import type { NotebookGame } from "@/lib/notebook";
 import { colorName } from "@/lib/points";
 
@@ -27,8 +22,18 @@ const TEXTS = [
   { key: "opening", label: "Opening" },
 ] as const;
 
-/** The game in one line: its players and result, and its tournament. */
-function summary(game: NotebookGame): string {
+/** Whether some field of the game's metadata is filled in. */
+export function gameInfoSet(game: NotebookGame): boolean {
+  return (
+    !!(game.black || game.white || game.date || game.note) ||
+    (game.result ?? "unknown") !== "unknown" ||
+    TEXTS.some(({ key }) => game[key])
+  );
+}
+
+/** The game in one line: its players and result, its tournament and date;
+ * empty with none of them. */
+export function gameSummary(game: NotebookGame): string {
   const players =
     game.black || game.white
       ? `${game.black?.name ?? "?"} vs ${game.white?.name ?? "?"}`
@@ -42,17 +47,14 @@ function summary(game: NotebookGame): string {
     .join(" · ");
 }
 
-/** The game's metadata: one line, opened to edit it. */
+/** The game's metadata, to edit, in a frame under the Notebook tab's top
+ * row. */
 export function GameInfo({
   game,
   onChange,
-  open,
-  onOpenChange,
 }: {
   game: NotebookGame;
   onChange: (game: NotebookGame) => void;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
 }) {
   const setPlayer = (color: "black" | "white", name: string) =>
     onChange({
@@ -77,60 +79,50 @@ export function GameInfo({
     </Field>
   );
   return (
-    <TraceCollapsible
-      open={open}
-      onOpenChange={onOpenChange}
-      className="rounded-md border p-3"
+    <section
+      className="@container rounded-md border p-3"
+      aria-label="Game information"
     >
-      {/* On touch, as tall as the frame. */}
-      <TraceCollapsibleTrigger className="w-full pointer-coarse:-my-2 pointer-coarse:py-2">
-        <span className="min-w-0 flex-1 truncate text-sm">
-          {summary(game) || "Game information"}
-        </span>
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="@container ml-0 border-l-0 px-0">
-        {/* Room for the inputs' focus rings, which the fold clips. */}
-        <div className="grid grid-cols-2 gap-2 p-1">
-          {(["black", "white"] as const).map((color) => (
-            <Field key={color} label={colorName(color)}>
-              {(id) => (
-                <Input
-                  id={id}
-                  className="text-foreground"
-                  value={game[color]?.name ?? ""}
-                  onChange={(e) => setPlayer(color, e.target.value)}
-                />
-              )}
-            </Field>
-          ))}
-          {textField("date", "Date")}
-          <div className="flex flex-col gap-1 text-xs">
-            Result
-            <Segmented
-              aria-label="Result"
-              className="self-start @max-xs:[&_[role=radio]]:px-1"
-              items={RESULTS}
-              value={game.result ?? "unknown"}
-              onValueChange={(result) => onChange({ ...game, result })}
-            />
-          </div>
-          {TEXTS.map(({ key, label }) => textField(key, label))}
-          <div className="col-span-2">
-            <Field label="Note">
-              {(id) => (
-                <CommentInput
-                  id={id}
-                  value={game.note ?? ""}
-                  onChange={(e) =>
-                    onChange({ ...game, note: e.target.value || undefined })
-                  }
-                />
-              )}
-            </Field>
-          </div>
+      <div className="grid grid-cols-2 gap-2">
+        {(["black", "white"] as const).map((color) => (
+          <Field key={color} label={colorName(color)}>
+            {(id) => (
+              <Input
+                id={id}
+                className="text-foreground"
+                value={game[color]?.name ?? ""}
+                onChange={(e) => setPlayer(color, e.target.value)}
+              />
+            )}
+          </Field>
+        ))}
+        {textField("date", "Date")}
+        <div className="flex flex-col gap-1 text-xs">
+          Result
+          <Segmented
+            aria-label="Result"
+            className="self-start @max-xs:[&_[role=radio]]:px-1"
+            items={RESULTS}
+            value={game.result ?? "unknown"}
+            onValueChange={(result) => onChange({ ...game, result })}
+          />
         </div>
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
+        {TEXTS.map(({ key, label }) => textField(key, label))}
+        <div className="col-span-2">
+          <Field label="Note">
+            {(id) => (
+              <CommentInput
+                id={id}
+                value={game.note ?? ""}
+                onChange={(e) =>
+                  onChange({ ...game, note: e.target.value || undefined })
+                }
+              />
+            )}
+          </Field>
+        </div>
+      </div>
+    </section>
   );
 }
 

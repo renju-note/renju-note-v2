@@ -49,6 +49,8 @@ export function useNotebook() {
   /** The user has edited it since: a comment, metadata or the variations,
    * but not only by playing moves. */
   const [written, setWritten] = useState(false);
+  /** Whether the game's metadata is shown in the Notebook tab. */
+  const [showInfo, setShowInfo] = useState(false);
 
   const change = useCallback((update: (d: NotebookData) => NotebookData) => {
     dataRef.current = update(dataRef.current);
@@ -186,6 +188,8 @@ export function useNotebook() {
     addAnalysis,
     keepMate,
     dropMate,
+    showInfo,
+    setShowInfo,
     changed,
     /** Whether Save has something to write. */
     canSave: changed || (file?.notebook !== true && data !== EMPTY_NOTEBOOK),
