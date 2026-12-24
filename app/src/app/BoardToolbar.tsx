@@ -173,7 +173,7 @@ export function BoardToolbar({
       back={
         portrait &&
         tab !== "notebook" && (
-          <BackToNotebook tab={tab} onBack={() => onSelectTab("notebook")} />
+          <BackToNotebook onBack={() => onSelectTab("notebook")} />
         )
       }
       {...controls[tab]}
