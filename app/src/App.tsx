@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { startAnalytics } from "@/analytics";
 import { BoardArea } from "@/app/BoardArea";
 import { BoardToaster } from "@/app/BoardToaster";
 import { BoardToolbar } from "@/app/BoardToolbar";
@@ -33,7 +34,7 @@ import { NotebookPanel } from "@/components/notebook/NotebookPanel";
 import { useNotebook } from "@/components/notebook/useNotebook";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { getEngineClient } from "@/engine";
+import { getEngineClient, isTauriRuntime } from "@/engine";
 import type { DatabaseGameDto, PointDto } from "@/engine/types";
 import type { BoardOverlay } from "@/lib/board-marks";
 import { releaseClickFocus } from "@/lib/keyboard";
@@ -107,6 +108,13 @@ export function App() {
   const boardExport = useBoardExport(client, boardRef, options);
 
   useStartup({ client, settings, files, setOverlay, setMovesText, setStatus });
+
+  // From here rather than main.tsx: its notice needs the mounted toaster.
+  useEffect(() => {
+    if (!import.meta.env.PROD || isTauriRuntime()) return;
+    // Offline or blocked, the app does without.
+    startAnalytics().catch(() => {});
+  }, []);
 
   // --- Between the tabs ---
 
