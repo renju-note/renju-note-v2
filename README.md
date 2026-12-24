@@ -77,6 +77,8 @@ Run the **Release-plz** workflow by hand on `main` (Actions → Release-plz → 
 
 The web build is served by Firebase Hosting ([`firebase.json`](firebase.json)), from a site of its own next to v1's in each of v1's projects; [`.firebaserc`](.firebaserc) maps the deploy target `app` to them. The site `v2-renju-note` of the project `renju-note` serves v2.renju-note.com and is deployed by the `release` workflow, and the site `v2-renju-note-dev` of `renju-note-dev` serves v2.renju-note-dev.com and is deployed by the `deploy-dev` workflow on every push to `main`.
 
+The web build counts its visits with Firebase Analytics ([`app/src/analytics.ts`](app/src/analytics.ts)) and says so in a toast until the user closes it. It sends the page's address without the query and the fragment, which may hold moves; the desktop app sends nothing. The configuration comes from Hosting itself (`/__/firebase/init.json`): in each project, enable Google Analytics, add a web app and link it to the site. Without that, nothing is counted.
+
 The workflows deploy without a service account key: they sign in with [Workload Identity Federation](https://github.com/google-github-actions/auth#indirect-wif) (`google-github-actions/auth`) and act as a service account that may only deploy to Hosting. Each project has a workload identity pool `github` whose provider accepts only this repository (by its ID, `1473415185`) on one kind of ref: `main` in `renju-note-dev`, release tags `v*` in `renju-note`. The workflows read the provider and the service account from repository variables:
 
 | Project | Workflow | Ref | Variables |
