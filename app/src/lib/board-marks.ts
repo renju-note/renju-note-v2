@@ -1,5 +1,5 @@
 import type { DatabaseNextMoveDto, PlayerDto, PointDto } from "@/engine/types";
-import type { AnalysisState } from "@/lib/analyses";
+import { onlyMove, type AnalysisState } from "@/lib/analyses";
 import {
   allMated,
   dotMoveFn,
@@ -49,14 +49,12 @@ export interface OverlayContent {
 }
 
 /** What the board shows: `overlay`, or in its place the mate of `mateRun`
- * (found on the board's position, in the Mate tab) when one is given.
- * `fourBlock` is the position's move that blocks the opponent's four. */
+ * (found on the board's position, in the Mate tab) when one is given. */
 export function computeOverlayContent(
   overlay: BoardOverlay,
   current: AnalysisState | undefined,
   mateRun: MateRun | undefined,
   turn: PlayerDto,
-  fourBlock: PointDto | null,
 ): OverlayContent {
   if (mateRun?.answer.status === "found") {
     return {
@@ -65,12 +63,7 @@ export function computeOverlayContent(
       lineFirst: mateRun.query.attacker,
     };
   }
-  const { line, marks, lineFirst } = overlayParts(
-    overlay,
-    current,
-    turn,
-    fourBlock,
-  );
+  const { line, marks, lineFirst } = overlayParts(overlay, current, turn);
   return { line: line ?? [], marks: marks ?? [], lineFirst: lineFirst ?? turn };
 }
 
@@ -78,7 +71,6 @@ function overlayParts(
   overlay: BoardOverlay,
   current: AnalysisState | undefined,
   turn: PlayerDto,
-  fourBlock: PointDto | null,
 ): Partial<OverlayContent> {
   const root = current?.root?.analysis;
   switch (overlay) {
@@ -103,13 +95,13 @@ function overlayParts(
       return { marks };
     }
     case "eval": {
-      // A move that blocks the opponent's four is the only move: once the
-      // position is analysed, marked in full size, without a value.
-      if (fourBlock && current) {
+      // The only move is marked in full size, without a value.
+      const only = onlyMove(current);
+      if (only) {
         return {
           marks: [
             {
-              point: fourBlock,
+              point: only,
               player: turn,
               text: "",
               sub: "",

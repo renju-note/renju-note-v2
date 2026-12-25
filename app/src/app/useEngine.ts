@@ -272,6 +272,7 @@ export function useEngine({
       {
         movesKey: movesKey(g.moves),
         turn: g.turn,
+        fourBlock: g.fourBlock,
         engine,
         multipv: multipvOn(player.params),
         root: null,
