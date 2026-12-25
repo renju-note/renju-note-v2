@@ -47,7 +47,6 @@ const SHOWN_PRESETS: {
   },
   { engineName: "5s" },
   { engineName: "10s" },
-  { engineName: "30s" },
 ];
 
 /** The presets to offer out of those the engine reports. None sets
