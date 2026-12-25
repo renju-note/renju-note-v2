@@ -1,6 +1,7 @@
 import type {
   EngineReportDto,
   PlayerDto,
+  PointDto,
   RootAnalysisDto,
   RootMoveDto,
   SearchResultDto,
@@ -11,6 +12,8 @@ export interface AnalysisState {
   /** The position searched: its `movesKey`. */
   movesKey: string;
   turn: PlayerDto;
+  /** The position's move that blocks the opponent's four. */
+  fourBlock: PointDto | null;
   engine: string;
   /** Whether the search read several root moves exactly (`multipv` above
    * 1): which moves `dotMoveFn` leaves as dots and how they rank. */
@@ -50,6 +53,21 @@ export function withReport(
     default:
       return a;
   }
+}
+
+/**
+ * The only move of the position searched, if it has one: the block of the
+ * opponent's four, or the engine's only candidate (as when a single move
+ * stops the opponent's mate). The engine plays the latter without a search,
+ * so it comes without root moves or a value.
+ */
+export function onlyMove(a: AnalysisState | undefined): PointDto | null {
+  if (!a) return null;
+  if (a.fourBlock) return a.fourBlock;
+  const candidates = a.root?.analysis.candidates ?? [];
+  return candidates.length === 1 && a.rootMoves.length === 0
+    ? candidates[0].point
+    : null;
 }
 
 /** The best move so far: the finished search's, or else its latest

@@ -54,15 +54,8 @@ export function useBoardLine({
         engine.currentAnalysis,
         mate.shownRun ?? undefined,
         game.turn,
-        game.fourBlock,
       ),
-    [
-      shownOverlay,
-      engine.currentAnalysis,
-      mate.shownRun,
-      game.turn,
-      game.fourBlock,
-    ],
+    [shownOverlay, engine.currentAnalysis, mate.shownRun, game.turn],
   );
   const variations = useMemo(
     () =>

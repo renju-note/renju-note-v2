@@ -4,6 +4,7 @@ import { PositionSummary } from "@/components/analysis/PositionSummary";
 import { RootMovesTable } from "@/components/analysis/RootMovesTable";
 import { PresetBar } from "@/components/settings/PresetBar";
 import type { PointDto } from "@/engine/types";
+import { onlyMove } from "@/lib/analyses";
 
 /** The Engine tab: its time control, what it says of the board's position,
  * and its candidates. */
@@ -41,6 +42,7 @@ export function EngineTab({
       <div className="min-h-0 flex-1 portrait:flex-none">
         <RootMovesTable
           rootMoves={engine.latestAnalysis?.rootMoves ?? []}
+          onlyMove={onlyMove(engine.latestAnalysis)}
           multipv={engine.latestAnalysis?.multipv ?? false}
           onHoverMove={onHoverMove}
           boardFocus={boardHover}

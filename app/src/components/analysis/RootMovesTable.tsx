@@ -23,6 +23,8 @@ const MAX_CANDIDATE_ROWS = 10;
 
 export interface RootMovesTableProps {
   rootMoves: RootMoveDto[];
+  /** The position's only move: the one row when there are no root moves. */
+  onlyMove: PointDto | null;
   /** Whether the search read several root moves exactly (`multipv`). */
   multipv: boolean;
   /** The hovered candidate, to mark on the board. */
@@ -35,7 +37,9 @@ export interface RootMovesTableProps {
 interface Row {
   rank: number;
   point: PointDto;
-  move: RootMoveDto;
+  /** What the search found of the move; `null` for an only move, which is
+   * not searched. */
+  move: RootMoveDto | null;
 }
 
 const pointKey = (p: PointDto) => `${p.x}-${p.y}`;
@@ -52,9 +56,11 @@ const hasSplit = (m: RootMoveDto) =>
  * `compareRootMoves`. A hovered row shows the candidate's
  * details next to the cursor and marks its point on the board. On touch, a
  * tap on a row opens and closes the details its columns lack, under it.
+ * An only move the engine did not search is a row without figures.
  */
 export function RootMovesTable({
   rootMoves,
+  onlyMove,
   multipv,
   onHoverMove,
   boardFocus,
@@ -80,6 +86,9 @@ export function RootMovesTable({
     point: m.point,
     move: m,
   }));
+  if (rootMoves.length === 0 && onlyMove) {
+    rows.push({ rank: 1, point: onlyMove, move: null });
+  }
   const hoveredRow = hovered ? rows[hovered.index] : undefined;
   const hoveredPoint = hoveredRow?.point ?? null;
 
@@ -159,7 +168,7 @@ export function RootMovesTable({
                     className={cn(
                       "font-mono tabular-nums",
                       i === focusedIndex && "bg-muted/50",
-                      open && "border-b-0",
+                      open && row.move && "border-b-0",
                     )}
                     onPointerEnter={(e) =>
                       canHover(e) &&
@@ -181,7 +190,7 @@ export function RootMovesTable({
                   >
                     <CandidateCells row={row} />
                   </TableRow>
-                  {open && (
+                  {open && row.move && (
                     <CandidateDetails move={row.move} totalNodes={totalNodes} />
                   )}
                 </Fragment>
@@ -190,16 +199,18 @@ export function RootMovesTable({
           )}
         </TableBody>
       </Table>
-      {hoveredRow && hovered && (
+      {hoveredRow?.move && hovered && (
         <CandidatePopup
-          row={hoveredRow}
+          rank={hoveredRow.rank}
+          move={hoveredRow.move}
           totalNodes={totalNodes}
           position={cursorPosition(hovered.x, hovered.y)}
         />
       )}
-      {focusedRow && focusedRect && (
+      {focusedRow?.move && focusedRect && (
         <CandidatePopup
-          row={focusedRow}
+          rank={focusedRow.rank}
+          move={focusedRow.move}
           totalNodes={totalNodes}
           position={rowPosition(focusedRect)}
         />
@@ -238,6 +249,26 @@ function CandidateCells({ row }: { row: Row }) {
       <TableCell className="font-medium">
         {pointToNotation(row.point)}
       </TableCell>
+      {m ? <FigureCells move={m} /> : <OnlyMoveCell />}
+    </>
+  );
+}
+
+/** In place of the figures of a move the engine did not search. */
+function OnlyMoveCell() {
+  return (
+    <TableCell
+      colSpan={5}
+      className="text-center font-sans text-muted-foreground"
+    >
+      Only move
+    </TableCell>
+  );
+}
+
+function FigureCells({ move: m }: { move: RootMoveDto }) {
+  return (
+    <>
       <TableCell className="text-right">{m.depth}</TableCell>
       <TableCell className="text-right">
         {formatWinRate(m.winRate, m.upperBound)}%
@@ -315,15 +346,16 @@ function rowPosition(rect: DOMRect): PopupPosition {
 
 /** A candidate's details at `position`. */
 function CandidatePopup({
-  row,
+  rank,
+  move: m,
   totalNodes,
   position,
 }: {
-  row: Row;
+  rank: number;
+  move: RootMoveDto;
   totalNodes: number;
   position: PopupPosition;
 }) {
-  const m = row.move;
   const items: [string, string][] = [
     ["Depth", String(m.depth)],
     ["Win rate", `${formatWinRate(m.winRate, m.upperBound)}%`],
@@ -344,7 +376,7 @@ function CandidatePopup({
       style={position}
     >
       <div className="mb-1 text-sm font-semibold">
-        #{row.rank} {pointToNotation(row.point)}
+        #{rank} {pointToNotation(m.point)}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 font-mono tabular-nums">
         {items.map(([k, v]) => (
