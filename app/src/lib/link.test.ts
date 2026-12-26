@@ -14,11 +14,7 @@ describe("linkMoves", () => {
     expect(linkMoves(hash)).toBe(moves);
   });
 
-  it("takes the game's moves of a Renju Note v1 link", () => {
-    expect(linkMoves("#g:H8I9J10,c:2")).toBe("H8I9J10");
-  });
-
-  it.each(["", "#", "#/", "#g:", "#c:2", "#section"])(
+  it.each(["", "#", "#/", "#h8h9", "#g:H8I9J10,c:2"])(
     "finds no moves in %j",
     (hash) => {
       expect(linkMoves(hash)).toBeNull();

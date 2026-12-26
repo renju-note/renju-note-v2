@@ -15,7 +15,7 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 
 ## Installing
 
-Use the web build at [v2.renju-note.com](https://v2.renju-note.com/), or download the app for your platform from the [Releases](https://github.com/renju-note/renju-note-v2/releases) (`vX.Y.Z`). [v2.renju-note-dev.com](https://v2.renju-note-dev.com/) serves the web build of `main`, ahead of the next release. Renju Note v1 stays at [renju-note.com](https://renju-note.com/); its links (`#g:...`) also open their game's moves here when the host is changed to v2.
+Use the web build at [v2.renju-note.com](https://v2.renju-note.com/), or download the app for your platform from the [Releases](https://github.com/renju-note/renju-note-v2/releases) (`vX.Y.Z`). [v2.renju-note-dev.com](https://v2.renju-note-dev.com/) serves the web build of `main`, ahead of the next release. Renju Note v1 stays at [renju-note.com](https://renju-note.com/).
 
 The web build is a PWA: it can be installed and then starts offline. On iPhone and iPad, open it in Safari and choose Share → Add to Home Screen; when a new version has been downloaded, the app offers to reload into it.
 
