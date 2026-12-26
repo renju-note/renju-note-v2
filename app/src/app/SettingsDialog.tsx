@@ -49,7 +49,8 @@ export function SettingsDialog({
           layout={portrait ? "tabs" : "columns"}
           onPickExternal={onPickExternal}
           presets={settings.presets}
-          engineParams={settings.engineParams}
+          engineParams={settings.shownParams}
+          switchValues={settings.switchValues}
           players={settings.players}
           onChange={(idx, next) =>
             settings.setPlayer(idx === 0 ? "black" : "white", next)

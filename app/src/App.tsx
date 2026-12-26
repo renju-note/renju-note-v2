@@ -74,9 +74,15 @@ export function App() {
   const board = useGame();
   const { game, gameRef, status, setStatus } = board;
   const settings = usePlayers();
-  const { players } = settings;
+  const { players, engineParams } = settings;
   const notebook = useNotebook();
-  const engine = useEngine({ client, board, players, notebook });
+  const engine = useEngine({
+    client,
+    board,
+    players,
+    engineParams,
+    notebook,
+  });
   const mate = useMate({
     client,
     game,
