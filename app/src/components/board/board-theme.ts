@@ -1,3 +1,5 @@
+import type { PlayerDto } from "@/engine/types";
+
 export type BoardColor = "kaya" | "matcha" | "washi";
 
 export interface BoardTheme {
@@ -9,6 +11,8 @@ export interface BoardTheme {
   grid: string;
   /** Stone drop-shadow tint. */
   shadow: string;
+  /** Each colour's segments (the Segments overlay). */
+  segments: Readonly<Record<PlayerDto, string>>;
   /** Outer frame border class. */
   borderClass: string;
 }
@@ -20,6 +24,7 @@ export const BOARD_COLORS: readonly BoardTheme[] = [
     surface: ["#e8c87e", "#dcb35c", "#cfa047"],
     grid: "#4a3714",
     shadow: "#2a1d08",
+    segments: { black: "#2563eb", white: "#16965a" },
     borderClass: "border-amber-900/25",
   },
   {
@@ -28,6 +33,7 @@ export const BOARD_COLORS: readonly BoardTheme[] = [
     surface: ["#7fa38d", "#6f937d", "#5f846e"],
     grid: "#1c2e23",
     shadow: "#132118",
+    segments: { black: "#1e40af", white: "#a7f3a0" },
     borderClass: "border-emerald-950/25",
   },
   {
@@ -36,6 +42,7 @@ export const BOARD_COLORS: readonly BoardTheme[] = [
     surface: ["#e2dacb", "#d8cfbe", "#cfc5b2"],
     grid: "#3a332a",
     shadow: "#2e261c",
+    segments: { black: "#2563eb", white: "#16965a" },
     borderClass: "border-stone-700/25",
   },
 ];

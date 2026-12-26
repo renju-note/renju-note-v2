@@ -9,6 +9,7 @@ import {
   type BoardMark,
   type BoardOverlay,
 } from "@/lib/board-marks";
+import { segmentsView, type SegmentsView } from "@/lib/segments";
 import type { TabId } from "@/lib/tabs";
 import { variationMarks } from "@/lib/variations";
 
@@ -18,6 +19,7 @@ interface BoardLine {
   /** Who plays the line's first move. */
   lineFirst: PlayerDto;
   marks: BoardMark[];
+  segments: SegmentsView | null;
   /** Whether the line's first move has a halo. */
   highlightFirst: boolean;
 }
@@ -57,6 +59,10 @@ export function useBoardLine({
       ),
     [shownOverlay, engine.currentAnalysis, mate.shownRun, game.turn],
   );
+  const segments = useMemo(
+    () => (shownOverlay === "segments" ? segmentsView(game.stones) : null),
+    [shownOverlay, game.stones],
+  );
   const variations = useMemo(
     () =>
       tab === "notebook" && showVariations
@@ -68,19 +74,27 @@ export function useBoardLine({
   const highlightFirst =
     shownOverlay === "pv" || mate.shownRun !== null || mate.mode;
   if (mate.rest !== null) {
-    return { line: mate.rest, lineFirst: game.turn, marks: [], highlightFirst };
+    return {
+      line: mate.rest,
+      lineFirst: game.turn,
+      marks: [],
+      segments: null,
+      highlightFirst,
+    };
   }
   if (tab === "database") {
     return {
       line: [],
       lineFirst: game.turn,
       marks: database.marks,
+      segments: null,
       highlightFirst,
     };
   }
   return {
     ...overlayContent,
     marks: tab === "notebook" ? variations : overlayContent.marks,
+    segments,
     highlightFirst,
   };
 }

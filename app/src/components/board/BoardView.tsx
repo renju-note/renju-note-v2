@@ -4,10 +4,12 @@ import type { BoardMark } from "@/lib/board-marks";
 import type { BoardSegment } from "@/lib/mate";
 import { canHover } from "@/lib/pointer";
 import { samePoint } from "@/lib/points";
+import type { SegmentsView } from "@/lib/segments";
 import { cn } from "@/lib/utils";
 import { pointAt, VIEW_SIZE } from "./board-geometry";
 import { boardTheme, type BoardColor } from "./board-theme";
 import { BoardMarks, MarkHalos } from "./BoardMarks";
+import { BoardSegments } from "./BoardSegments";
 import {
   FocusedStone,
   ForbiddenPoints,
@@ -34,6 +36,8 @@ export interface BoardViewProps {
    * mate on the board ends in a straight four or a five. */
   finish: BoardSegment[];
   marks: BoardMark[];
+  /** The segments to draw under the stones, if any. */
+  segments?: SegmentsView | null;
   hoverStone: PlayerDto | null;
   /** A point to point out (a hovered candidate), with the stone that would go there. */
   focus: { point: PointDto; player: PlayerDto } | null;
@@ -64,6 +68,7 @@ export function BoardView({
   highlightFirst,
   finish,
   marks,
+  segments = null,
   hoverStone,
   focus,
   onPlay,
@@ -106,6 +111,7 @@ export function BoardView({
         <BoardDefs theme={theme} />
         <BoardSurface theme={theme} veil={veil} flat={flat} />
 
+        {segments && <BoardSegments segments={segments} theme={theme} />}
         <MoveHalos
           lastMove={lastMove}
           lineFirst={highlightFirst ? (line[0] ?? null) : null}
