@@ -15,7 +15,7 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 
 ## Installing
 
-Use the web build at [v2.renju-note.com](https://v2.renju-note.com/), or download the app for your platform from the [Releases](https://github.com/renju-note/renju-note-v2/releases) (`vX.Y.Z`). [v2.renju-note-dev.com](https://v2.renju-note-dev.com/) serves the web build of `main`, ahead of the next release. Renju Note v1 stays at [renju-note.com](https://renju-note.com/); its links (`#g:...`) also open their game's moves here when the host is changed to v2.
+Use the web build at [v2.renju-note.com](https://v2.renju-note.com/), or download the app for your platform from the [Releases](https://github.com/renju-note/renju-note-v2/releases) (`vX.Y.Z`). [v2.renju-note-dev.com](https://v2.renju-note-dev.com/) serves the web build of `main`, ahead of the next release. Renju Note v1 stays at [renju-note.com](https://renju-note.com/).
 
 The web build is a PWA: it can be installed and then starts offline. On iPhone and iPad, open it in Safari and choose Share → Add to Home Screen; when a new version has been downloaded, the app offers to reload into it.
 
@@ -68,6 +68,7 @@ pnpm --dir app test
 
 - Desktop: `--moves H8,I9,...`, `--open FILE`, `--external CMD`, `--preset NAME`, `--overlay NAME`.
 - Browser: `?moves=H8,I9,G7&preset=5s&overlay=eval`.
+- Browser, a link that opens a game: `#/h8i9g7`, e.g. `https://v2.renju-note.com/#/h8i9g7`. The moves are in either case, unseparated or separated by commas (`#/H8%2CI9%2CG7`), so a Gomocalc link opens here when its host is changed.
 
 ## Releasing
 

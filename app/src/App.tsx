@@ -15,6 +15,7 @@ import { useEngine } from "@/app/useEngine";
 import { useGame } from "@/app/useGame";
 import { useGameFile } from "@/app/useGameFile";
 import { useKeyboard } from "@/app/useKeyboard";
+import { useLinks } from "@/app/useLinks";
 import { usePlayers } from "@/app/usePlayers";
 import { useStartup } from "@/app/useStartup";
 import { useVariations } from "@/app/useVariations";
@@ -103,6 +104,12 @@ export function App() {
   const boardExport = useBoardExport(client, boardRef, options);
 
   useStartup({ client, settings, files, setOverlay, setMovesText, setStatus });
+  useLinks(async (moves) => {
+    if (!(await files.mayDiscard())) return;
+    database.closePreview();
+    setMovesText(moves);
+    await files.loadPasted(moves);
+  });
 
   // From here rather than main.tsx: its notice needs the mounted toaster.
   useEffect(() => {
