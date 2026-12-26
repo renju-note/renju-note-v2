@@ -8,7 +8,7 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 
 - **Frontend** (`app/`): React + Vite + Tailwind CSS + shadcn/ui.
 - **Desktop** (`app/src-tauri`): Tauri v2. The engine is bundled as a sidecar executable and driven over the [piskvork](https://plastovicka.github.io/protocl2en.htm) protocol, like any external engine (Rapfi, KataGomo, ...), which you can also pick in Settings.
-- **Browser**: two WebAssembly modules in Web Workers, the GUI's own (`crates/wasm`) and the engine's.
+- **Browser**: two WebAssembly modules in Web Workers, the GUI's own (`crates/wasm`) and the engine's. The engine comes in two builds: one with threads, whose workers share a memory, used where the page is [cross-origin isolated](https://developer.mozilla.org/docs/Web/API/Window/crossOriginIsolated), and one for a single thread, used elsewhere.
 - **`crates/protocol`**: piskvork's pieces and its `QAI` extension, the JSON lines (`MESSAGE QAI <json>`) through which an engine reports its analysis. A manager that never sends `QAI HELLO` sees a plain piskvork engine.
 - **`crates/app-core`**: the game, records and quintet calls the frontend uses.
 - **Notebook file** (`crates/app-core/src/notebook.rs`): the JSON format for a game with its metadata, its variations and, by position, comments, engine results and mates. Its [JSON Schema](app/public/schemas/notebook-v1.schema.json) is generated from the Rust types; after changing them, update it with `UPDATE_SCHEMA=1 cargo test -p quintet-ai-app-core schema`.
@@ -79,6 +79,8 @@ Run the **Release-plz** workflow by hand on `main` (Actions → Release-plz → 
 The web build is served by Firebase Hosting ([`firebase.json`](firebase.json)), from a site of its own next to v1's in each of v1's projects; [`.firebaserc`](.firebaserc) maps the deploy target `app` to them. The site `v2-renju-note` of the project `renju-note` serves v2.renju-note.com and is deployed by the `release` workflow, and the site `v2-renju-note-dev` of `renju-note-dev` serves v2.renju-note-dev.com and is deployed by the `deploy-dev` workflow on every push to `main`.
 
 The web build counts its visits with Firebase Analytics ([`app/src/analytics.ts`](app/src/analytics.ts)) and says so in a toast until the user closes it. It sends the page's address without the query and the fragment, which may hold moves; the desktop app sends nothing. The configuration comes from Hosting itself (`/__/firebase/init.json`): in each project, enable Google Analytics, add a web app and link it to the site. Without that, nothing is counted.
+
+[`firebase.json`](firebase.json) sends the headers `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, which isolate the page so that the engine can search with several threads (Vite's servers send them too). With them the page cannot load anything from another origin that does not allow it (`Cross-Origin-Resource-Policy` or CORS). Another host has to send the same headers; without them the engine runs on one thread.
 
 The workflows deploy without a service account key: they sign in with [Workload Identity Federation](https://github.com/google-github-actions/auth#indirect-wif) (`google-github-actions/auth`) and act as a service account that may only deploy to Hosting. Each project has a workload identity pool `github` whose provider accepts only this repository (by its ID, `1473415185`) on one kind of ref: `main` in `renju-note-dev`, release tags `v*` in `renju-note`. The workflows read the provider and the service account from repository variables:
 

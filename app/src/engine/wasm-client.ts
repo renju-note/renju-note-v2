@@ -29,7 +29,24 @@ interface PendingReply {
 type WorkerResponse =
   | { kind: "reply"; reqId: number; ok: true; value: unknown }
   | { kind: "reply"; reqId: number; ok: false; error: string }
-  | { kind: "report"; report: EngineReportDto };
+  | { kind: "report"; report: EngineReportDto }
+  /** The search can be stopped by writing its number at `address`. */
+  | { kind: "stoppable"; jobId: number; memory: WebAssembly.Memory; address: number }
+  /** The search is over and the worker free. */
+  | { kind: "searched"; jobId: number };
+
+/** A running search that can be stopped without terminating its worker. */
+interface Stoppable {
+  jobId: number;
+  memory: WebAssembly.Memory;
+  address: number;
+  /** Called when the search is over. */
+  onEnd: (() => void) | null;
+}
+
+/** How long a stopped search may take to end before its worker is
+ * terminated. */
+const STOP_TIMEOUT_MS = 1000;
 
 /**
  * Browser client backed by two Web Workers, each with the GUI's own module
@@ -38,8 +55,11 @@ type WorkerResponse =
  * - `stateWorker`: fast rule checks (game snapshot, play move, record parsing)
  *   so board interaction stays responsive even while a search runs; it also
  *   asks the engine for its parameters and presets (`QAI HELLO`).
- * - `searchWorker`: dedicated to CPU-bound search / mate jobs; stopping a
- *   search terminates and respawns it for immediate cancellation.
+ * - `searchWorker`: dedicated to CPU-bound search / mate jobs. Where the
+ *   page is cross-origin isolated and the engine has a build with threads,
+ *   it starts helper workers on the engine's memory, and a search is stopped
+ *   through that memory. Stopping anything else terminates and respawns it
+ *   (its helpers end with it).
  * - `databaseWorker`, once a games database is opened: holds it, so that
  *   its searches wait for neither of the others.
  */
@@ -56,6 +76,8 @@ export class WasmEngineClient implements EngineClient {
     (report: EngineReportDto) => void
   >();
   private hello: Promise<HelloDto> | null = null;
+  private stoppable: Stoppable | null = null;
+  private stopping: Promise<void> | null = null;
 
   constructor() {
     this.stateWorker = this.spawnWorker();
@@ -88,6 +110,14 @@ export class WasmEngineClient implements EngineClient {
           ) {
             this.reportListeners.delete(msg.report.id);
           }
+        }
+      } else if (worker === this.searchWorker) {
+        if (msg.kind === "stoppable") {
+          const { jobId, memory, address } = msg;
+          this.stoppable = { jobId, memory, address, onEnd: null };
+        } else if (this.stoppable?.jobId === msg.jobId) {
+          this.stoppable.onEnd?.();
+          this.stoppable = null;
         }
       }
     };
@@ -297,9 +327,34 @@ export class WasmEngineClient implements EngineClient {
   }
 
   async stopSearch(): Promise<void> {
+    if (this.stopping) return this.stopping;
     if (this.reportListeners.size === 0) return;
     this.reportListeners.clear();
+    this.stopping = this.stopWorker().finally(() => {
+      this.stopping = null;
+    });
+    return this.stopping;
+  }
+
+  /** Frees the search worker: by stopping its search if it can be, else by
+   * replacing it. */
+  private async stopWorker(): Promise<void> {
+    if (this.stoppable && (await stopThroughMemory(this.stoppable))) return;
+    this.stoppable = null;
     this.terminate(this.searchWorker, "the search was stopped");
     this.searchWorker = this.spawnWorker();
   }
+}
+
+/** Asks the search to stop; `false` if it does not end in time. */
+function stopThroughMemory(search: Stoppable): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), STOP_TIMEOUT_MS);
+    search.onEnd = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    const words = new Uint32Array(search.memory.buffer);
+    Atomics.store(words, search.address / 4, search.jobId);
+  });
 }
