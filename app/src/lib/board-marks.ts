@@ -12,13 +12,14 @@ import {
 import { abbreviateNodes, compactCount } from "@/lib/format";
 import type { MateRun } from "@/lib/mate";
 
-export type BoardOverlay = "none" | "eval" | "pv" | "candidates";
+export type BoardOverlay = "none" | "eval" | "pv" | "candidates" | "segments";
 
 export const OVERLAY_MENU: { id: BoardOverlay; label: string }[] = [
   { id: "none", label: "None" },
   { id: "eval", label: "Search & evaluation" },
   { id: "pv", label: "Principal variation" },
   { id: "candidates", label: "Initial candidates" },
+  { id: "segments", label: "Segments" },
 ];
 
 export const OVERLAY_LABELS: Record<BoardOverlay, string> = {
@@ -26,6 +27,7 @@ export const OVERLAY_LABELS: Record<BoardOverlay, string> = {
   eval: "Eval",
   pv: "PV",
   candidates: "Cands",
+  segments: "Segments",
 };
 
 export interface BoardMark {
@@ -75,6 +77,8 @@ function overlayParts(
   const root = current?.root?.analysis;
   switch (overlay) {
     case "none":
+    // Drawn from the stones alone (`segmentsView`), not from the search.
+    case "segments":
       return {};
     case "pv": {
       const latest = current?.done ?? current?.iterations.at(-1);

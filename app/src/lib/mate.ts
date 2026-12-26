@@ -80,7 +80,8 @@ export interface BoardSegment {
   to: PointDto;
 }
 
-const LINE_DIRECTIONS: [number, number][] = [
+/** The directions of the board's lines, one way each. */
+export const LINE_DIRECTIONS: [number, number][] = [
   [1, 0],
   [0, 1],
   [1, 1],

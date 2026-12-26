@@ -40,7 +40,7 @@ export function BoardArea({
   focus: PointDto | null;
   onHover: (p: PointDto | null) => void;
 }) {
-  const { line, marks, lineFirst, highlightFirst } = useBoardLine({
+  const { line, marks, segments, lineFirst, highlightFirst } = useBoardLine({
     tab,
     game,
     engine,
@@ -94,6 +94,7 @@ export function BoardArea({
             highlightFirst={highlightFirst}
             finish={mate.finish}
             marks={marks}
+            segments={segments}
             hoverStone={mate.hoverStone(engine.humanToMove)}
             focus={focus && { point: focus, player: game.turn }}
             onPlay={(p) => {

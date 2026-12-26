@@ -4,6 +4,7 @@ import {
   Gauge,
   Play,
   Route,
+  Slash,
   Square,
   Target,
 } from "lucide-react";
@@ -101,6 +102,7 @@ const OVERLAY_ICONS: Record<BoardOverlay, React.ReactNode> = {
   eval: <Gauge />,
   pv: <Route />,
   candidates: <Target />,
+  segments: <Slash />,
 };
 
 const OVERLAYS = OVERLAY_MENU.map((item) => ({
@@ -108,7 +110,7 @@ const OVERLAYS = OVERLAY_MENU.map((item) => ({
   icon: OVERLAY_ICONS[item.id],
 }));
 
-/** What of the engine's search is on the board. */
+/** What of the engine's search, or of the position, is on the board. */
 export function OverlayMenu({
   overlay,
   onSelect,
