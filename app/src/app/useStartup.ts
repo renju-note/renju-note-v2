@@ -4,6 +4,7 @@ import type { PlayersState } from "@/app/usePlayers";
 import type { EngineClient } from "@/engine/client";
 import { OVERLAY_MENU, type BoardOverlay } from "@/lib/board-marks";
 import { errorText } from "@/lib/error-text";
+import { clearLink } from "@/lib/link";
 import { playerFromPreset, shownPresets } from "@/lib/players";
 
 /** On the app's start: reads the presets and the engine's parameters, and
@@ -34,6 +35,9 @@ export function useStartup({
         client.getStartupArgs(),
       ]);
       if (cancelled) return;
+      // Not before: in development the effect runs twice, and the run that
+      // goes on must still find the link.
+      clearLink();
 
       settings.setPresets(presets);
       settings.setEngineParams(engineParams);

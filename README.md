@@ -68,6 +68,7 @@ pnpm --dir app test
 
 - Desktop: `--moves H8,I9,...`, `--open FILE`, `--external CMD`, `--preset NAME`, `--overlay NAME`.
 - Browser: `?moves=H8,I9,G7&preset=5s&overlay=eval`.
+- Browser, a link that opens a game: `#/h8i9g7`, e.g. `https://v2.renju-note.com/#/h8i9g7`. The moves are in either case, unseparated or separated by commas (`#/H8%2CI9%2CG7`), so a Gomocalc link opens here when its host is changed.
 
 ## Releasing
 
