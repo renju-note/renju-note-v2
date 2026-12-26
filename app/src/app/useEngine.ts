@@ -5,6 +5,7 @@ import type { StartMateCall } from "@/components/analysis/useMate";
 import type { NotebookState } from "@/components/notebook/useNotebook";
 import type { EngineClient } from "@/engine/client";
 import type {
+  EngineParamDto,
   EngineReportDto,
   GameSnapshotDto,
   PlayerDto,
@@ -20,6 +21,7 @@ import {
   multipvOn,
   playerLimits,
   playerOf,
+  searchParams,
   type Players,
 } from "@/lib/players";
 import { movesKey } from "@/lib/points";
@@ -45,11 +47,14 @@ export function useEngine({
   client,
   board,
   players,
+  engineParams,
   notebook,
 }: {
   client: EngineClient;
   board: GameState;
   players: Players;
+  /** The parameters as the engine reports them. */
+  engineParams: EngineParamDto[];
   notebook: NotebookState;
 }) {
   const { game, gameRef, setStatus, showGame } = board;
@@ -300,7 +305,7 @@ export function useEngine({
             moves: g.moves,
             engineKind: player.engine,
             externalCommand: player.externalCommand,
-            params: player.params,
+            params: searchParams(player.params, engineParams),
             maxNodes,
             timeMs,
           },
@@ -313,6 +318,7 @@ export function useEngine({
     handleReport,
     holdsMoveAt,
     players,
+    engineParams,
     runThinking,
     seqRef,
   ]);

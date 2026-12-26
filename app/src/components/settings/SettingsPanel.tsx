@@ -13,10 +13,10 @@ import {
 import type { EngineParamDto, PresetDto } from "@/engine/types";
 import {
   isPresetPlayer,
-  maxMultipv,
   swapPresetParams,
   timePresetOf,
   type PlayerSettings,
+  type SwitchValues,
 } from "@/lib/players";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +26,8 @@ export interface SettingsPanelProps {
   onPickExternal?: () => Promise<string | null>;
   presets: PresetDto[];
   engineParams: EngineParamDto[];
+  /** What the Engine tab's switches set when on. */
+  switchValues: SwitchValues;
   players: [PlayerSettings, PlayerSettings];
   onChange: (idx: 0 | 1, next: PlayerSettings) => void;
   /** Black and White side by side, or on tabs of their own. */
@@ -44,6 +46,7 @@ export function SettingsPanel({
   onPickExternal,
   presets,
   engineParams,
+  switchValues,
   players,
   onChange,
   layout = "columns",
@@ -54,6 +57,7 @@ export function SettingsPanel({
       onPickExternal={onPickExternal}
       presets={presets}
       engineParams={engineParams}
+      switchValues={switchValues}
       player={players[s.idx]}
       other={players[s.idx === 0 ? 1 : 0]}
       onChange={(next) => onChange(s.idx, next)}
@@ -116,6 +120,7 @@ function PlayerColumn({
   onPickExternal,
   presets,
   engineParams,
+  switchValues,
   player,
   other,
   onChange,
@@ -124,6 +129,7 @@ function PlayerColumn({
   onPickExternal?: () => Promise<string | null>;
   presets: PresetDto[];
   engineParams: EngineParamDto[];
+  switchValues: SwitchValues;
   player: PlayerSettings;
   other: PlayerSettings;
   onChange: (next: PlayerSettings) => void;
@@ -132,7 +138,7 @@ function PlayerColumn({
     onChange({ ...player, ...patch });
   const custom =
     !player.manual &&
-    !presets.some((p) => isPresetPlayer(player, p, maxMultipv(engineParams)));
+    !presets.some((p) => isPresetPlayer(player, p, switchValues));
   const otherLabel = side.idx === 0 ? "White" : "Black";
 
   return (

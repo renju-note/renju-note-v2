@@ -22,7 +22,8 @@ export interface PlayerSettings {
   /** The preset last picked for the time control: which one to show when
    * presets share the same numbers. */
   timePreset?: string;
-  /** Changes to the built-in engine's parameters; empty for the defaults. */
+  /** Changes to the built-in engine's parameters; empty for the defaults,
+   * which are the GUI's (`shownEngineParams`). */
   params: ParamOverrides;
 }
 
@@ -50,7 +51,7 @@ const SHOWN_PRESETS: {
 ];
 
 /** The presets to offer out of those the engine reports. None sets
- * `multipv`: it has a switch of its own (`withMultipv`). */
+ * `multipv` or `threads`: they have switches of their own. */
 export function shownPresets(presets: PresetDto[]): PresetDto[] {
   return SHOWN_PRESETS.flatMap(({ engineName, name, label, summary }) => {
     const p = presets.find((q) => q.name === engineName);
@@ -58,7 +59,7 @@ export function shownPresets(presets: PresetDto[]): PresetDto[] {
       ? [
           {
             ...p,
-            params: withMultipv(p.params, 0),
+            params: withThreads(withMultipv(p.params, 0), 0),
             name: name ?? p.name,
             label: label ?? p.label,
             summary: summary ?? p.summary,
@@ -80,6 +81,56 @@ export function withMultipv(
 /** The most `multipv` takes: what its switch sets when on. */
 export function maxMultipv(engineParams: EngineParamDto[]): number {
   return engineParams.find((p) => p.name === "multipv")?.max ?? 0;
+}
+
+/** `params` with `threads` set to `value`; 0 leaves it out, which is off:
+ * one thread (`searchParams`). */
+export function withThreads(
+  params: ParamOverrides,
+  value: number,
+): ParamOverrides {
+  const { threads: _, ...rest } = params;
+  return value > 0 ? { ...rest, threads: value } : rest;
+}
+
+/** What the `threads` switch sets when on: the engine's own default, or 0
+ * where that is a single thread, or the engine has no threads. */
+export function defaultThreads(engineParams: EngineParamDto[]): number {
+  const p = engineParams.find((p) => p.name === "threads");
+  return p && p.defaultValue > 1 ? p.defaultValue : 0;
+}
+
+/** The engine's parameters with the GUI's defaults: one thread. */
+export function shownEngineParams(
+  engineParams: EngineParamDto[],
+): EngineParamDto[] {
+  return engineParams.map((p) =>
+    p.name === "threads" ? { ...p, defaultValue: 1 } : p,
+  );
+}
+
+/** The parameters to send with a search: the engine would search with its
+ * own default of `threads` where `params` has none. */
+export function searchParams(
+  params: ParamOverrides,
+  engineParams: EngineParamDto[],
+): ParamOverrides {
+  return engineParams.some((p) => p.name === "threads")
+    ? { threads: 1, ...params }
+    : params;
+}
+
+/** What the switches beside the presets set when on. */
+export interface SwitchValues {
+  multipv: number;
+  threads: number;
+}
+
+export function switchValuesOf(engineParams: EngineParamDto[]): SwitchValues {
+  return {
+    multipv: maxMultipv(engineParams),
+    threads: defaultThreads(engineParams),
+  };
 }
 
 /** Whether a search with `params` reads several root moves exactly. */
@@ -131,15 +182,16 @@ export function timePresetOf(
 }
 
 /** Whether the player is exactly `preset`: the built-in engine with the
- * preset's parameters and time control, and `multipv` as its switch sets it,
- * off or at `multipvMax`. */
+ * preset's parameters and time control, and `multipv` and `threads` as their
+ * switches set them, off or at `on`. */
 export function isPresetPlayer(
   s: PlayerSettings,
   preset: PresetDto,
-  multipvMax: number,
+  on: SwitchValues,
 ): boolean {
-  const params =
-    s.params.multipv === multipvMax ? withMultipv(s.params, 0) : s.params;
+  let { params } = s;
+  if (params.multipv === on.multipv) params = withMultipv(params, 0);
+  if (params.threads === on.threads) params = withThreads(params, 0);
   return (
     s.engine === "alphabeta" &&
     sameParams(params, preset.params) &&
@@ -166,22 +218,32 @@ export function boardMultipvOn(players: Players): boolean {
   return countedPlayers(players).every((s) => multipvOn(s.params));
 }
 
-/** The preset both players are, with the same `multipv`, or `null` for
- * "Custom". */
+/** Whether both players search with several threads. */
+export function boardThreadsOn(players: Players): boolean {
+  return countedPlayers(players).every((s) => (s.params.threads ?? 1) > 1);
+}
+
+/** The preset both players are, with the same `multipv` and `threads`, or
+ * `null` for "Custom". */
 export function boardPresetOf(
   players: Players,
   presets: PresetDto[],
-  multipvMax: number,
+  on: SwitchValues,
 ): PresetDto | null {
   const counted = countedPlayers(players);
-  const multipv = counted[0].params.multipv;
-  if (counted.some((s) => s.params.multipv !== multipv)) return null;
+  const { multipv, threads } = counted[0].params;
+  if (
+    counted.some(
+      (s) => s.params.multipv !== multipv || s.params.threads !== threads,
+    )
+  ) {
+    return null;
+  }
   return (
     counted
       .map((s) => timePresetOf(s, presets))
       .filter((p): p is PresetDto => p !== null)
-      .find((p) => counted.every((s) => isPresetPlayer(s, p, multipvMax))) ??
-    null
+      .find((p) => counted.every((s) => isPresetPlayer(s, p, on))) ?? null
   );
 }
 

@@ -14,19 +14,27 @@ export interface PresetBarProps {
   /** Whether `multipv` is on, for both colours. */
   multipv: boolean;
   onMultipvChange: (on: boolean) => void;
+  /** Whether the engine searches with several threads, for both colours. */
+  threads: boolean;
+  onThreadsChange: (on: boolean) => void;
+  /** Whether the engine can: else the switch is disabled. */
+  canUseThreads: boolean;
   /** Custom: the players' settings are no single preset; opens Settings. */
   onSelectCustom: () => void;
 }
 
 /** The engine's time control, at the top of the Engine tab: a preset for
- * both colours, the `multipv` switch, and at the right Custom, which opens
- * Settings. */
+ * both colours, the `multipv` and `threads` switches, and at the right Custom,
+ * which opens Settings. */
 export function PresetBar({
   presets,
   preset,
   onSelectPreset,
   multipv,
   onMultipvChange,
+  threads,
+  onThreadsChange,
+  canUseThreads,
   onSelectCustom,
 }: PresetBarProps) {
   return (
@@ -47,10 +55,25 @@ export function PresetBar({
         />
         <label
           title="Read every candidate's exact value, not only the best move's"
-          className="ml-3 flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground @max-md:ml-1.5 @max-md:gap-0.5 @max-md:text-xs"
+          className="ml-3 flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground @max-md:ml-1.5 @max-md:gap-0.5 @max-md:text-xs @max-[21rem]:flex-col @max-[21rem]:gap-0"
         >
           Multi PV
           <Switch checked={multipv} onCheckedChange={onMultipvChange} />
+        </label>
+        <label
+          title={
+            canUseThreads
+              ? "Search with several threads, not only one"
+              : "Several threads are not available here"
+          }
+          className="ml-1 flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground @max-md:ml-0 @max-md:gap-0.5 @max-md:text-xs @max-[21rem]:flex-col @max-[21rem]:gap-0"
+        >
+          Threads
+          <Switch
+            checked={threads}
+            disabled={!canUseThreads}
+            onCheckedChange={onThreadsChange}
+          />
         </label>
         <div className="ml-auto">
           <IconButton

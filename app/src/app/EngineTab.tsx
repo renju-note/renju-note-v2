@@ -31,6 +31,9 @@ export function EngineTab({
           onSelectPreset={settings.selectPreset}
           multipv={settings.multipv}
           onMultipvChange={settings.setMultipv}
+          threads={settings.threads}
+          onThreadsChange={settings.setThreads}
+          canUseThreads={settings.canUseThreads}
           // After the menu has closed and given focus back to its button, so
           // that the dialog keeps the focus.
           onSelectCustom={() => window.setTimeout(onOpenSettings)}
