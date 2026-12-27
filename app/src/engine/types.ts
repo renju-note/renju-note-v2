@@ -73,6 +73,9 @@ export type MateAnswerDto =
 export interface RootCandidateDto {
   point: PointDto;
   score: number;
+  /** The move's probability among the candidates, 0 to 1; absent from an
+   * engine that does not send it. */
+  policy?: number;
 }
 
 export interface RootAnalysisDto {

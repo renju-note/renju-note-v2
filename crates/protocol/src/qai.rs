@@ -102,7 +102,7 @@ pub fn param_name(info_key: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dto::{NodeSplitDto, PointDto};
+    use crate::dto::{NodeSplitDto, PointDto, RootCandidateDto};
 
     #[test]
     fn messages_round_trip() {
@@ -125,6 +125,18 @@ mod tests {
         assert_eq!(QaiMessage::parse(&line), Some(Ok(m)));
         assert_eq!(QaiMessage::parse("MESSAGE Depth 3-3 | Eval 1"), None);
         assert!(matches!(QaiMessage::parse("MESSAGE QAI {}"), Some(Err(_))));
+    }
+
+    #[test]
+    fn a_candidates_policy_is_optional() {
+        let old = r#"{"point":{"x":7,"y":7},"score":12}"#;
+        let c: RootCandidateDto = serde_json::from_str(old).unwrap();
+        assert_eq!(c.policy, None);
+        assert_eq!(serde_json::to_string(&c).unwrap(), old);
+        let new = r#"{"point":{"x":7,"y":7},"score":12,"policy":0.25}"#;
+        let c: RootCandidateDto = serde_json::from_str(new).unwrap();
+        assert_eq!(c.policy, Some(0.25));
+        assert_eq!(serde_json::to_string(&c).unwrap(), new);
     }
 
     #[test]

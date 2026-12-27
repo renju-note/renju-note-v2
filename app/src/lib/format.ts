@@ -34,6 +34,11 @@ export function percent(part: number, total: number): string {
   return total > 0 ? `${Math.round((100 * part) / total)}%` : "–";
 }
 
+/** A probability (0 to 1) as a whole percentage, `<1%` when it is less. */
+export function formatProbability(p: number): string {
+  return p < 0.01 ? "<1%" : `${Math.round(100 * p)}%`;
+}
+
 /** A game's result as records have it. */
 export function resultText(r: GameResultDto): string {
   switch (r) {

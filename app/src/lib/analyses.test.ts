@@ -70,3 +70,25 @@ describe("onlyMove", () => {
     expect(marks).toMatchObject([{ point: I8, text: "", size: 1, dot: false }]);
   });
 });
+
+describe("the policy overlay", () => {
+  const marksOf = (policies: (number | undefined)[]) => {
+    const a = analysis([I8, I12]);
+    a.root!.analysis.candidates.forEach((c, i) => (c.policy = policies[i]));
+    return computeOverlayContent("candidates", a, undefined, "white").marks;
+  };
+
+  it("marks the candidates' ranks and probabilities", () => {
+    expect(marksOf([0.996, 0.004])).toMatchObject([
+      { point: I8, text: "1", sub: "100%" },
+      { point: I12, text: "2", sub: "<1%" },
+    ]);
+  });
+
+  it("marks the ranks alone when the engine sends no probability", () => {
+    expect(marksOf([undefined, undefined])).toMatchObject([
+      { text: "1", sub: "" },
+      { text: "2", sub: "" },
+    ]);
+  });
+});

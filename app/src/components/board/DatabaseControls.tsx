@@ -41,9 +41,9 @@ export function NextMovesToggle({
 }) {
   return (
     <IconToggle
-      label="Next moves on the board"
+      label="Next moves overlay"
       tooltip={
-        shown ? "Next moves: on the board" : "Next moves: not on the board"
+        shown ? "Next moves overlay: on" : "Next moves overlay: off"
       }
       pressed={shown}
       onPressedChange={onChange}
