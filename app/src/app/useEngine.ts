@@ -21,6 +21,7 @@ import {
   multipvOn,
   playerLimits,
   playerOf,
+  samePlayers,
   searchParams,
   type Players,
 } from "@/lib/players";
@@ -52,6 +53,7 @@ export function useEngine({
 }: {
   client: EngineClient;
   board: GameState;
+  /** What the engine plays with: a change restarts it while it runs. */
   players: Players;
   /** The parameters as the engine reports them. */
   engineParams: EngineParamDto[];
@@ -373,6 +375,32 @@ export function useEngine({
     [analyses, game.moves],
   );
 
+  // Settings changed while the engine runs: it stops, and starts again with
+  // them. Before the effect below, which would play what the search with the
+  // old ones found.
+  const appliedPlayersRef = useRef(players);
+  useEffect(() => {
+    const applied = appliedPlayersRef.current;
+    appliedPlayersRef.current = players;
+    if (samePlayers(applied, players) || !autoPlayingRef.current) return;
+    const searching = thinkingRef.current?.autoPlay ?? false;
+    // On the way to another position, the next search has the new settings.
+    if (movingRef.current && !searching) return;
+    const g = gameRef.current;
+    const { manual } = playerOf(players, g.turn);
+    if (!searching && (manual || g.outcome !== null)) return;
+    void moveBoard(
+      async () => g,
+      () => {
+        // Without what was found here, the effect below searches again. A
+        // colour switched to Manual only stops, and what was found stays.
+        if (manual) return;
+        const key = movesKey(g.moves);
+        setAnalyses((prev) => prev.filter((a) => a.movesKey !== key));
+      },
+    );
+  }, [gameRef, moveBoard, movingRef, players, thinkingRef]);
+
   // On the engine's turn, whenever idle: its move, or a search for it.
   useEffect(() => {
     // The move that ends a game stops the engine; an ended position only
@@ -409,12 +437,6 @@ export function useEngine({
     thinking,
     thinkingRef,
   ]);
-
-  // A colour switched to Manual while the engine searches for it: stop.
-  useEffect(() => {
-    const t = thinkingRef.current;
-    if (t?.autoPlay && playerOf(players, t.turn).manual) void stopSearch();
-  }, [players, stopSearch, thinkingRef]);
 
   /** In Auto mode, the best move so far of the engine to move. */
   const playNowMove = useMemo(() => {

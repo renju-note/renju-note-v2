@@ -206,6 +206,25 @@ function sameParams(a: ParamOverrides, b: ParamOverrides): boolean {
   );
 }
 
+/** Whether the engine plays the same with `a` as with `b`: they may differ in
+ * what is only shown, or kept for switching back. */
+function sameSettings(a: PlayerSettings, b: PlayerSettings): boolean {
+  return (
+    a.engine === b.engine &&
+    (a.engine !== "external" || a.externalCommand === b.externalCommand) &&
+    (a.manual ?? false) === (b.manual ?? false) &&
+    a.turnMs === b.turnMs &&
+    a.fraction === b.fraction &&
+    a.maxNodes === b.maxNodes &&
+    sameParams(a.params, b.params)
+  );
+}
+
+/** Whether both colours have the same settings in `a` as in `b`. */
+export function samePlayers(a: Players, b: Players): boolean {
+  return sameSettings(a[0], b[0]) && sameSettings(a[1], b[1]);
+}
+
 /** The players the board's settings are read from: a colour set to Manual
  * counts only when both are. */
 function countedPlayers(players: Players): PlayerSettings[] {
