@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17](https://github.com/renju-note/renju-note-v2/compare/v0.1.16...v0.1.17) - 2026-12-27
+
+### Other
+
+- Use engine 0.3.5 ([#95](https://github.com/renju-note/renju-note-v2/pull/95))
+- Add a Segments overlay to the Engine tab ([#94](https://github.com/renju-note/renju-note-v2/pull/94))
+- Add a Threads switch beside Multi PV, off by default ([#93](https://github.com/renju-note/renju-note-v2/pull/93))
+- Use engine 0.3.4 ([#92](https://github.com/renju-note/renju-note-v2/pull/92))
+- Search with several threads in the browser ([#87](https://github.com/renju-note/renju-note-v2/pull/87))
+- Open links with moves in the fragment, as Gomocalc does ([#91](https://github.com/renju-note/renju-note-v2/pull/91))
+- Use engine 0.3.3 ([#90](https://github.com/renju-note/renju-note-v2/pull/90))
+- Show the only move against a three on the board and in the table ([#89](https://github.com/renju-note/renju-note-v2/pull/89))
+- Drop the 30s time control preset ([#88](https://github.com/renju-note/renju-note-v2/pull/88))
+- update GitHub Actions and lock them with actions.lock ([#86](https://github.com/renju-note/renju-note-v2/pull/86))
+
 ## [0.1.16](https://github.com/renju-note/renju-note-v2/compare/v0.1.15...v0.1.16) - 2026-12-24
 
 ### Other
