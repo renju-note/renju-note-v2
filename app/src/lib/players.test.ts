@@ -5,11 +5,13 @@ import {
   boardThreadsOn,
   defaultThreads,
   playerFromPreset,
+  samePlayers,
   searchParams,
   shownEngineParams,
   switchValuesOf,
   withThreads,
   type Players,
+  type PlayerSettings,
 } from "./players";
 
 const param = (
@@ -64,5 +66,29 @@ describe("threads", () => {
     expect(presetOf(4, 0)).toBeNull();
     expect(boardThreadsOn([player(0), player(0)])).toBe(false);
     expect(boardThreadsOn([player(4), player(4)])).toBe(true);
+  });
+});
+
+describe("samePlayers", () => {
+  const base: Players = [player(0), player(0)];
+  const withWhite = (change: Partial<PlayerSettings>): Players => [
+    base[0],
+    { ...base[1], ...change },
+  ];
+
+  it("tells a change of either colour", () => {
+    expect(samePlayers(base, [player(4), player(0)])).toBe(false);
+    expect(samePlayers(base, withWhite({ turnMs: 1000 }))).toBe(false);
+    expect(samePlayers(base, withWhite({ manual: true }))).toBe(false);
+    expect(samePlayers(base, withWhite({ params: { multipv: 5 } }))).toBe(
+      false,
+    );
+  });
+
+  it("ignores what the engine does not play with", () => {
+    expect(samePlayers(base, [player(0), player(0)])).toBe(true);
+    expect(samePlayers(base, withWhite({ manual: false }))).toBe(true);
+    expect(samePlayers(base, withWhite({ timePreset: "other" }))).toBe(true);
+    expect(samePlayers(base, withWhite({ externalCommand: "x" }))).toBe(true);
   });
 });

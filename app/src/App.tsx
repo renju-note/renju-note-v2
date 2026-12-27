@@ -42,6 +42,7 @@ import { releaseClickFocus } from "@/lib/keyboard";
 import type { MateLine } from "@/lib/mate";
 import { navTarget, type NavKind } from "@/lib/navigation";
 import { databaseGameInfo, notebookOf, withGame } from "@/lib/notebook";
+import type { Players } from "@/lib/players";
 import { pointToNotation } from "@/lib/points";
 import { TABS, type TabId } from "@/lib/tabs";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -60,8 +61,6 @@ export function App() {
   );
   /** What of the engine's search is on the board, on the Engine tab. */
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
-  /** The per-colour settings, opened by "Custom" in the Engine tab. */
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [movesText, setMovesText] = useState("");
   /** The move whose row is hovered in the Engine or the Database tab. */
@@ -75,11 +74,15 @@ export function App() {
   const { game, gameRef, status, setStatus } = board;
   const settings = usePlayers();
   const { players, engineParams } = settings;
+  /** While the per-colour settings, opened by "Custom" in the Engine tab, are
+   * open: the players as they were, which the engine goes on with until the
+   * dialog closes. */
+  const [heldPlayers, setHeldPlayers] = useState<Players | null>(null);
   const notebook = useNotebook();
   const engine = useEngine({
     client,
     board,
-    players,
+    players: heldPlayers ?? players,
     engineParams,
     notebook,
   });
@@ -403,7 +406,7 @@ export function App() {
                   <EngineTab
                     engine={engine}
                     settings={settings}
-                    onOpenSettings={() => setSettingsOpen(true)}
+                    onOpenSettings={() => setHeldPlayers(players)}
                     boardHover={boardHover}
                     onHoverMove={setRowHover}
                   />
@@ -443,8 +446,8 @@ export function App() {
       </div>
 
       <SettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
+        open={heldPlayers !== null}
+        onOpenChange={(open) => setHeldPlayers(open ? players : null)}
         portrait={portrait}
         settings={settings}
         onPickExternal={client.pickEngineFile}
