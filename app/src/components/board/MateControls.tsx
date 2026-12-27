@@ -80,17 +80,17 @@ function MateLineViewMenu({ mate }: { mate: MateState }) {
   return (
     <ToolbarMenu
       align="end"
-      tooltip={`Mate on the board: ${current?.label}`}
+      tooltip={`Overlay: ${current?.label}`}
       button={{
         size: "icon",
-        "aria-label": "Mate on the board",
+        "aria-label": "Overlay",
         // Purple, as the arrows that walk the mate.
         className: PURPLE_BUTTON_CLASS,
         children: <NumbersIcon />,
       }}
     >
       <MenuChoice
-        label="Mate on the board"
+        label="Overlay"
         items={MATE_LINE_VIEWS}
         value={mate.lineView}
         onSelect={mate.setLineView}

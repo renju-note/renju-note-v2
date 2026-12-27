@@ -9,24 +9,24 @@ import {
   resultMateDistance,
   resultWinRate,
 } from "@/lib/evaluation";
-import { abbreviateNodes, compactCount } from "@/lib/format";
+import { abbreviateNodes, compactCount, formatProbability } from "@/lib/format";
 import type { MateRun } from "@/lib/mate";
 
 export type BoardOverlay = "none" | "eval" | "pv" | "candidates" | "segments";
 
 export const OVERLAY_MENU: { id: BoardOverlay; label: string }[] = [
   { id: "none", label: "None" },
-  { id: "eval", label: "Search & evaluation" },
-  { id: "pv", label: "Principal variation" },
-  { id: "candidates", label: "Initial candidates" },
+  { id: "eval", label: "Value" },
+  { id: "candidates", label: "Policy" },
+  { id: "pv", label: "Principal Variation" },
   { id: "segments", label: "Segments" },
 ];
 
 export const OVERLAY_LABELS: Record<BoardOverlay, string> = {
   none: "None",
-  eval: "Eval",
+  eval: "Value",
+  candidates: "Policy",
   pv: "PV",
-  candidates: "Cands",
   segments: "Segments",
 };
 
@@ -91,7 +91,7 @@ function overlayParts(
         point: c.point,
         player: turn,
         text: String(i + 1),
-        sub: String(c.score),
+        sub: c.policy === undefined ? "" : formatProbability(c.policy),
         strength: strength(c.score),
         size: 1.0,
         dot: false,

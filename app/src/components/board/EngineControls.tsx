@@ -121,7 +121,7 @@ export function OverlayMenu({
   return (
     <ToolbarMenu
       align="end"
-      tooltip="On the board"
+      tooltip="Overlay"
       button={{
         className: "max-w-full",
         children: (
@@ -133,7 +133,7 @@ export function OverlayMenu({
       }}
     >
       <MenuChoice
-        label="On the board"
+        label="Overlay"
         items={OVERLAYS}
         value={overlay}
         onSelect={onSelect}

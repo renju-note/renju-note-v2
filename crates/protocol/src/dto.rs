@@ -137,6 +137,10 @@ impl From<&Outcome<Mate>> for MateAnswerDto {
 pub struct RootCandidateDto {
     pub point: PointDto,
     pub score: i32,
+    /// The engine's policy for the move: its probability among the
+    /// candidates, 0 to 1. `None` from an engine that does not send it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy: Option<f64>,
 }
 
 /// What the root found before the tree search: the side to move's mate,

@@ -1,10 +1,22 @@
 import { describe, expect, it, test } from "vitest";
-import { countOf, formatCount } from "./format";
+import { countOf, formatCount, formatProbability } from "./format";
 
 test("counts one thing in the singular and any other number in the plural", () => {
   expect(countOf(1, "move")).toBe("1 move");
   expect(countOf(0, "move")).toBe("0 moves");
   expect(countOf(1234, "game")).toBe(`${(1234).toLocaleString()} games`);
+});
+
+describe("formatProbability", () => {
+  it.each([
+    [0, "<1%"],
+    [0.0099, "<1%"],
+    [0.01, "1%"],
+    [0.416, "42%"],
+    [1, "100%"],
+  ])("%d is %s", (p, text) => {
+    expect(formatProbability(p)).toBe(text);
+  });
 });
 
 describe("formatCount", () => {
