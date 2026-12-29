@@ -123,9 +123,11 @@ export function OverlayMenu({
       align="end"
       tooltip="Overlay"
       button={{
-        className: "max-w-full",
+        // Tighter on narrow screens, to fit the label beside the icon.
+        className: "max-w-full max-sm:gap-1 max-sm:has-[>svg]:px-2",
         children: (
           <>
+            {OVERLAY_ICONS[overlay]}
             <span className="truncate">{OVERLAY_LABELS[overlay]}</span>
             <ChevronUp />
           </>
