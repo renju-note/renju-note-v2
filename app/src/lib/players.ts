@@ -232,6 +232,13 @@ function countedPlayers(players: Players): PlayerSettings[] {
   return engines.length > 0 ? engines : players;
 }
 
+/** What a review of the whole game searches with: the engine of the board's
+ * settings, reading only the best move exactly, which goes deeper. */
+export function reviewPlayer(players: Players): PlayerSettings {
+  const [player] = countedPlayers(players);
+  return { ...player, params: withMultipv(player.params, 0) };
+}
+
 /** Whether `multipv` is on for both players. */
 export function boardMultipvOn(players: Players): boolean {
   return countedPlayers(players).every((s) => multipvOn(s.params));

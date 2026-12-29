@@ -17,6 +17,7 @@ import { useGameFile } from "@/app/useGameFile";
 import { useKeyboard } from "@/app/useKeyboard";
 import { useLinks } from "@/app/useLinks";
 import { usePlayers } from "@/app/usePlayers";
+import { useReview } from "@/app/useReview";
 import { useStartup } from "@/app/useStartup";
 import { useVariations } from "@/app/useVariations";
 import { useMate } from "@/components/analysis/useMate";
@@ -101,12 +102,14 @@ export function App() {
     keepLine: notebook.keepMate,
     dropLine: notebook.dropMate,
   });
+  const review = useReview({ client, board, engine, notebook, players });
   const files = useGameFile({
     client,
     board,
     engine,
     notebook,
     forgetMates: mate.forgetGame,
+    stopReview: review.stop,
   });
   const variations = useVariations({ client, board, engine, notebook });
   const database = useDatabaseTab(client, game, tab === "database");
@@ -129,11 +132,13 @@ export function App() {
 
   // --- Between the tabs ---
 
-  /** Leaving the Engine tab stops the engine: it runs only where its search
+  /** Leaving the Notebook tab stops the game's review, and leaving the Engine
+   * tab stops the engine: it runs only where its search
    * is shown. Leaving the Mate tab stops the mate solver and ends Mate mode,
    * the board back as it was before. */
   const changeTab = (next: TabId) => {
     if (next === tab) return;
+    if (tab === "notebook") review.stop();
     if (tab === "engine") engine.stop();
     if (tab === "mate") mate.leave();
     if (tab === "database") database.closePreview();
@@ -161,6 +166,7 @@ export function App() {
 
   /** Starts the engine on the position after `moves`, in the Engine tab. */
   const analyzePosition = async (moves: PointDto[]) => {
+    review.stop();
     await variations.showMoves(moves);
     openEngine();
   };
@@ -173,6 +179,7 @@ export function App() {
 
   /** Shows a mate kept for a position of the game in the Mate tab. */
   const showMate = async (line: MateLine) => {
+    review.stop();
     await variations.showMoves(line.baseMoves);
     mate.recall(line);
     changeTab("mate");
@@ -385,6 +392,7 @@ export function App() {
                     onAddVariation={(moves, line) =>
                       void variations.add(moves, line)
                     }
+                    review={review}
                     file={notebook.file?.path ?? null}
                     changed={notebook.changed}
                     canSave={notebook.canSave}

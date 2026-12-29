@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameState } from "@/app/useGame";
-import { useThinking, type Thinking } from "@/app/useThinking";
+import { useThinking, type SearchEnd, type Thinking } from "@/app/useThinking";
 import type { StartMateCall } from "@/components/analysis/useMate";
 import type { NotebookState } from "@/components/notebook/useNotebook";
 import type { EngineClient } from "@/engine/client";
@@ -14,7 +14,7 @@ import type {
 } from "@/engine/types";
 import { bestSoFar, withReport, type AnalysisState } from "@/lib/analyses";
 import { errorText } from "@/lib/error-text";
-import { analysisOf, type NotebookAnalysis } from "@/lib/notebook";
+import { analysisOf, turnAt, type NotebookAnalysis } from "@/lib/notebook";
 import {
   analyzesOnly,
   engineDisplayName,
@@ -24,6 +24,7 @@ import {
   samePlayers,
   searchParams,
   type Players,
+  type PlayerSettings,
 } from "@/lib/players";
 import { movesKey } from "@/lib/points";
 import { lineThrough } from "@/lib/variations";
@@ -222,9 +223,12 @@ export function useEngine({
       const { engine, moves } = current;
 
       if (report.kind === "failed") {
-        setAnalyses((prev) => prev.filter((a) => a.engine !== engine));
+        if (!current.onEnd) {
+          setAnalyses((prev) => prev.filter((a) => a.engine !== engine));
+        }
         showThinking(null);
         setStatus(report.error);
+        current.onEnd?.({ error: report.error });
         return;
       }
       if (report.kind === "mate") {
@@ -235,6 +239,14 @@ export function useEngine({
 
       const record = recordRef.current;
       if (record?.seq === seq) noteReport(record, moves, report);
+      if (current.onEnd) {
+        if (report.kind !== "done") return;
+        showThinking(null);
+        current.onEnd({
+          engine: record?.engine ?? { name: engine, version: null },
+        });
+        return;
+      }
       const key = movesKey(moves);
       setAnalyses((prev) =>
         prev.map((a) =>
@@ -258,22 +270,81 @@ export function useEngine({
     [gameRef, noteReport, playFound, setStatus, showThinking, thinkingRef],
   );
 
+  /** Searches the position after `moves` with `player`'s engine, its results
+   * going to `handleReport`. */
+  const search = useCallback(
+    async (
+      moves: PointDto[],
+      player: PlayerSettings,
+      { maxNodes, timeMs }: { maxNodes: number; timeMs: number | null },
+      how: Pick<Thinking, "autoPlay" | "holdMove" | "onEnd">,
+    ) => {
+      const engine = engineDisplayName(player);
+      const seq = ++seqRef.current;
+      recordRef.current = {
+        seq,
+        // Until the engine gives its own name and version.
+        engine: { name: engine, version: null },
+        limits: { timeMs, maxNodes: maxNodes > 0 ? maxNodes : null },
+        root: undefined,
+      };
+      await runThinking(
+        {
+          seq,
+          kind: "search",
+          since: performance.now(),
+          engine,
+          turn: turnAt(moves.length),
+          moves: [...moves],
+          timeMs,
+          ...how,
+        },
+        async () => {
+          try {
+            await client.startSearch(
+              {
+                moves,
+                engineKind: player.engine,
+                externalCommand: player.externalCommand,
+                params: searchParams(player.params, engineParams),
+                maxNodes,
+                timeMs,
+              },
+              (report) => handleReport(seq, report),
+            );
+          } catch (err) {
+            if (seqRef.current === seq) how.onEnd?.({ error: errorText(err) });
+            throw err;
+          }
+        },
+      );
+    },
+    [client, engineParams, handleReport, runThinking, seqRef],
+  );
+
+  /** Searches a position of the game's review, the board staying as it is. */
+  const analyse = useCallback(
+    (
+      moves: PointDto[],
+      player: PlayerSettings,
+      timeMs: number,
+      onEnd: (end: SearchEnd) => void,
+    ) =>
+      search(
+        moves,
+        player,
+        { maxNodes: 0, timeMs },
+        { autoPlay: false, holdMove: true, onEnd },
+      ),
+    [search],
+  );
+
   /** Searches the board's position for the colour to move, in Auto mode. */
   const startSearch = useCallback(async () => {
     const g = gameRef.current;
     if (g.outcome !== null) return;
     const player = playerOf(players, g.turn);
     const engine = engineDisplayName(player);
-    const { maxNodes, timeMs } = playerLimits(player);
-    const seq = ++seqRef.current;
-
-    recordRef.current = {
-      seq,
-      // Until the engine gives its own name and version.
-      engine: { name: engine, version: null },
-      limits: { timeMs, maxNodes: maxNodes > 0 ? maxNodes : null },
-      root: undefined,
-    };
     setAnalyses((prev) => [
       ...prev.filter((a) => a.engine !== engine),
       {
@@ -289,41 +360,11 @@ export function useEngine({
       },
     ]);
 
-    await runThinking(
-      {
-        seq,
-        kind: "search",
-        since: performance.now(),
-        engine,
-        turn: g.turn,
-        moves: [...g.moves],
-        autoPlay: true,
-        timeMs,
-        holdMove: analyzesOnly(player) || holdsMoveAt(g),
-      },
-      () =>
-        client.startSearch(
-          {
-            moves: g.moves,
-            engineKind: player.engine,
-            externalCommand: player.externalCommand,
-            params: searchParams(player.params, engineParams),
-            maxNodes,
-            timeMs,
-          },
-          (report) => handleReport(seq, report),
-        ),
-    );
-  }, [
-    client,
-    gameRef,
-    handleReport,
-    holdsMoveAt,
-    players,
-    engineParams,
-    runThinking,
-    seqRef,
-  ]);
+    await search(g.moves, player, playerLimits(player), {
+      autoPlay: true,
+      holdMove: analyzesOnly(player) || holdsMoveAt(g),
+    });
+  }, [gameRef, holdsMoveAt, players, search]);
 
   const startMateCall: StartMateCall = useCallback(
     async (query, moves, setup, onMate, deviation = false) => {
@@ -456,8 +497,10 @@ export function useEngine({
   return {
     thinking,
     thinkingRef,
+    movingRef,
     stopSearch,
     startMateCall,
+    analyse,
     playMove,
     navigateTo,
     boardLine,

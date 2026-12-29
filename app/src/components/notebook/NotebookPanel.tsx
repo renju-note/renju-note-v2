@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CornerLeftUp } from "lucide-react";
+import type { ReviewState } from "@/app/useReview";
 import { FileBar, type FileBarProps } from "@/components/notebook/FileBar";
 import { GameInfo } from "@/components/notebook/GameInfo";
+import { GameReview } from "@/components/notebook/GameReview";
 import { MoveMenu } from "@/components/notebook/MoveMenu";
 import {
   FoldedVariation,
@@ -47,6 +49,8 @@ export interface NotebookPanelProps extends FileBarProps {
   onDeleteMoves: (moves: PointDto[]) => void;
   /** Adds `line`, from the position of `moves`, as a variation. */
   onAddVariation: (moves: PointDto[], line: PointDto[]) => void;
+  /** The review of the whole game. */
+  review: ReviewState;
 }
 
 /** The Notebook tab: the game's file in one row, the game's metadata where
@@ -65,6 +69,7 @@ export function NotebookPanel({
   onSetMainLine,
   onDeleteMoves,
   onAddVariation,
+  review,
   file,
   changed,
   canSave,
@@ -80,8 +85,17 @@ export function NotebookPanel({
    * board moves to another. */
   const [openKey, setOpenKey] = useState<string | null>(currentKey);
   useEffect(() => setOpenKey(currentKey), [currentKey]);
+  /** The board's position's row, which is kept in view beside the board: the
+   * graph and the arrows go to rows far from the last. In portrait the graph
+   * scrolls with the list, and would be lost at each click on it. */
+  const currentRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!window.matchMedia("(orientation: landscape)").matches) return;
+    currentRow.current?.scrollIntoView({ block: "nearest" });
+  }, [currentKey]);
   const rows = useMemo(() => treeRows(data, line), [data, line]);
   const top = rows[0];
+  const mainLine = useMemo(() => data.moves.map(parsePoint), [data.moves]);
   return (
     <div className="flex flex-col gap-3">
       <FileBar
@@ -97,6 +111,13 @@ export function NotebookPanel({
         game={data.rest.game}
       />
       {showInfo && <GameInfo game={data.rest.game} onChange={onChangeGame} />}
+      {mainLine.length > 0 && (
+        <GameReview
+          review={review}
+          ply={startsWithMoves(mainLine, moves) ? moves.length : null}
+          onSelectPly={(ply) => onSelectMoves(mainLine.slice(0, ply))}
+        />
+      )}
       <Trace className="rounded-md border p-3">
         {top.moves.length > 0 && (
           <button
@@ -135,12 +156,20 @@ export function NotebookPanel({
             );
           }
           return (
-            <div key={key} style={indent} className="min-w-0">
+            <div
+              key={key}
+              ref={key === currentKey ? currentRow : undefined}
+              style={indent}
+              // Clear of the review over the list, and with some of what the
+              // row opens for.
+              className="min-w-0 scroll-mt-52 scroll-mb-40"
+            >
               <NotebookRow
                 ply={i}
                 label={label}
                 player={player}
                 variation={!main}
+                review={main ? (review.positions[i]?.move ?? null) : null}
                 evaluation={evaluation}
                 current={key === currentKey}
                 ahead={!startsWithMoves(moves, at)}

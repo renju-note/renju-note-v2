@@ -70,6 +70,7 @@ export function useGameFile({
   engine,
   notebook,
   forgetMates,
+  stopReview,
 }: {
   client: EngineClient;
   board: GameState;
@@ -77,6 +78,8 @@ export function useGameFile({
   notebook: NotebookState;
   /** Drops what the Mate tab has of the game. */
   forgetMates: () => void;
+  /** Ends the review of the game. */
+  stopReview: () => void;
 }) {
   const { setStatus, showGame } = board;
   const { stop: stopEngine, stopSearch, forgetAnalyses } = engine;
@@ -96,6 +99,7 @@ export function useGameFile({
   const loadGame = useCallback(
     async (loaded: LoadedGame, ply = loaded.moves.length): Promise<boolean> => {
       stopEngine();
+      stopReview();
       await stopSearch();
       const next = await orToast("Could not load the game", () =>
         client.gameSnapshot(loaded.moves, ply),
@@ -119,6 +123,7 @@ export function useGameFile({
       setStatus,
       showGame,
       stopEngine,
+      stopReview,
       stopSearch,
     ],
   );
@@ -207,6 +212,7 @@ export function useGameFile({
   /** Close: an empty board for a new game, of no file. */
   const close = () => {
     stopEngine();
+    stopReview();
     void stopSearch();
     showGame(EMPTY_GAME);
     forgetAnalyses();

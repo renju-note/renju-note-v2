@@ -3,6 +3,12 @@ import type { MateReport } from "@/components/analysis/useMate";
 import type { EngineClient } from "@/engine/client";
 import type { GameSnapshotDto, PlayerDto, PointDto } from "@/engine/types";
 import { errorText } from "@/lib/error-text";
+import type { NotebookAnalysis } from "@/lib/notebook";
+
+/** How a search of the game's review ended: with the engine that searched, or
+ * what went wrong. */
+export type SearchEnd =
+  { engine: NotebookAnalysis["engine"] } | { error: string };
 
 /** A search by an engine, or a direct call of quintet's mate solver, under
  * way. */
@@ -19,6 +25,9 @@ export interface Thinking {
   /** In Auto mode, a move found before the search is stopped is not played:
    * the player has no limits (`analyze`), or the position was gone back to. */
   holdMove: boolean;
+  /** A search of the game's review, which shows nothing on the Engine tab:
+   * called when it ends by itself. */
+  onEnd?: (end: SearchEnd) => void;
   /** A mate call's answer goes here. */
   onMate?: (report: MateReport) => void;
   /** A mate call in Mate mode, after the defender left the mate line: the

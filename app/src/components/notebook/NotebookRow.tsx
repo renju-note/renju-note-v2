@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { GitBranch, Goal, MessageSquareText } from "lucide-react";
 import { Stone } from "@/components/common/Stone";
 import { PositionNotes } from "@/components/notebook/PositionNotes";
+import { moveVerdict } from "@/components/notebook/ReviewGraph";
 import {
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -17,6 +18,7 @@ import type {
   NotebookPoint,
   NotebookPosition,
 } from "@/lib/notebook";
+import { GRADE_SYMBOLS, type ReviewedMove } from "@/lib/review";
 import { cn } from "@/lib/utils";
 
 /** A variation the board is not on, as its first move: a click shows it. */
@@ -69,6 +71,8 @@ interface NotebookRowProps {
   player: PlayerDto | null;
   /** The move is on a variation. */
   variation: boolean;
+  /** What the game's review says of the move. */
+  review: ReviewedMove | null;
   /** The evaluation for Black of the position after the move. */
   evaluation: string;
   current: boolean;
@@ -93,6 +97,7 @@ export function NotebookRow({
   label,
   player,
   variation,
+  review,
   evaluation,
   current,
   ahead,
@@ -134,6 +139,24 @@ export function NotebookRow({
                 />
               )}
               <span className="shrink-0">{label}</span>
+              {review?.grade && (
+                <span
+                  title={review.grade === "blunder" ? "Blunder" : "Mistake"}
+                  className="flex min-w-0 items-center gap-1 text-xs"
+                >
+                  <span
+                    className={cn(
+                      "font-bold",
+                      review.grade === "blunder"
+                        ? "text-destructive"
+                        : "text-amber-600 dark:text-amber-400",
+                    )}
+                  >
+                    {GRADE_SYMBOLS[review.grade]}
+                  </span>
+                  <span className="truncate">{moveVerdict(review)}</span>
+                </span>
+              )}
               {position?.comment && (
                 <span className="flex min-w-0 items-center gap-1 text-xs opacity-70">
                   <MessageSquareText className="size-3 shrink-0" />
