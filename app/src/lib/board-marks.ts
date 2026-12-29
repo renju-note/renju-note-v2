@@ -10,6 +10,7 @@ import {
   resultWinRate,
 } from "@/lib/evaluation";
 import { abbreviateNodes, compactCount, formatProbability } from "@/lib/format";
+import { meanBlack, type BookMoves } from "@/lib/book";
 import type { MateRun } from "@/lib/mate";
 
 export type BoardOverlay = "none" | "eval" | "pv" | "candidates" | "segments";
@@ -254,4 +255,38 @@ export function databaseMarks(
         : { black: m.blackWins, draw: m.draws, white: m.whiteWins },
     };
   });
+}
+
+/** The opening book's moves as board marks, each with Black's chance in
+ * percent, the mean of the sources': after the fifth move, or, on a fourth,
+ * after Black's tenth best answer. The better for the side to move, the
+ * stronger the mark. */
+export function bookMarks(book: BookMoves | null, turn: PlayerDto): BoardMark[] {
+  if (book === null) return [];
+  const marks: { point: PointDto; black: number | null }[] = (() => {
+    switch (book.kind) {
+      case "first":
+      case "third":
+        return book.moves.map(({ point }) => ({ point, black: null }));
+      case "fourth":
+        return book.moves.map(({ point, values }) => ({
+          point,
+          black: meanBlack(values.map((v) => v?.tenth)),
+        }));
+      case "fifth":
+        return book.moves.map(({ point, values }) => ({
+          point,
+          black: meanBlack(values),
+        }));
+    }
+  })();
+  return marks.map(({ point, black }) => ({
+    point,
+    player: turn,
+    text: black === null ? "" : String(Math.round(100 * black)),
+    sub: "",
+    strength: black === null ? 0.5 : turn === "black" ? black : 1 - black,
+    size: 0.9,
+    dot: false,
+  }));
 }

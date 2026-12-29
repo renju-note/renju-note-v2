@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { BookTabState } from "@/app/useBookTab";
 import type { DatabaseTabState } from "@/app/useDatabaseTab";
 import type { EngineState } from "@/app/useEngine";
 import type { MateState } from "@/components/analysis/useMate";
@@ -25,7 +26,8 @@ interface BoardLine {
 }
 
 /** What the tab shown has on the board: in Mate mode the rest of the mate
- * line; on the Database tab the moves played next; on the Notebook tab the
+ * line; on the Book tab the book's moves; on the Database tab the moves
+ * played next; on the Notebook tab the
  * notebook's moves; on the Mate tab the mate found, and on the Engine tab
  * the overlay chosen. */
 export function useBoardLine({
@@ -33,6 +35,7 @@ export function useBoardLine({
   game,
   engine,
   mate,
+  book,
   database,
   notebook,
   showVariations,
@@ -42,6 +45,7 @@ export function useBoardLine({
   game: GameSnapshotDto;
   engine: EngineState;
   mate: MateState;
+  book: BookTabState;
   database: DatabaseTabState;
   notebook: NotebookState;
   showVariations: boolean;
@@ -82,11 +86,11 @@ export function useBoardLine({
       highlightFirst,
     };
   }
-  if (tab === "database") {
+  if (tab === "book" || tab === "database") {
     return {
       line: [],
       lineFirst: game.turn,
-      marks: database.marks,
+      marks: tab === "book" ? book.marks : database.marks,
       segments: null,
       highlightFirst,
     };

@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import type { BookTabState } from "@/app/useBookTab";
 import type { DatabaseTabState } from "@/app/useDatabaseTab";
 import type { EngineState } from "@/app/useEngine";
 import { useBoardLine } from "@/app/useBoardLine";
@@ -19,6 +20,7 @@ export function BoardArea({
   game,
   engine,
   mate,
+  book,
   database,
   notebook,
   options,
@@ -32,6 +34,7 @@ export function BoardArea({
   game: GameSnapshotDto;
   engine: EngineState;
   mate: MateState;
+  book: BookTabState;
   database: DatabaseTabState;
   notebook: NotebookState;
   options: DisplayOptions;
@@ -45,6 +48,7 @@ export function BoardArea({
     game,
     engine,
     mate,
+    book,
     database,
     notebook,
     showVariations: options.variations,

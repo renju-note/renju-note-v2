@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { BookTabState } from "@/app/useBookTab";
 import type { DatabaseTabState } from "@/app/useDatabaseTab";
 import type { EngineState } from "@/app/useEngine";
 import type { MateState } from "@/components/analysis/useMate";
@@ -8,6 +9,7 @@ import {
 } from "@/components/board/ActionsMenu";
 import { BackToNotebook } from "@/components/board/BackToNotebook";
 import { BoardControls } from "@/components/board/BoardControls";
+import { BookMovesToggle, OpenEngineButton } from "@/components/board/BookControls";
 import {
   NextMovesToggle,
   PreviewActions,
@@ -45,6 +47,7 @@ export function BoardToolbar({
   onOpenEngine,
   mate,
   onOpenMate,
+  book,
   database,
   onPlayMove,
   onReplaceGame,
@@ -70,6 +73,7 @@ export function BoardToolbar({
   mate: MateState;
   /** Goes to the Mate tab and solves the board's position there. */
   onOpenMate: () => void;
+  book: BookTabState;
   database: DatabaseTabState;
   onPlayMove: (p: PointDto) => void;
   /** Puts a game found in place of the notebook's. */
@@ -94,6 +98,7 @@ export function BoardToolbar({
           engineSides={engineSides}
           onEngine={onOpenEngine}
           onMate={onOpenMate}
+          onBook={() => onSelectTab("book")}
           onDatabase={() => onSelectTab("database")}
         />
       ),
@@ -119,6 +124,15 @@ export function BoardToolbar({
         <MateMainButton mate={mate} onStop={() => void engine.stopSearch()} />
       ),
       side: <MateSideControls mate={mate} />,
+    },
+    book: {
+      main: <OpenEngineButton engineSides={engineSides} onClick={onOpenEngine} />,
+      side: (
+        <BookMovesToggle
+          shown={book.showMarks}
+          onChange={book.setShowMarks}
+        />
+      ),
     },
     database: {
       main: preview ? (

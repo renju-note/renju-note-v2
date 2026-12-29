@@ -8,6 +8,7 @@ export function NotebookControls({
   engineSides,
   onEngine,
   onMate,
+  onBook,
   onDatabase,
 }: {
   /** The colours the engine plays after Start (not set to Manual). */
@@ -17,10 +18,11 @@ export function NotebookControls({
   onEngine: () => void;
   /** Goes to the Mate tab and solves the board's position there. */
   onMate: () => void;
+  onBook: () => void;
   onDatabase: () => void;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-1">
+    <div className="grid grid-cols-4 gap-1">
       <OpenTabButton
         tab="engine"
         tooltip={
@@ -34,6 +36,11 @@ export function NotebookControls({
         tab="mate"
         tooltip="Look for a mate with the Mate tab's settings"
         onClick={onMate}
+      />
+      <OpenTabButton
+        tab="book"
+        tooltip="Look the position up in the opening book"
+        onClick={onBook}
       />
       <OpenTabButton
         tab="database"
@@ -58,11 +65,11 @@ function OpenTabButton({
   return (
     <TooltipButton
       variant="outline"
-      className="w-9 has-[>svg]:px-2 @min-[21rem]:w-26 @md:w-28"
+      className="w-9 has-[>svg]:px-2 @min-[22rem]:w-21 @min-[22rem]:gap-1 @min-[22rem]:text-xs @min-[22rem]:has-[>svg]:px-1 @lg:w-28 @lg:gap-2 @lg:text-sm"
       {...props}
     >
       <Icon />
-      <span className="sr-only @min-[21rem]:not-sr-only">{label}</span>
+      <span className="sr-only @min-[22rem]:not-sr-only">{label}</span>
     </TooltipButton>
   );
 }

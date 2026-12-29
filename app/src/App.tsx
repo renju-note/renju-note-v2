@@ -4,12 +4,14 @@ import { startAnalytics } from "@/analytics";
 import { BoardArea } from "@/app/BoardArea";
 import { BoardToaster } from "@/app/BoardToaster";
 import { BoardToolbar } from "@/app/BoardToolbar";
+import { BookTab } from "@/app/BookTab";
 import { DatabaseTab } from "@/app/DatabaseTab";
 import { EngineTab } from "@/app/EngineTab";
 import { FileInput } from "@/app/FileInput";
 import { MateTab } from "@/app/MateTab";
 import { SettingsDialog } from "@/app/SettingsDialog";
 import { useBoardExport } from "@/app/useBoardExport";
+import { useBookTab } from "@/app/useBookTab";
 import { useDatabaseTab, warnIllegal } from "@/app/useDatabaseTab";
 import { useEngine } from "@/app/useEngine";
 import { useGame } from "@/app/useGame";
@@ -63,7 +65,8 @@ export function App() {
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [movesText, setMovesText] = useState("");
-  /** The move whose row is hovered in the Engine or the Database tab. */
+  /** The move whose row is hovered in the Engine, the Book or the Database
+   * tab. */
   const [rowHover, setRowHover] = useState<PointDto | null>(null);
   /** The board point under the cursor. */
   const [boardHover, setBoardHover] = useState<PointDto | null>(null);
@@ -109,6 +112,7 @@ export function App() {
     forgetMates: mate.forgetGame,
   });
   const variations = useVariations({ client, board, engine, notebook });
+  const book = useBookTab(game, tab === "book");
   const database = useDatabaseTab(client, game, tab === "database");
   const boardExport = useBoardExport(client, boardRef, options);
 
@@ -180,7 +184,7 @@ export function App() {
 
   // --- The games found in the database ---
 
-  /** Plays a next move of the Database tab, whose row goes with it. */
+  /** Plays a move of the Book or the Database tab, whose row goes with it. */
   const playFoundMove = (p: PointDto) => {
     setRowHover(null);
     void engine.playMove(p);
@@ -300,6 +304,7 @@ export function App() {
                   game={game}
                   engine={engine}
                   mate={mate}
+                  book={book}
                   database={database}
                   notebook={notebook}
                   options={options}
@@ -318,6 +323,7 @@ export function App() {
                   onOpenEngine={openEngine}
                   mate={mate}
                   onOpenMate={solvePosition}
+                  book={book}
                   database={database}
                   onPlayMove={playFoundMove}
                   // With no game info of its own, the notebook is likely
@@ -422,6 +428,14 @@ export function App() {
                     mate={mate}
                     turn={game.turn}
                     thinking={engine.thinking}
+                  />
+                </TabsContent>
+
+                <TabsContent value="book" className="min-h-0 overflow-y-auto">
+                  <BookTab
+                    book={book}
+                    onPlayMove={playFoundMove}
+                    onHoverMove={setRowHover}
                   />
                 </TabsContent>
 
