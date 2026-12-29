@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.18](https://github.com/renju-note/renju-note-v2/compare/v0.1.17...v0.1.18) - 2026-12-29
+
+### Other
+
+- Show the chosen overlay's icon on the Engine tab's menu button ([#99](https://github.com/renju-note/renju-note-v2/pull/99))
+
 ## [0.1.17](https://github.com/renju-note/renju-note-v2/compare/v0.1.16...v0.1.17) - 2026-12-27
 
 ### Other
