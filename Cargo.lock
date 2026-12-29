@@ -3032,7 +3032,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-app-core"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "flate2",
  "jsonschema",
@@ -3046,12 +3046,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "quintet-ai-gui"
-version = "0.1.17"
-
-[[package]]
 name = "quintet-ai-protocol"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "quintet",
  "serde",
@@ -3060,7 +3056,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-tauri"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "quintet",
  "quintet-ai-app-core",
@@ -3075,7 +3071,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-wasm"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "js-sys",
  "quintet",
@@ -3196,6 +3192,10 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "renju-note-v2"
+version = "0.1.18"
 
 [[package]]
 name = "reqwest"
