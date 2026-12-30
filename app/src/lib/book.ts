@@ -12,6 +12,15 @@
  *
  *     G7,H8/G9,H7<TAB>F6<TAB>35<TAB>97
  *
+ * A line may go on with how hard the win is, from the values that Rapfi gives
+ * the moves at a first look and after a longer one: the difficulty from there
+ * to the win (how many even choices in a row the winner has to get right,
+ * against the hardest replies), how often in percent a first look lets the win
+ * slip at this move, and the other moves, the most tempting first: `+` for a
+ * mate by Rapfi, `=` for a value that looks winning, `-` for a win let slip.
+ *
+ *     ...<TAB>4.2<TAB>35<TAB>I9=,G8-
+ *
  * After a winner's move, the replies that need an answer are those that lead
  * to another line of the file. Every other reply loses to a mate by fours or
  * threats, which the files leave out.
@@ -49,8 +58,26 @@ export interface BookMove {
   /** How many moves the longest line has, this one included. */
   longest: number;
   /** How many positions with a move to know the winner may meet: the more,
-   * the harder the reply. */
+   * the more there is to learn. */
   positions: number;
+  /** How many even choices in a row the winner has to get right from here,
+   * against the hardest replies; `null` where it is not measured. */
+  difficulty: number | null;
+}
+
+/** What Rapfi says of a move other than the book's. */
+export interface OtherMove {
+  point: PointDto;
+  /** It has a mate, looks winning, or has no win that Rapfi sees. */
+  verdict: "mate" | "good" | "slip";
+}
+
+/** How hard it is to find a winning move. */
+export interface Choice {
+  /** How often a first look lets the win slip, in percent. */
+  slip: number;
+  /** The most tempting first. */
+  others: OtherMove[];
 }
 
 /** How many replies are listed and marked on the board: right after the
@@ -69,7 +96,7 @@ export type BookPosition =
   /** On the way to the openings; one with three stones has its name. */
   | { kind: "start"; moves: { point: PointDto; opening: Opening | null }[] }
   /** The winner's move. */
-  | { kind: "win"; opening: Opening; move: BookMove }
+  | { kind: "win"; opening: Opening; move: BookMove; choice: Choice | null }
   /** After the winner's move: the replies with an answer of their own, the
    * hardest first, and how many easy ones far from the stones are left out of
    * them. */
@@ -87,6 +114,21 @@ interface Win {
   best: PointDto;
   longest: number;
   positions: number;
+  difficulty: number | null;
+  /** In the orientation of `sides`. */
+  choice: Choice | null;
+}
+
+const VERDICTS: Record<string, OtherMove["verdict"]> = {
+  "+": "mate",
+  "=": "good",
+  "-": "slip",
+};
+
+function parseOther(s: string): OtherMove {
+  const verdict = VERDICTS[s.slice(-1)];
+  if (!verdict) throw new Error(`"${s}" is not a move with a verdict`);
+  return { point: parsePoint(s.slice(0, -1)), verdict };
 }
 
 function parsePoint(s: string): PointDto {
@@ -185,13 +227,26 @@ export class Playbook {
   }
 
   private readWin(opening: Opening, cells: string[]) {
-    const [stones, move, plies, size] = cells;
+    const [stones, move, plies, size, hard, slip, others] = cells;
     const [black, white] = stones.split("/").map(parsePoints);
     const longest = Number(plies);
     const positions = Number(size);
-    if (cells.length !== 4 || !white || !(longest > 0 && positions > 0)) {
+    const measured = cells.length === 7;
+    const difficulty = measured ? Number(hard) : null;
+    if (
+      !(measured || cells.length === 4) ||
+      !white ||
+      !(longest > 0 && positions > 0) ||
+      Number.isNaN(difficulty ?? 0)
+    ) {
       throw new Error("not a position");
     }
+    const choice = measured
+      ? {
+          slip: Number(slip),
+          others: others === "" ? [] : others.split(",").map(parseOther),
+        }
+      : null;
     const sides: Sides = [black, white];
     const best = parsePoint(move);
     this.wins.set(positionKey(sides), {
@@ -200,6 +255,8 @@ export class Playbook {
       best,
       longest,
       positions,
+      difficulty,
+      choice,
     });
     this.lost.set(positionKey(withStone(sides, best)), opening);
   }
@@ -212,10 +269,21 @@ export class Playbook {
     const begun = this.starts.get(positionKey(sidesOf(moves.slice(0, 3))));
     const win = this.wins.get(key);
     if (win) {
-      const point = bestOn(sides, win);
-      const { longest, positions } = win;
-      const opening = begun ?? win.opening;
-      return { kind: "win", opening, move: { point, longest, positions } };
+      const point = pointOn(sides, win, win.best);
+      const { longest, positions, difficulty } = win;
+      const choice = win.choice && {
+        ...win.choice,
+        others: win.choice.others.map((other) => ({
+          ...other,
+          point: pointOn(sides, win, other.point),
+        })),
+      };
+      return {
+        kind: "win",
+        opening: begun ?? win.opening,
+        move: { point, longest, positions, difficulty },
+        choice,
+      };
     }
     const lost = this.lost.get(key);
     if (lost) {
@@ -223,8 +291,13 @@ export class Playbook {
         point,
         longest: value.longest + 1,
         positions: value.positions,
+        difficulty: value.difficulty,
       }));
-      replies.sort((a, b) => b.positions - a.positions);
+      replies.sort(
+        (a, b) =>
+          (b.difficulty ?? 0) - (a.difficulty ?? 0) ||
+          b.positions - a.positions,
+      );
       const moves = replies.filter((reply) => !isFar(sides, reply));
       const far = replies.length - moves.length;
       return { kind: "replies", opening: begun ?? lost, moves, far };
@@ -252,9 +325,10 @@ function isFar(sides: Sides, { point, positions }: BookMove): boolean {
   );
 }
 
-/** The win's move on the board, which has its position in some orientation. */
-function bestOn(sides: Sides, win: Win): PointDto {
-  const key = positionKey(withStone(win.sides, win.best));
+/** A move of the file on the board, which has the position in some
+ * orientation. */
+function pointOn(sides: Sides, win: Win, move: PointDto): PointDto {
+  const key = positionKey(withStone(win.sides, move));
   const found = freePoints(sides).find(
     (point) => positionKey(withStone(sides, point)) === key,
   );

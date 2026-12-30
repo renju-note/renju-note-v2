@@ -123,6 +123,29 @@ describe("a small book", () => {
     expect(small.position(points("H8 H9 I9 G7 A1"))).toBeNull();
   });
 
+  it("ranks the replies by their difficulty, and tells the other moves", () => {
+    const measured = new Playbook([
+      "opening\tD4\t花月\tKagetsu\tblack\tH8,H9,I9\n" +
+        "H8,I9/G7,H9\tJ10\t9\t2\t0.5\t30\tH10=,I8-\n" +
+        "H8,I9/G8,H9\tJ10\t9\t1\t1.5\t0\t\n",
+    ]);
+    expect(notations(measured.position(points("H8 H9 I9")))).toEqual([
+      "G8",
+      "G7",
+    ]);
+    // Mirrored left to right.
+    expect(measured.position(points("H8 H9 G9 I7"))).toMatchObject({
+      move: { difficulty: 0.5 },
+      choice: {
+        slip: 30,
+        others: [
+          { point: point("H10"), verdict: "good" },
+          { point: point("G8"), verdict: "slip" },
+        ],
+      },
+    });
+  });
+
   it("finds a position in any move order and orientation", () => {
     expect(small.position(points("I9 G7 H8 H9"))?.kind).toBe("win");
     // Mirrored left to right.

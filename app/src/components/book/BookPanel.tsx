@@ -8,7 +8,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { PointDto } from "@/engine/types";
-import { type BookPosition, type Opening, REPLIES_SHOWN } from "@/lib/book";
+import {
+  type BookPosition,
+  type Choice,
+  type Opening,
+  type OtherMove,
+  REPLIES_SHOWN,
+} from "@/lib/book";
 import { canHover } from "@/lib/pointer";
 import { pointToNotation } from "@/lib/points";
 
@@ -28,7 +34,15 @@ interface Row {
   opening?: Opening | null;
   longest?: number;
   positions?: number;
+  difficulty?: number | null;
+  verdict?: string;
 }
+
+const VERDICTS: Record<OtherMove["verdict"], string> = {
+  mate: "Also wins",
+  good: "Looks winning",
+  slip: "No win seen",
+};
 
 /** The Playbook tab: the opening on the board, its winner, and the winner's
  * move or the replies to it. */
@@ -72,7 +86,15 @@ function rowsOf(position: BookPosition | null): Row[] {
     case "start":
       return position.moves;
     case "win":
-      return [position.move];
+      return position.choice
+        ? [
+            { ...position.move, verdict: "Proven win" },
+            ...position.choice.others.map(({ point, verdict }) => ({
+              point,
+              verdict: VERDICTS[verdict],
+            })),
+          ]
+        : [position.move];
     case "replies":
       return position.moves.slice(0, REPLIES_SHOWN);
     default:
@@ -88,9 +110,15 @@ function explain(
     case "start":
       return "Openings that one side wins when the loser may play anywhere (no swaps, no offered moves).";
     case "win":
-      return `${winnerOf(position.opening)}'s winning move.`;
+      return `${winnerOf(position.opening)}'s winning move.${
+        position.choice ? ` ${explainChoice(position.choice)}` : ""
+      }`;
     case "replies":
-      return explainReplies(position.moves.length, position.far);
+      return explainReplies(
+        position.moves.length,
+        position.far,
+        position.moves.some((m) => m.difficulty !== null),
+      );
     case "mate":
       return `${winnerOf(position.opening)} has a mate by fours or threats here: find it in the Mate tab.`;
     default: {
@@ -100,15 +128,33 @@ function explain(
   }
 }
 
+/** How easily the winner goes wrong. */
+function explainChoice({ slip, others }: Choice): string {
+  const only = others.every((o) => o.verdict === "slip");
+  const said = [
+    only && slip > 0 && "No other winning move was found.",
+    slip > 0
+      ? `At a first look, about ${slip}% would take a move with no win seen.`
+      : "It is hard to go wrong here.",
+  ];
+  return said.filter(Boolean).join(" ");
+}
+
 /** What to say of `near` replies to list and `far` ones left out. */
-function explainReplies(near: number, far: number): string {
+function explainReplies(
+  near: number,
+  far: number,
+  measured: boolean,
+): string {
   if (near + far === 0) {
     return "Every reply loses to a mate by fours or threats: find it in the Mate tab.";
   }
   const said: string[] = [];
   if (near > 0) {
     said.push(
-      "The hardest replies, by how many positions the winner then has to know.",
+      measured
+        ? "The hardest replies. Difficulty is how many 50:50 choices in a row the winner then has to get right."
+        : "The hardest replies, by how many positions the winner then has to know.",
     );
   }
   const unlisted = [
@@ -130,7 +176,9 @@ function MovesTable({
   onHover,
 }: { rows: Row[] } & Pick<BookPanelProps, "onPlay" | "onHover">) {
   const named = rows.some((r) => r.opening);
-  const counted = rows.some((r) => r.longest !== undefined);
+  const judged = rows.some((r) => r.verdict);
+  const counted = !judged && rows.some((r) => r.longest !== undefined);
+  const measured = counted && rows.some((r) => r.difficulty != null);
   return (
     <div className="rounded-md border">
       <Table>
@@ -139,6 +187,10 @@ function MovesTable({
             <TableHead>Move</TableHead>
             {named && <TableHead>Opening</TableHead>}
             {named && <TableHead className="text-right">Winner</TableHead>}
+            {judged && <TableHead>Result</TableHead>}
+            {measured && (
+              <TableHead className="text-right">Difficulty</TableHead>
+            )}
             {counted && <TableHead className="text-right">Positions</TableHead>}
             {counted && (
               <TableHead className="text-right">Longest line</TableHead>
@@ -146,7 +198,7 @@ function MovesTable({
           </TableRow>
         </TableHeader>
         <TableBody onPointerLeave={() => onHover(null)}>
-          {rows.map(({ point, opening, longest, positions }) => (
+          {rows.map(({ point, opening, verdict, ...row }) => (
             <TableRow
               key={pointToNotation(point)}
               className="cursor-pointer"
@@ -166,14 +218,20 @@ function MovesTable({
                   {opening && winnerOf(opening)}
                 </TableCell>
               )}
-              {counted && (
+              {judged && <TableCell>{verdict}</TableCell>}
+              {measured && (
                 <TableCell className="text-right tabular-nums">
-                  {positions}
+                  {row.difficulty?.toFixed(1)}
                 </TableCell>
               )}
               {counted && (
                 <TableCell className="text-right tabular-nums">
-                  {longest} moves
+                  {row.positions}
+                </TableCell>
+              )}
+              {counted && (
+                <TableCell className="text-right tabular-nums">
+                  {row.longest} moves
                 </TableCell>
               )}
             </TableRow>

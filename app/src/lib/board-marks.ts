@@ -264,11 +264,11 @@ export function bookMarks(
   book: BookPosition | null,
   turn: PlayerDto,
 ): BoardMark[] {
-  const mark = (point: PointDto, text: string, strength: number) => ({
+  const mark = (point: PointDto, text: string, strength: number, sub = "") => ({
     point,
     player: turn,
     text,
-    sub: "",
+    sub,
     strength,
     size: 0.9,
     dot: false,
@@ -277,10 +277,27 @@ export function bookMarks(
     case "start":
       return book.moves.map(({ point }) => mark(point, "", 0.5));
     case "win":
-      return [mark(book.move.point, "", 1)];
+      return [
+        mark(book.move.point, "", 1),
+        ...(book.choice?.others ?? []).map(({ point, verdict }) =>
+          mark(point, verdict === "slip" ? "?" : "", verdict === "slip" ? 0 : 0.5),
+        ),
+      ];
     case "replies": {
-      const most = book.moves[0]?.positions ?? 1;
-      return book.moves.slice(0, REPLIES_SHOWN).map(({ point, positions }) =>
+      const shown = book.moves.slice(0, REPLIES_SHOWN);
+      const hardest = shown[0]?.difficulty ?? null;
+      if (hardest !== null) {
+        return shown.map(({ point, difficulty, positions }) =>
+          mark(
+            point,
+            (difficulty ?? 0).toFixed(1),
+            (difficulty ?? 0) / Math.max(hardest, 1),
+            compactCount(positions),
+          ),
+        );
+      }
+      const most = shown[0]?.positions ?? 1;
+      return shown.map(({ point, positions }) =>
         mark(point, compactCount(positions), positions / most),
       );
     }
