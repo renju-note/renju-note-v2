@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { BookPage } from "@/app/useBookTab";
 import {
   Table,
   TableBody,
@@ -9,29 +8,39 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { PointDto } from "@/engine/types";
-import { type BookMoves, formatBookValue, OFFERS } from "@/lib/book";
+import { type BookPosition, type Opening, REPLIES_SHOWN } from "@/lib/book";
 import { canHover } from "@/lib/pointer";
 import { pointToNotation } from "@/lib/points";
 
 interface BookPanelProps {
-  page: BookPage;
+  /** The openings the book has. */
+  openings: Opening[];
+  /** What it has of the board's position. */
+  position: BookPosition | null;
   /** Plays a move of the book on the board. */
   onPlay: (p: PointDto) => void;
   /** The hovered move, to mark on the board. */
   onHover: (p: PointDto | null) => void;
 }
 
-/** A table's columns after the move's, and each move's cells in them. */
-interface Columns {
-  heads: string[];
-  rows: { point: PointDto; name?: ReactNode; cells: string[] }[];
+interface Row {
+  point: PointDto;
+  opening?: Opening | null;
+  longest?: number;
+  positions?: number;
 }
 
-/** The Playbook tab: the opening on the board and what the book's sources say of
- * the moves from here. */
-export function BookPanel({ page, onPlay, onHover }: BookPanelProps) {
-  const { opening, position, moves, sources } = page;
-  const columns = moves && columnsOf(moves, sources.map((s) => s.name));
+/** The Playbook tab: the opening on the board, its winner, and the winner's
+ * move or the replies to it. */
+export function BookPanel({
+  openings,
+  position,
+  onPlay,
+  onHover,
+}: BookPanelProps) {
+  const opening =
+    position === null || position.kind === "start" ? null : position.opening;
+  const rows = rowsOf(position);
   return (
     <div className="flex flex-col gap-3">
       {opening && (
@@ -39,91 +48,72 @@ export function BookPanel({ page, onPlay, onHover }: BookPanelProps) {
           <span className="font-medium">
             {opening.japanese} {opening.name}
           </span>{" "}
-          <span className="text-muted-foreground">{opening.id}</span>
+          <span className="text-muted-foreground">
+            {opening.id}, {winnerOf(opening)} wins
+          </span>
         </p>
       )}
-      {position && (
-        <p className="px-2 text-sm">
-          Black&apos;s chance here:{" "}
-          {sources
-            .map((s, i) => `${s.name} ${formatBookValue(position[i])}`)
-            .join(", ")}
-        </p>
-      )}
-      {moves && (
-        <p className="px-2 text-sm text-muted-foreground">
-          {EXPLANATIONS[moves.kind]}
-        </p>
-      )}
-      {columns && (
-        <MovesTable columns={columns} onPlay={onPlay} onHover={onHover} />
-      )}
-      {!moves && !position && (
-        <p className="px-2 text-sm text-muted-foreground">
-          This position is not in the book. It has the 26 openings from Black
-          H8, White&apos;s fourth moves in the central 7×7 and Black&apos;s
-          strongest fifth moves.
-        </p>
-      )}
-      <p className="px-2 text-xs text-muted-foreground">
-        Values by {sources.map((s) => `${s.name} (${s.reading})`).join(" and ")}
-        . They are engines&apos; estimates, not results of games.
+      <p className="px-2 text-sm text-muted-foreground">
+        {explain(openings, position)}
       </p>
+      {rows.length > 0 && (
+        <MovesTable rows={rows} onPlay={onPlay} onHover={onHover} />
+      )}
     </div>
   );
 }
 
-const EXPLANATIONS: Record<BookMoves["kind"], string> = {
-  first: "The book starts from Black H8 and White H9 or I9.",
-  third: `How many of White's fourth moves keep Black at 50% or less when Black offers ${OFFERS} fifth moves.`,
-  fourth: `Black's chance after the tenth best fifth move, which is what offering ${OFFERS} leaves Black, and after the best one.`,
-  fifth: "Black's chance after each fifth move.",
-};
+function winnerOf(opening: Opening): string {
+  return opening.winner === "black" ? "Black" : "White";
+}
 
-function columnsOf(book: BookMoves, sources: string[]): Columns {
-  switch (book.kind) {
-    case "first":
-      return {
-        heads: [],
-        rows: book.moves.map(({ point }) => ({ point, cells: [] })),
-      };
-    case "third":
-      return {
-        heads: sources,
-        rows: book.moves.map(({ point, opening, holds }) => ({
-          point,
-          name: `${opening.japanese} ${opening.name}`,
-          cells: holds.map((n) => (n === null ? "–" : String(n))),
-        })),
-      };
-    case "fourth":
-      return {
-        heads: sources.flatMap((s) => [`${s} 10th`, "Best"]),
-        rows: book.moves.map(({ point, values }) => ({
-          point,
-          cells: values.flatMap((v) => [
-            formatBookValue(v?.tenth),
-            formatBookValue(v?.best),
-          ]),
-        })),
-      };
-    case "fifth":
-      return {
-        heads: sources,
-        rows: book.moves.map(({ point, values }) => ({
-          point,
-          cells: values.map(formatBookValue),
-        })),
-      };
+function rowsOf(position: BookPosition | null): Row[] {
+  switch (position?.kind) {
+    case "start":
+      return position.moves;
+    case "win":
+      return [position.move];
+    case "replies":
+      return position.moves.slice(0, REPLIES_SHOWN);
+    default:
+      return [];
+  }
+}
+
+function explain(
+  openings: Opening[],
+  position: BookPosition | null,
+): ReactNode {
+  switch (position?.kind) {
+    case "start":
+      return "Openings that one side wins when the loser may play anywhere (no swaps, no offered moves).";
+    case "win":
+      return `${winnerOf(position.opening)}'s winning move.`;
+    case "replies": {
+      const more = position.moves.length - REPLIES_SHOWN;
+      if (position.moves.length === 0) {
+        return `Every reply loses to a mate by fours or threats: find it in the Mate tab.`;
+      }
+      return `The hardest replies, by how many positions the winner then has to know.${
+        more > 0 ? ` ${more} more have an answer in the book.` : ""
+      } Any other reply loses to a mate by fours or threats.`;
+    }
+    case "mate":
+      return `${winnerOf(position.opening)} has a mate by fours or threats here: find it in the Mate tab.`;
+    default: {
+      const names = openings.map((o) => `${o.japanese} ${o.name}`).join(", ");
+      return `This position is not in the book. It has the winning lines of ${names}.`;
+    }
   }
 }
 
 function MovesTable({
-  columns: { heads, rows },
+  rows,
   onPlay,
   onHover,
-}: { columns: Columns } & Pick<BookPanelProps, "onPlay" | "onHover">) {
-  const named = rows.some((r) => r.name !== undefined);
+}: { rows: Row[] } & Pick<BookPanelProps, "onPlay" | "onHover">) {
+  const named = rows.some((r) => r.opening);
+  const counted = rows.some((r) => r.longest !== undefined);
   return (
     <div className="rounded-md border">
       <Table>
@@ -131,15 +121,15 @@ function MovesTable({
           <TableRow>
             <TableHead>Move</TableHead>
             {named && <TableHead>Opening</TableHead>}
-            {heads.map((h, i) => (
-              <TableHead key={i} className="text-right">
-                {h}
-              </TableHead>
-            ))}
+            {named && <TableHead className="text-right">Winner</TableHead>}
+            {counted && <TableHead className="text-right">Positions</TableHead>}
+            {counted && (
+              <TableHead className="text-right">Longest line</TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody onPointerLeave={() => onHover(null)}>
-          {rows.map(({ point, name, cells }) => (
+          {rows.map(({ point, opening, longest, positions }) => (
             <TableRow
               key={pointToNotation(point)}
               className="cursor-pointer"
@@ -149,12 +139,26 @@ function MovesTable({
               <TableCell className="font-medium">
                 {pointToNotation(point)}
               </TableCell>
-              {named && <TableCell>{name}</TableCell>}
-              {cells.map((c, i) => (
-                <TableCell key={i} className="text-right tabular-nums">
-                  {c}
+              {named && (
+                <TableCell>
+                  {opening && `${opening.japanese} ${opening.name}`}
                 </TableCell>
-              ))}
+              )}
+              {named && (
+                <TableCell className="text-right">
+                  {opening && winnerOf(opening)}
+                </TableCell>
+              )}
+              {counted && (
+                <TableCell className="text-right tabular-nums">
+                  {positions}
+                </TableCell>
+              )}
+              {counted && (
+                <TableCell className="text-right tabular-nums">
+                  {longest} moves
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

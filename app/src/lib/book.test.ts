@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, test } from "vitest";
 import type { PointDto } from "@/engine/types";
-import { formatBookValue, OpeningBook } from "./book";
+import { type BookPosition, Playbook } from "./book";
 import { pointToNotation } from "./points";
 
-const book = new OpeningBook(
-  readFileSync(new URL("../book/openings.book", import.meta.url), "utf8"),
+const FILES = ["D4-kagetsu", "I7-hogetsu", "D13-yusei", "I13-suisei"];
+const book = new Playbook(
+  FILES.map((name) =>
+    readFileSync(new URL(`../book/${name}.book`, import.meta.url), "utf8"),
+  ),
 );
 
 function points(s: string): PointDto[] {
@@ -15,115 +18,100 @@ function points(s: string): PointDto[] {
   }));
 }
 
-/** The moves of a small book with one source, by notation. */
-function small(fifths: string): OpeningBook {
-  return new OpeningBook(`source\ta\tA\ttest\nH8,H9,I9,G7\ta\t${fifths}\n`);
+function notations(found: BookPosition | null): string[] {
+  if (found?.kind !== "start" && found?.kind !== "replies") return [];
+  return found.moves.map((m) => pointToNotation(m.point));
 }
 
 describe("the book that comes with the app", () => {
-  it("names the 26 openings, 13 after each second move", () => {
-    for (const [second, first, name] of [
-      ["H9", "H10", "Kansei"],
-      ["I9", "J10", "Chosei"],
-    ]) {
-      const found = book.moves(points(`H8 ${second}`));
-      if (found?.kind !== "third") throw new Error("no third moves");
-      expect(found.moves).toHaveLength(13);
-      expect(pointToNotation(found.moves[0].point)).toBe(first);
-      expect(found.moves[0].opening.name).toBe(name);
-    }
+  it("leads from the empty board to its four openings", () => {
+    expect(notations(book.position([]))).toEqual(["H8"]);
+    expect(notations(book.position(points("H8"))).sort()).toEqual(["H9", "I9"]);
+    const names = ["H8 H9", "H8 I9"].flatMap((line) => {
+      const found = book.position(points(line));
+      if (found?.kind !== "start") throw new Error("no third moves");
+      return found.moves.map((m) => m.opening?.name);
+    });
+    expect(names.sort()).toEqual(["Hogetsu", "Kagetsu", "Suisei", "Yusei"]);
   });
 
-  it("has every fourth move in the central 7x7, valued by every source", () => {
-    const positions = new Set<string>();
-    for (const second of ["H9", "I9"]) {
-      const thirds = book.moves(points(`H8 ${second}`));
-      if (thirds?.kind !== "third") throw new Error("no third moves");
-      for (const third of thirds.moves) {
-        const line = [...points(`H8 ${second}`), third.point];
-        const fourths = book.moves(line);
-        if (fourths?.kind !== "fourth") throw new Error("no fourth moves");
-        // 46 empty points, about half of them where the opening is symmetric.
-        expect(fourths.moves.length).toBeGreaterThanOrEqual(23);
-        for (const { point, values } of fourths.moves) {
-          positions.add(pointToNotation(point) + third.opening.id);
-          expect(values.every((v) => v?.tenth)).toBe(true);
-        }
+  it.each(FILES)("wins %s against every listed reply", (file) => {
+    const opening = book.openings[FILES.indexOf(file)];
+    const line = {
+      D4: "H8 H9 I9",
+      I7: "H8 I9 I7",
+      D13: "H8 H9 J6",
+      I13: "H8 I9 F6",
+    }[opening.id]!;
+    // Down the hardest replies, to a position whose replies all lose to a mate.
+    const moves = points(line);
+    let longest = Infinity;
+    for (;;) {
+      const found = book.position(moves);
+      if (found?.kind === "win") {
+        expect(found.move.longest).toBeLessThan(longest);
+        longest = found.move.longest;
+        moves.push(found.move.point);
+      } else if (found?.kind === "replies") {
+        if (found.moves.length === 0) break;
+        moves.push(found.moves[0].point);
+      } else {
+        throw new Error(`the line ends at ${moves.map(pointToNotation)}`);
       }
+      expect(book.position(moves)).toMatchObject({ opening });
     }
-    expect(positions.size).toBeGreaterThan(998);
-  });
-
-  it("finds a position in any move order and orientation", () => {
-    const line = book.moves(points("H8 H9 I9 J10"));
-    const swapped = book.moves(points("I9 J10 H8 H9"));
-    expect(line?.moves.length).toBeGreaterThan(0);
-    expect(swapped).toEqual(line);
-    // Mirrored left to right: the same values at the mirrored points.
-    const mirrored = book.moves(points("H8 H9 G9 F10"));
-    if (line?.kind !== "fifth" || mirrored?.kind !== "fifth") {
-      throw new Error("no fifth moves");
-    }
-    const byPoint = (moves: typeof line.moves, mirror: boolean) =>
-      Object.fromEntries(
-        moves.map(({ point: { x, y }, values }) => [
-          pointToNotation({ x: mirror ? 14 - x : x, y }),
-          values,
-        ]),
-      );
-    expect(byPoint(mirrored.moves, true)).toEqual(byPoint(line.moves, false));
-    expect(book.opening(points("H8 H9 G9 F10"))?.name).toBe("Kagetsu");
-  });
-
-  it("knows the position after a fifth move, and nothing further", () => {
-    const fifths = book.moves(points("H8 H9 I9 J10"));
-    if (fifths?.kind !== "fifth") throw new Error("no fifth moves");
-    const { point, values } = fifths.moves[0];
-    const line = [...points("H8 H9 I9 J10"), point];
-    expect(book.position(line)).toEqual(values);
-    expect(book.moves(line)).toBeNull();
-    expect(book.position([...line, ...points("A1")])).toBeNull();
+    expect(moves.length).toBeGreaterThan(8);
   });
 
   it("has nothing off the openings", () => {
-    expect(book.moves(points("G8"))).toBeNull();
-    expect(book.moves(points("H8 A1"))).toBeNull();
-    expect(book.moves(points("H8 H9 A1"))).toBeNull();
-    expect(book.opening(points("H8 H9 A1"))).toBeNull();
+    expect(book.position(points("G8"))).toBeNull();
+    expect(book.position(points("H8 A1"))).toBeNull();
+    expect(book.position(points("H8 H9 H10"))).toBeNull();
   });
 });
 
-test("a fourth move is worth what the tenth best fifth leaves Black", () => {
-  const ten = small("A1=100 B1=900 C1=B D1=800 E1=700 F1=600 G1=500 H1=400 I1=300 J1=W K1=200");
-  const found = ten.moves(points("H8 H9 I9"));
-  if (found?.kind !== "fourth") throw new Error("no fourth moves");
-  expect(found.moves).toHaveLength(1);
-  expect(found.moves[0].values).toEqual([
-    { best: { black: 1, mate: true }, tenth: { black: 0.1, mate: false } },
+describe("a small book", () => {
+  // Black answers the fourth move G7 with J10, and then G8 with G9.
+  const small = new Playbook([
+    "opening\tD4\t花月\tKagetsu\tblack\tH8,H9,I9\n" +
+      "H8,I9/G7,H9\tJ10\t9\t2\nH8,I9,J10/G7,G8,H9\tG9\t5\t1\n",
   ]);
-  const nine = small("A1=100 B1=900").moves(points("H8 H9 I9"));
-  expect(nine).toMatchObject({ moves: [{ values: [{ tenth: null }] }] });
-});
+  const point = (s: string) => points(s)[0];
 
-test("sorts fifth moves with the best for Black first", () => {
-  const found = small("A1=100 B1=W C1=B D1=800").moves(points("H8 H9 I9 G7"));
-  expect(found?.moves.map((m) => pointToNotation(m.point))).toEqual([
-    "C1",
-    "D1",
-    "A1",
-    "B1",
-  ]);
+  it("lists the replies that need an answer", () => {
+    expect(small.position(points("H8 H9 I9"))).toMatchObject({
+      kind: "replies",
+      moves: [{ point: point("G7"), longest: 10, positions: 2 }],
+    });
+    expect(small.position(points("H8 H9 I9 G7 J10 G8 G9"))).toMatchObject({
+      kind: "replies",
+      moves: [],
+    });
+  });
+
+  it("gives the winner's move, or says that there is a mate", () => {
+    expect(small.position(points("H8 H9 I9 G7"))).toMatchObject({
+      kind: "win",
+      move: { point: point("J10"), longest: 9 },
+    });
+    expect(small.position(points("H8 H9 I9 A1"))?.kind).toBe("mate");
+    expect(small.position(points("H8 H9 I9 G7 A1"))).toBeNull();
+  });
+
+  it("finds a position in any move order and orientation", () => {
+    expect(small.position(points("I9 G7 H8 H9"))?.kind).toBe("win");
+    // Mirrored left to right.
+    expect(small.position(points("H8 H9 G9 I7"))).toMatchObject({
+      move: { point: point("F10") },
+    });
+  });
 });
 
 test("tells the line of a mistake in the file", () => {
-  expect(() => small("A1=1001")).toThrow('line 2 of the opening book: "1001"');
-  expect(() => small("P1=1")).toThrow('"P1" is not a point');
-  expect(() => new OpeningBook("H8,H9\tb\tA1=1")).toThrow("not a position");
-});
-
-test("formats a value", () => {
-  expect(formatBookValue(null)).toBe("–");
-  expect(formatBookValue({ black: 0.426, mate: false })).toBe("43%");
-  expect(formatBookValue({ black: 1, mate: true })).toBe("B wins");
-  expect(formatBookValue({ black: 0, mate: true })).toBe("W wins");
+  const opening = "opening\tD4\t花月\tKagetsu\tblack\tH8,H9,I9\n";
+  expect(() => new Playbook([`${opening}H8/P1\tH9\t3\t1`])).toThrow(
+    'line 2 of the playbook: "P1" is not a point',
+  );
+  expect(() => new Playbook([`${opening}H8\tH9\t3\t1`])).toThrow("not a position");
+  expect(() => new Playbook(["H8/H9\tH10\t3\t1"])).toThrow("no opening before it");
 });

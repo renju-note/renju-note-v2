@@ -25,7 +25,7 @@ export function NotebookControls({
     <div className="grid grid-cols-4 gap-1">
       <OpenTabButton
         tab="playbook"
-        tooltip="Look the position up in the opening book"
+        tooltip="Look the position up in the playbook"
         onClick={onPlaybook}
       />
       <OpenTabButton

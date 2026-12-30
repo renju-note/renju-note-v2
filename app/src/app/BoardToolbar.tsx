@@ -9,7 +9,7 @@ import {
 } from "@/components/board/ActionsMenu";
 import { BackToNotebook } from "@/components/board/BackToNotebook";
 import { BoardControls } from "@/components/board/BoardControls";
-import { BookMovesToggle, OpenEngineButton } from "@/components/board/BookControls";
+import { BookControls, BookMovesToggle } from "@/components/board/BookControls";
 import {
   NextMovesToggle,
   PreviewActions,
@@ -126,7 +126,13 @@ export function BoardToolbar({
       side: <MateSideControls mate={mate} />,
     },
     playbook: {
-      main: <OpenEngineButton engineSides={engineSides} onClick={onOpenEngine} />,
+      main: (
+        <BookControls
+          engineSides={engineSides}
+          onMate={onOpenMate}
+          onEngine={onOpenEngine}
+        />
+      ),
       side: (
         <BookMovesToggle
           shown={book.showMarks}

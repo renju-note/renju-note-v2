@@ -10,7 +10,7 @@ import {
   resultWinRate,
 } from "@/lib/evaluation";
 import { abbreviateNodes, compactCount, formatProbability } from "@/lib/format";
-import { meanBlack, type BookMoves } from "@/lib/book";
+import { type BookPosition, REPLIES_SHOWN } from "@/lib/book";
 import type { MateRun } from "@/lib/mate";
 
 export type BoardOverlay = "none" | "eval" | "pv" | "candidates" | "segments";
@@ -257,36 +257,34 @@ export function databaseMarks(
   });
 }
 
-/** The opening book's moves as board marks, each with Black's chance in
- * percent, the mean of the sources': after the fifth move, or, on a fourth,
- * after Black's tenth best answer. The better for the side to move, the
- * stronger the mark. */
-export function bookMarks(book: BookMoves | null, turn: PlayerDto): BoardMark[] {
-  if (book === null) return [];
-  const marks: { point: PointDto; black: number | null }[] = (() => {
-    switch (book.kind) {
-      case "first":
-      case "third":
-        return book.moves.map(({ point }) => ({ point, black: null }));
-      case "fourth":
-        return book.moves.map(({ point, values }) => ({
-          point,
-          black: meanBlack(values.map((v) => v?.tenth)),
-        }));
-      case "fifth":
-        return book.moves.map(({ point, values }) => ({
-          point,
-          black: meanBlack(values),
-        }));
-    }
-  })();
-  return marks.map(({ point, black }) => ({
+/** The playbook's moves as board marks: the winner's move, or the replies to
+ * it that need an answer, each with how many positions the winner then has to
+ * know. The more, the stronger the mark. */
+export function bookMarks(
+  book: BookPosition | null,
+  turn: PlayerDto,
+): BoardMark[] {
+  const mark = (point: PointDto, text: string, strength: number) => ({
     point,
     player: turn,
-    text: black === null ? "" : String(Math.round(100 * black)),
+    text,
     sub: "",
-    strength: black === null ? 0.5 : turn === "black" ? black : 1 - black,
+    strength,
     size: 0.9,
     dot: false,
-  }));
+  });
+  switch (book?.kind) {
+    case "start":
+      return book.moves.map(({ point }) => mark(point, "", 0.5));
+    case "win":
+      return [mark(book.move.point, "", 1)];
+    case "replies": {
+      const most = book.moves[0]?.positions ?? 1;
+      return book.moves.slice(0, REPLIES_SHOWN).map(({ point, positions }) =>
+        mark(point, compactCount(positions), positions / most),
+      );
+    }
+    default:
+      return [];
+  }
 }
