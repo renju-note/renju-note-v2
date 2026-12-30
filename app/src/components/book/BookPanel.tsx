@@ -1,4 +1,8 @@
-import type { ReactNode } from "react";
+import {
+  BookSummary,
+  DIFFICULTY_TITLE,
+  POSITIONS_TITLE,
+} from "@/components/book/BookSummary";
 import {
   Table,
   TableBody,
@@ -10,7 +14,6 @@ import {
 import type { PointDto } from "@/engine/types";
 import {
   type BookPosition,
-  type Choice,
   type Opening,
   type OtherMove,
   REPLIES_SHOWN,
@@ -52,24 +55,10 @@ export function BookPanel({
   onPlay,
   onHover,
 }: BookPanelProps) {
-  const opening =
-    position === null || position.kind === "start" ? null : position.opening;
   const rows = rowsOf(position);
   return (
     <div className="flex flex-col gap-3">
-      {opening && (
-        <p className="px-2 text-sm">
-          <span className="font-medium">
-            {opening.japanese} {opening.name}
-          </span>{" "}
-          <span className="text-muted-foreground">
-            {opening.id}, {winnerOf(opening)} wins
-          </span>
-        </p>
-      )}
-      <p className="px-2 text-sm text-muted-foreground">
-        {explain(openings, position)}
-      </p>
+      <BookSummary openings={openings} position={position} />
       {rows.length > 0 && (
         <MovesTable rows={rows} onPlay={onPlay} onHover={onHover} />
       )}
@@ -102,74 +91,6 @@ function rowsOf(position: BookPosition | null): Row[] {
   }
 }
 
-function explain(
-  openings: Opening[],
-  position: BookPosition | null,
-): ReactNode {
-  switch (position?.kind) {
-    case "start":
-      return "Openings that one side wins when the loser may play anywhere (no swaps, no offered moves).";
-    case "win":
-      return `${winnerOf(position.opening)}'s winning move.${
-        position.choice ? ` ${explainChoice(position.choice)}` : ""
-      }`;
-    case "replies":
-      return explainReplies(
-        position.moves.length,
-        position.far,
-        position.moves.some((m) => m.difficulty !== null),
-      );
-    case "mate":
-      return `${winnerOf(position.opening)} has a mate by fours or threats here: find it in the Mate tab.`;
-    default: {
-      const names = openings.map((o) => `${o.japanese} ${o.name}`).join(", ");
-      return `This position is not in the book. It has the winning lines of ${names}.`;
-    }
-  }
-}
-
-/** How easily the winner goes wrong. */
-function explainChoice({ slip, others }: Choice): string {
-  const only = others.every((o) => o.verdict === "slip");
-  const said = [
-    only && slip > 0 && "No other winning move was found.",
-    slip > 0
-      ? `At a first look, about ${slip}% would take a move with no win seen.`
-      : "It is hard to go wrong here.",
-  ];
-  return said.filter(Boolean).join(" ");
-}
-
-/** What to say of `near` replies to list and `far` ones left out. */
-function explainReplies(
-  near: number,
-  far: number,
-  measured: boolean,
-): string {
-  if (near + far === 0) {
-    return "Every reply loses to a mate by fours or threats: find it in the Mate tab.";
-  }
-  const said: string[] = [];
-  if (near > 0) {
-    said.push(
-      measured
-        ? "The hardest replies. Difficulty is how many 50:50 choices in a row the winner then has to get right."
-        : "The hardest replies, by how many positions the winner then has to know.",
-    );
-  }
-  const unlisted = [
-    near > REPLIES_SHOWN && `${near - REPLIES_SHOWN} easier`,
-    far > 0 && `${far} far from the stones`,
-  ].filter(Boolean);
-  if (unlisted.length > 0) {
-    said.push(
-      `Not listed: ${unlisted.join(" and ")}. Play one to see its answer.`,
-    );
-  }
-  said.push("Any other reply loses to a mate by fours or threats.");
-  return said.join(" ");
-}
-
 function MovesTable({
   rows,
   onPlay,
@@ -189,9 +110,15 @@ function MovesTable({
             {named && <TableHead className="text-right">Winner</TableHead>}
             {judged && <TableHead>Result</TableHead>}
             {measured && (
-              <TableHead className="text-right">Difficulty</TableHead>
+              <TableHead className="text-right" title={DIFFICULTY_TITLE}>
+                Difficulty
+              </TableHead>
             )}
-            {counted && <TableHead className="text-right">Positions</TableHead>}
+            {counted && (
+              <TableHead className="text-right" title={POSITIONS_TITLE}>
+                Positions
+              </TableHead>
+            )}
             {counted && (
               <TableHead className="text-right">Longest line</TableHead>
             )}

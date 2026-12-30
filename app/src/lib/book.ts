@@ -100,7 +100,15 @@ export type BookPosition =
   /** After the winner's move: the replies with an answer of their own, the
    * hardest first, and how many easy ones far from the stones are left out of
    * them. */
-  | { kind: "replies"; opening: Opening; moves: BookMove[]; far: number }
+  | {
+      kind: "replies";
+      opening: Opening;
+      moves: BookMove[];
+      far: number;
+      /** Of all the replies: the longest line, and the hardest. */
+      longest: number;
+      difficulty: number | null;
+    }
   /** After any other reply: the winner has a mate by fours or threats. */
   | { kind: "mate"; opening: Opening };
 
@@ -300,7 +308,14 @@ export class Playbook {
       );
       const moves = replies.filter((reply) => !isFar(sides, reply));
       const far = replies.length - moves.length;
-      return { kind: "replies", opening: begun ?? lost, moves, far };
+      return {
+        kind: "replies",
+        opening: begun ?? lost,
+        moves,
+        far,
+        longest: Math.max(0, ...replies.map((reply) => reply.longest)),
+        difficulty: replies[0]?.difficulty ?? null,
+      };
     }
     const before = this.lost.get(positionKey(sidesOf(moves.slice(0, -1))));
     if (moves.length > 0 && before) {
