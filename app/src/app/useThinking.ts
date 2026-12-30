@@ -25,7 +25,8 @@ export interface Thinking {
   /** In Auto mode, a move found before the search is stopped is not played:
    * the player has no limits (`analyze`), or the position was gone back to. */
   holdMove: boolean;
-  /** A search of the game's review, which shows nothing on the Engine tab:
+  /** A search of the game's review, which is not among the Engine
+   * tab's candidates:
    * called when it ends by itself. */
   onEnd?: (end: SearchEnd) => void;
   /** A mate call's answer goes here. */

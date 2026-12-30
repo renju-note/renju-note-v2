@@ -25,7 +25,7 @@ function useWidth() {
 }
 
 /** What a move did, in words: what it cost, and the engine's instead. */
-export function moveVerdict(move: ReviewedMove): string {
+function moveVerdict(move: ReviewedMove): string {
   return [
     `−${formatWinRate(move.loss, false)}%`,
     move.missedMate !== null && `missed mate in ${move.missedMate}`,
@@ -36,7 +36,8 @@ export function moveVerdict(move: ReviewedMove): string {
 }
 
 /** Black's win rate after each move of the game, its mistakes and blunders
- * marked. A click shows the position; the moves' list has the same figures. */
+ * marked. A click shows the position; the table of the
+ * mistakes has the same figures. */
 export function ReviewGraph({
   positions,
   ply,

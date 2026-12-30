@@ -5,7 +5,7 @@ import { BoardArea } from "@/app/BoardArea";
 import { BoardToaster } from "@/app/BoardToaster";
 import { BoardToolbar } from "@/app/BoardToolbar";
 import { DatabaseTab } from "@/app/DatabaseTab";
-import { EngineTab } from "@/app/EngineTab";
+import { EngineTab, type EngineView } from "@/app/EngineTab";
 import { FileInput } from "@/app/FileInput";
 import { MateTab } from "@/app/MateTab";
 import { SettingsDialog } from "@/app/SettingsDialog";
@@ -62,6 +62,7 @@ export function App() {
   );
   /** What of the engine's search is on the board, on the Engine tab. */
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
+  const [engineView, setEngineView] = useState<EngineView>("candidates");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [movesText, setMovesText] = useState("");
   /** The move whose row is hovered in the Engine or the Database tab. */
@@ -132,14 +133,15 @@ export function App() {
 
   // --- Between the tabs ---
 
-  /** Leaving the Notebook tab stops the game's review, and leaving the Engine
-   * tab stops the engine: it runs only where its search
-   * is shown. Leaving the Mate tab stops the mate solver and ends Mate mode,
+  /** Leaving the Engine tab stops the engine, and the game's review with it:
+   * it runs only where its search is shown. Leaving the Mate tab stops the mate solver and ends Mate mode,
    * the board back as it was before. */
   const changeTab = (next: TabId) => {
     if (next === tab) return;
-    if (tab === "notebook") review.stop();
-    if (tab === "engine") engine.stop();
+    if (tab === "engine") {
+      engine.stop();
+      review.stop();
+    }
     if (tab === "mate") mate.leave();
     if (tab === "database") database.closePreview();
     setTab(next);
@@ -151,9 +153,12 @@ export function App() {
     !players[1].manual,
   ];
 
-  /** Start, in the Engine tab. */
+  /** Start, in the Engine tab: in place of the game's review, and with the
+   * candidates shown. */
   const startEngine = () => {
     changeTab("engine");
+    review.stop();
+    setEngineView("candidates");
     engine.start();
   };
 
@@ -166,7 +171,6 @@ export function App() {
 
   /** Starts the engine on the position after `moves`, in the Engine tab. */
   const analyzePosition = async (moves: PointDto[]) => {
-    review.stop();
     await variations.showMoves(moves);
     openEngine();
   };
@@ -179,7 +183,6 @@ export function App() {
 
   /** Shows a mate kept for a position of the game in the Mate tab. */
   const showMate = async (line: MateLine) => {
-    review.stop();
     await variations.showMoves(line.baseMoves);
     mate.recall(line);
     changeTab("mate");
@@ -392,7 +395,6 @@ export function App() {
                     onAddVariation={(moves, line) =>
                       void variations.add(moves, line)
                     }
-                    review={review}
                     file={notebook.file?.path ?? null}
                     changed={notebook.changed}
                     canSave={notebook.canSave}
@@ -414,6 +416,12 @@ export function App() {
                   <EngineTab
                     engine={engine}
                     settings={settings}
+                    view={engineView}
+                    onChangeView={setEngineView}
+                    review={review}
+                    game={game}
+                    mainLine={notebook.data.moves}
+                    onSelectMoves={(moves) => void variations.showMoves(moves)}
                     onOpenSettings={() => setHeldPlayers(players)}
                     boardHover={boardHover}
                     onHoverMove={setRowHover}

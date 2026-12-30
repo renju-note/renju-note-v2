@@ -4,11 +4,27 @@ import { REVIEW_TIMES } from "@/app/useReview";
 import { STOP_CLASS } from "@/components/common/button-styles";
 import { Stone } from "@/components/common/Stone";
 import { TooltipButton } from "@/components/common/TooltipButton";
-import { ReviewGraph } from "@/components/notebook/ReviewGraph";
+import { ReviewGraph } from "@/components/analysis/ReviewGraph";
 import { Segmented } from "@/components/ui/segmented";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatWinRate } from "@/lib/evaluation";
+import type { NotebookPoint } from "@/lib/notebook";
 import { colorName } from "@/lib/points";
 import { countOf } from "@/lib/format";
-import { countGrades, GRADE_SYMBOLS } from "@/lib/review";
+import {
+  countGrades,
+  GRADE_SYMBOLS,
+  type MoveGrade,
+  type ReviewedPosition,
+} from "@/lib/review";
+import { cn } from "@/lib/utils";
 
 const TIMES = REVIEW_TIMES.map((ms) => ({
   value: String(ms),
@@ -25,14 +41,17 @@ function aboutTime(ms: number): string {
 }
 
 /** The review of the whole game: the search of all its positions, and once
- * some are known, the graph of the evaluation and the mistakes' count. Beside
- * the board it stays in view over the list of moves. */
+ * some are known, the graph of the evaluation and the mistakes, each
+ * colour's count and one by one. */
 export function GameReview({
   review,
+  moves,
   ply,
   onSelectPly,
 }: {
   review: ReviewState;
+  /** The game's moves. */
+  moves: NotebookPoint[];
   /** The board's place in the game; `null` off its moves. */
   ply: number | null;
   onSelectPly: (ply: number) => void;
@@ -40,11 +59,15 @@ export function GameReview({
   const { positions, progress, timeMs, total } = review;
   const known = positions.filter((p) => p.blackRate !== null).length;
   const counts = countGrades(positions);
+  if (moves.length === 0) {
+    return (
+      <p className="py-2 text-sm text-muted-foreground">
+        No moves to analyse: play or open a game.
+      </p>
+    );
+  }
   return (
-    <section
-      aria-label="Game review"
-      className="flex flex-col gap-2 rounded-md border bg-background p-3 landscape:sticky landscape:top-0 landscape:z-10"
-    >
+    <section aria-label="Game review" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {progress ? (
           <>
@@ -109,6 +132,87 @@ export function GameReview({
           onSelectPly={onSelectPly}
         />
       )}
+      {known > 1 && (
+        <MistakesTable
+          positions={positions}
+          moves={moves}
+          ply={ply}
+          onSelectPly={onSelectPly}
+        />
+      )}
     </section>
+  );
+}
+
+const GRADE_CLASS: Record<MoveGrade, string> = {
+  mistake: "text-amber-600 dark:text-amber-400",
+  blunder: "text-destructive",
+};
+
+/** The mistakes and blunders in the game's order; a row shows the position
+ * after its move. */
+function MistakesTable({
+  positions,
+  moves,
+  ply,
+  onSelectPly,
+}: {
+  positions: ReviewedPosition[];
+  moves: NotebookPoint[];
+  ply: number | null;
+  onSelectPly: (ply: number) => void;
+}) {
+  const rows = positions.flatMap(({ ply: at, move }) =>
+    move?.grade ? [{ at, move, grade: move.grade }] : [],
+  );
+  if (rows.length === 0) {
+    return <p className="text-sm text-muted-foreground">No mistakes found</p>;
+  }
+  return (
+    <div className="rounded-md border">
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-[32%]">Mistake</TableHead>
+            <TableHead className="w-[20%] text-right">Loss</TableHead>
+            <TableHead className="w-[18%]">Best</TableHead>
+            <TableHead>Missed</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map(({ at, move, grade }) => (
+            <TableRow
+              key={at}
+              className={cn(
+                "cursor-pointer tabular-nums",
+                at === ply && "bg-muted/50",
+              )}
+              aria-current={at === ply ? "step" : undefined}
+              onClick={() => onSelectPly(at)}
+            >
+              <TableCell className="font-medium">
+                <span className="flex items-center gap-1.5">
+                  <Stone color={move.player} />
+                  {at}. {moves[at - 1]}
+                  <span
+                    title={grade === "blunder" ? "Blunder" : "Mistake"}
+                    className={cn("font-bold", GRADE_CLASS[grade])}
+                  >
+                    {GRADE_SYMBOLS[grade]}
+                  </span>
+                </span>
+              </TableCell>
+              <TableCell className="text-right">
+                −{formatWinRate(move.loss, false)}%
+              </TableCell>
+              <TableCell>{move.best ?? "—"}</TableCell>
+              <TableCell className="text-muted-foreground">
+                {move.missedMate !== null && `mate in ${move.missedMate}`}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
