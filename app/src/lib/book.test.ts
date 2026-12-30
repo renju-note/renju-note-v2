@@ -63,6 +63,18 @@ describe("the book that comes with the app", () => {
     expect(moves.length).toBeGreaterThan(8);
   });
 
+  it("leaves out the easy replies far from the stones", () => {
+    const yusei = book.position(points("H8 H9 J6 G8"));
+    if (yusei?.kind !== "replies") throw new Error("no replies");
+    // Of two replies that the symmetry of this position makes the same, one.
+    expect([yusei.moves.length, yusei.far]).toEqual([45, 72]);
+    expect(notations(yusei)).not.toContain("M12");
+    // It has its answer all the same.
+    expect(book.position(points("H8 H9 J6 G8 M12"))?.kind).toBe("win");
+    // Far, but not easy.
+    expect(notations(book.position(points("H8 I9 I7")))).toContain("C15");
+  });
+
   it("has nothing off the openings", () => {
     expect(book.position(points("G8"))).toBeNull();
     expect(book.position(points("H8 A1"))).toBeNull();
@@ -86,6 +98,19 @@ describe("a small book", () => {
     expect(small.position(points("H8 H9 I9 G7 J10 G8 G9"))).toMatchObject({
       kind: "replies",
       moves: [],
+      far: 0,
+    });
+  });
+
+  it("counts a far reply without listing it", () => {
+    const far = new Playbook([
+      "opening\tD4\t花月\tKagetsu\tblack\tH8,H9,I9\n" +
+        "H8,I9/H9,M9\tJ10\t9\t10\nH8,I9/H9,M8\tJ10\t9\t11\n" +
+        "H8,I9/H9,L8\tJ10\t9\t1\n",
+    ]);
+    expect(far.position(points("H8 H9 I9"))).toMatchObject({
+      moves: [{ point: point("M8") }, { point: point("L8") }],
+      far: 1,
     });
   });
 

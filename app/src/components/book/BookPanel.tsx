@@ -89,15 +89,8 @@ function explain(
       return "Openings that one side wins when the loser may play anywhere (no swaps, no offered moves).";
     case "win":
       return `${winnerOf(position.opening)}'s winning move.`;
-    case "replies": {
-      const more = position.moves.length - REPLIES_SHOWN;
-      if (position.moves.length === 0) {
-        return `Every reply loses to a mate by fours or threats: find it in the Mate tab.`;
-      }
-      return `The hardest replies, by how many positions the winner then has to know.${
-        more > 0 ? ` ${more} more have an answer in the book.` : ""
-      } Any other reply loses to a mate by fours or threats.`;
-    }
+    case "replies":
+      return explainReplies(position.moves.length, position.far);
     case "mate":
       return `${winnerOf(position.opening)} has a mate by fours or threats here: find it in the Mate tab.`;
     default: {
@@ -105,6 +98,30 @@ function explain(
       return `This position is not in the book. It has the winning lines of ${names}.`;
     }
   }
+}
+
+/** What to say of `near` replies to list and `far` ones left out. */
+function explainReplies(near: number, far: number): string {
+  if (near + far === 0) {
+    return "Every reply loses to a mate by fours or threats: find it in the Mate tab.";
+  }
+  const said: string[] = [];
+  if (near > 0) {
+    said.push(
+      "The hardest replies, by how many positions the winner then has to know.",
+    );
+  }
+  const unlisted = [
+    near > REPLIES_SHOWN && `${near - REPLIES_SHOWN} easier`,
+    far > 0 && `${far} far from the stones`,
+  ].filter(Boolean);
+  if (unlisted.length > 0) {
+    said.push(
+      `Not listed: ${unlisted.join(" and ")}. Play one to see its answer.`,
+    );
+  }
+  said.push("Any other reply loses to a mate by fours or threats.");
+  return said.join(" ");
 }
 
 function MovesTable({

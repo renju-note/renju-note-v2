@@ -57,6 +57,13 @@ export interface BookMove {
  * opening nearly every move is one with an answer of its own. */
 export const REPLIES_SHOWN = 24;
 
+/** A reply this many lines or more from every stone is far: it does little,
+ * and its answer is seldom needed. */
+const FAR_DISTANCE = 4;
+/** One that asks more positions than this of the winner is listed all the
+ * same. */
+const FAR_POSITIONS = 10;
+
 /** What the book has of a position. */
 export type BookPosition =
   /** On the way to the openings; one with three stones has its name. */
@@ -64,8 +71,9 @@ export type BookPosition =
   /** The winner's move. */
   | { kind: "win"; opening: Opening; move: BookMove }
   /** After the winner's move: the replies with an answer of their own, the
-   * hardest first. */
-  | { kind: "replies"; opening: Opening; moves: BookMove[] }
+   * hardest first, and how many easy ones far from the stones are left out of
+   * them. */
+  | { kind: "replies"; opening: Opening; moves: BookMove[]; far: number }
   /** After any other reply: the winner has a mate by fours or threats. */
   | { kind: "mate"; opening: Opening };
 
@@ -217,7 +225,9 @@ export class Playbook {
         positions: value.positions,
       }));
       replies.sort((a, b) => b.positions - a.positions);
-      return { kind: "replies", opening: begun ?? lost, moves: replies };
+      const moves = replies.filter((reply) => !isFar(sides, reply));
+      const far = replies.length - moves.length;
+      return { kind: "replies", opening: begun ?? lost, moves, far };
     }
     const before = this.lost.get(positionKey(sidesOf(moves.slice(0, -1))));
     if (moves.length > 0 && before) {
@@ -230,6 +240,16 @@ export class Playbook {
     }));
     return starts.length > 0 ? { kind: "start", moves: starts } : null;
   }
+}
+
+/** Whether `reply` is an easy one away from the stones. */
+function isFar(sides: Sides, { point, positions }: BookMove): boolean {
+  const distances = sides
+    .flat()
+    .map(({ x, y }) => Math.max(Math.abs(point.x - x), Math.abs(point.y - y)));
+  return (
+    Math.min(...distances) >= FAR_DISTANCE && positions <= FAR_POSITIONS
+  );
 }
 
 /** The win's move on the board, which has its position in some orientation. */
