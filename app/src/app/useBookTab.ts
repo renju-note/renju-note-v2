@@ -19,7 +19,7 @@ function loadBook(): Promise<OpeningBook> {
   return loading;
 }
 
-/** The Book tab: the opening book, and what of it is on the board. */
+/** The Playbook tab: the opening book, and what of it is on the board. */
 export function useBookTab(
   game: GameSnapshotDto,
   /** Whether the tab is shown. */

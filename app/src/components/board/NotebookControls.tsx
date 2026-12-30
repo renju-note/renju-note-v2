@@ -6,23 +6,28 @@ import { canStart, startTooltip } from "./EngineControls";
  * there, so none is ever disabled. */
 export function NotebookControls({
   engineSides,
+  onPlaybook,
   onEngine,
   onMate,
-  onBook,
   onDatabase,
 }: {
   /** The colours the engine plays after Start (not set to Manual). */
   engineSides: [boolean, boolean];
+  onPlaybook: () => void;
   /** Goes to the Engine tab and starts the engine there, if it plays a
    * colour. */
   onEngine: () => void;
   /** Goes to the Mate tab and solves the board's position there. */
   onMate: () => void;
-  onBook: () => void;
   onDatabase: () => void;
 }) {
   return (
     <div className="grid grid-cols-4 gap-1">
+      <OpenTabButton
+        tab="playbook"
+        tooltip="Look the position up in the opening book"
+        onClick={onPlaybook}
+      />
       <OpenTabButton
         tab="engine"
         tooltip={
@@ -36,11 +41,6 @@ export function NotebookControls({
         tab="mate"
         tooltip="Look for a mate with the Mate tab's settings"
         onClick={onMate}
-      />
-      <OpenTabButton
-        tab="book"
-        tooltip="Look the position up in the opening book"
-        onClick={onBook}
       />
       <OpenTabButton
         tab="database"

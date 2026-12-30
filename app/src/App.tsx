@@ -65,7 +65,7 @@ export function App() {
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [movesText, setMovesText] = useState("");
-  /** The move whose row is hovered in the Engine, the Book or the Database
+  /** The move whose row is hovered in the Playbook, the Engine or the Database
    * tab. */
   const [rowHover, setRowHover] = useState<PointDto | null>(null);
   /** The board point under the cursor. */
@@ -112,7 +112,7 @@ export function App() {
     forgetMates: mate.forgetGame,
   });
   const variations = useVariations({ client, board, engine, notebook });
-  const book = useBookTab(game, tab === "book");
+  const book = useBookTab(game, tab === "playbook");
   const database = useDatabaseTab(client, game, tab === "database");
   const boardExport = useBoardExport(client, boardRef, options);
 
@@ -184,7 +184,7 @@ export function App() {
 
   // --- The games found in the database ---
 
-  /** Plays a move of the Book or the Database tab, whose row goes with it. */
+  /** Plays a move of the Playbook or the Database tab, whose row goes with it. */
   const playFoundMove = (p: PointDto) => {
     setRowHover(null);
     void engine.playMove(p);
@@ -358,13 +358,13 @@ export function App() {
                     back, stand in for the bar, leaving the tab its height. */}
                 <TabsList
                   variant="line"
-                  className="w-full justify-start border-b p-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
+                  className="w-full border-b p-0 max-[840px]:gap-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
                 >
                   {TABS.map(({ id, label, icon: Icon }) => (
                     <TabsTrigger
                       key={id}
                       value={id}
-                      className="flex-none px-3 max-lg:px-1.5 max-[840px]:[&>svg]:hidden"
+                      className="min-w-0 px-0 max-[1100px]:[&>svg]:hidden max-[840px]:text-xs"
                       onClick={releaseClickFocus}
                     >
                       <Icon />
@@ -404,6 +404,17 @@ export function App() {
                 </TabsContent>
 
                 <TabsContent
+                  value="playbook"
+                  className="min-h-0 overflow-y-auto"
+                >
+                  <BookTab
+                    book={book}
+                    onPlayMove={playFoundMove}
+                    onHoverMove={setRowHover}
+                  />
+                </TabsContent>
+
+                <TabsContent
                   value="engine"
                   // In portrait the space is short: the summary scrolls away
                   // with the table instead of squeezing it.
@@ -428,14 +439,6 @@ export function App() {
                     mate={mate}
                     turn={game.turn}
                     thinking={engine.thinking}
-                  />
-                </TabsContent>
-
-                <TabsContent value="book" className="min-h-0 overflow-y-auto">
-                  <BookTab
-                    book={book}
-                    onPlayMove={playFoundMove}
-                    onHoverMove={setRowHover}
                   />
                 </TabsContent>
 

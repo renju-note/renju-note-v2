@@ -96,9 +96,9 @@ export function BoardToolbar({
       main: (
         <NotebookControls
           engineSides={engineSides}
+          onPlaybook={() => onSelectTab("playbook")}
           onEngine={onOpenEngine}
           onMate={onOpenMate}
-          onBook={() => onSelectTab("book")}
           onDatabase={() => onSelectTab("database")}
         />
       ),
@@ -125,7 +125,7 @@ export function BoardToolbar({
       ),
       side: <MateSideControls mate={mate} />,
     },
-    book: {
+    playbook: {
       main: <OpenEngineButton engineSides={engineSides} onClick={onOpenEngine} />,
       side: (
         <BookMovesToggle

@@ -27,7 +27,7 @@ interface Columns {
   rows: { point: PointDto; name?: ReactNode; cells: string[] }[];
 }
 
-/** The Book tab: the opening on the board and what the book's sources say of
+/** The Playbook tab: the opening on the board and what the book's sources say of
  * the moves from here. */
 export function BookPanel({ page, onPlay, onHover }: BookPanelProps) {
   const { opening, position, moves, sources } = page;

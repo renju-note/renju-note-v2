@@ -26,10 +26,9 @@ interface BoardLine {
 }
 
 /** What the tab shown has on the board: in Mate mode the rest of the mate
- * line; on the Book tab the book's moves; on the Database tab the moves
- * played next; on the Notebook tab the
- * notebook's moves; on the Mate tab the mate found, and on the Engine tab
- * the overlay chosen. */
+ * line; on the Playbook tab the book's moves; on the Database tab the moves
+ * played next; on the Notebook tab the notebook's moves; on the Mate tab the
+ * mate found, and on the Engine tab the overlay chosen. */
 export function useBoardLine({
   tab,
   game,
@@ -86,11 +85,11 @@ export function useBoardLine({
       highlightFirst,
     };
   }
-  if (tab === "book" || tab === "database") {
+  if (tab === "playbook" || tab === "database") {
     return {
       line: [],
       lineFirst: game.turn,
-      marks: tab === "book" ? book.marks : database.marks,
+      marks: tab === "playbook" ? book.marks : database.marks,
       segments: null,
       highlightFirst,
     };
