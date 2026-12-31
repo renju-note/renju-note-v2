@@ -1,4 +1,4 @@
-import { Flame, ListOrdered, Trophy, Undo2 } from "lucide-react";
+import { ListOrdered, Shield, Sword, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconToggle, TooltipButton } from "@/components/common/TooltipButton";
 import type { PointDto } from "@/engine/types";
@@ -33,8 +33,8 @@ export function BookControls({
       const { point } = position.move;
       return (
         <StepButton
-          icon={<Trophy />}
-          label="Winning move"
+          icon={<Sword />}
+          label="Winning"
           tooltip={`Play the winning move: ${pointToNotation(point)}`}
           onClick={() => onPlay(point)}
         />
@@ -51,8 +51,8 @@ export function BookControls({
       }
       return (
         <StepButton
-          icon={<Flame />}
-          label="Hardest reply"
+          icon={<Shield />}
+          label="Hardest"
           tooltip={`Play the hardest reply: ${pointToNotation(hardest)}`}
           onClick={() => onPlay(hardest)}
         />
@@ -62,7 +62,7 @@ export function BookControls({
       return (
         <StepButton
           icon={<Undo2 />}
-          label="Back to book"
+          label="Rejoin"
           tooltip={
             lastPly === 0
               ? "Go back to the empty board"
@@ -90,7 +90,7 @@ function StepButton({
     <TooltipButton
       tooltip={tooltip}
       variant="outline"
-      className="w-36"
+      className="w-28 max-sm:w-24"
       onClick={onClick}
     >
       {icon}
@@ -103,7 +103,7 @@ function StepButton({
 function Note({ title, children }: { title?: string; children?: ReactNode }) {
   return (
     <span
-      className="flex h-9 w-36 items-center justify-center text-sm whitespace-nowrap text-muted-foreground"
+      className="flex h-9 items-center justify-center text-sm whitespace-nowrap text-muted-foreground"
       title={title}
     >
       {children}
