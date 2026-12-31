@@ -47,6 +47,7 @@ export function BoardToolbar({
   onOpenEngine,
   mate,
   onOpenMate,
+  onOpenVct,
   book,
   database,
   onPlayMove,
@@ -74,6 +75,8 @@ export function BoardToolbar({
   mate: MateState;
   /** Goes to the Mate tab and solves the board's position there. */
   onOpenMate: () => void;
+  /** The same, with a VCT. */
+  onOpenVct: () => void;
   book: BookTabState;
   database: DatabaseTabState;
   onPlayMove: (p: PointDto) => void;
@@ -134,7 +137,9 @@ export function BoardToolbar({
           position={book.position}
           lastPly={book.lastPly}
           onPlay={onPlayMove}
+          mustBlock={game.fourBlock !== null}
           onBack={onGoToPly}
+          onMate={onOpenVct}
         />
       ),
       side: (

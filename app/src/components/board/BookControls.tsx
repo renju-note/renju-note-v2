@@ -1,4 +1,4 @@
-import { ListOrdered, Shield, Sword, Undo2 } from "lucide-react";
+import { Goal, ListOrdered, Shield, Sword, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconToggle, TooltipButton } from "@/components/common/TooltipButton";
 import type { PointDto } from "@/engine/types";
@@ -11,21 +11,39 @@ interface BookControlsProps {
   /** How many of the board's moves lead to the last position that the book
    * has; `null` until it is read. */
   lastPly: number | null;
+  /** The side to move has a four to block. */
+  mustBlock: boolean;
   onPlay: (move: PointDto) => void;
   /** Goes back to the position after that many of the board's moves. */
   onBack: (ply: number) => void;
+  /** Goes to the Mate tab and looks for a VCT on the board's position. */
+  onMate: () => void;
 }
 
 /** The Playbook tab's main button, the next step along the book: the winner's
- * move, the hardest reply to it, or the way back once off the book. Where
- * there is no such step, a few words say why. */
+ * move, the hardest reply to it, the mate after a reply at the end of a line,
+ * or the way back once off the book. Where there is no such step, a few words
+ * say why. */
 export function BookControls({
   position,
   lastPly,
+  mustBlock,
   onPlay,
   onBack,
+  onMate,
 }: BookControlsProps) {
   if (lastPly === null) return <Note />;
+  // With a four to block there is no mate to look for yet.
+  if (position?.kind === "mate" && position.ended && !mustBlock) {
+    return (
+      <StepButton
+        icon={<Goal />}
+        label="Mate"
+        tooltip="Look for the mate in the Mate tab"
+        onClick={onMate}
+      />
+    );
+  }
   switch (position?.kind) {
     case "start":
       return <Note>Choose an opening</Note>;
@@ -44,7 +62,7 @@ export function BookControls({
       const { hardest } = position;
       if (hardest === null) {
         return (
-          <Note title="Every reply from here loses to a mate by fours or threats, some after a four to block: the Mate tab finds it">
+          <Note title="Every reply from here loses to a mate by fours or threats, some after a four to block: play one, and Mate looks for it">
             End of the line
           </Note>
         );

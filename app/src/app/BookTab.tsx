@@ -6,13 +6,10 @@ export function BookTab({
   book,
   onPlayMove,
   onHoverMove,
-  onMate,
 }: {
   book: BookTabState;
   onPlayMove: (p: PointDto) => void;
   onHoverMove: (p: PointDto | null) => void;
-  /** Goes to the Mate tab and looks for a VCT there. */
-  onMate: () => void;
 }) {
   if (book.error !== null) {
     return (
@@ -28,7 +25,6 @@ export function BookTab({
       position={book.position}
       onPlay={onPlayMove}
       onHover={onHoverMove}
-      onMate={onMate}
     />
   );
 }

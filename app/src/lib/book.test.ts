@@ -166,6 +166,10 @@ describe("a small book", () => {
     file.positions[0].delays = ["F7", "G8"];
     const ended = new Playbook([file]).position(points(line));
     expect(ended).toMatchObject({ moves: [], delays: 2, hardest: null });
+    expect(new Playbook([file]).position(points(`${line} A1`))).toMatchObject({
+      kind: "mate",
+      ended: true,
+    });
   });
 
   it("gives the winner's move, or says that there is a mate", () => {
@@ -173,7 +177,16 @@ describe("a small book", () => {
       kind: "win",
       move: { point: point("J10"), longest: 9 },
     });
-    expect(small.position(points("H8 H9 I9 A1"))?.kind).toBe("mate");
+    expect(small.position(points("H8 H9 I9 A1"))).toMatchObject({
+      kind: "mate",
+      ended: false,
+    });
+    const end = "H8 H9 I9 G7 J10 G8 G9";
+    expect(small.position(points(`${end} A1`))).toMatchObject({
+      kind: "mate",
+      ended: true,
+    });
+    expect(small.position(points(`${end} A1 A2`))).toBeNull();
     expect(small.position(points("H8 H9 I9 G7 A1"))).toBeNull();
   });
 

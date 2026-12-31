@@ -121,7 +121,12 @@ export type BookPosition =
       difficulty: number | null;
     }
   /** After any other reply: the winner has a mate by fours or threats. */
-  | { kind: "mate"; opening: Opening };
+  | {
+      kind: "mate";
+      opening: Opening;
+      /** The reply was played at the end of a line. */
+      ended: boolean;
+    };
 
 /** Black's and White's stones. */
 type Sides = [PointDto[], PointDto[]];
@@ -294,8 +299,7 @@ export class Playbook {
     }
     const lost = this.lost.get(key);
     if (lost) {
-      const answered = nextIn(sides, this.wins);
-      const counted = answered.filter(({ key }) => !lost.delays.has(key));
+      const { answered, counted } = this.answeredReplies(sides, lost);
       const replies = counted.map(({ point, value }) => ({
         point,
         longest: value.longest + 1,
@@ -320,9 +324,15 @@ export class Playbook {
         difficulty: replies[0]?.difficulty ?? null,
       };
     }
-    const before = this.lost.get(positionKey(sidesOf(moves.slice(0, -1))));
+    const sidesBefore = sidesOf(moves.slice(0, -1));
+    const before = this.lost.get(positionKey(sidesBefore));
     if (moves.length > 0 && before) {
-      return { kind: "mate", opening: begun ?? before.opening };
+      const { counted } = this.answeredReplies(sidesBefore, before);
+      return {
+        kind: "mate",
+        opening: begun ?? before.opening,
+        ended: counted.length === 0,
+      };
     }
     if (moves.length > 0 && !this.starts.has(key)) return null;
     const starts = nextIn(sides, this.starts).map(({ point, value }) => ({
@@ -330,6 +340,16 @@ export class Playbook {
       opening: value,
     }));
     return starts.length > 0 ? { kind: "start", moves: starts } : null;
+  }
+
+  /** The replies with an answer of their own, and those of them that do more
+   * than delay the loss. With none of the latter, a line ends here. */
+  private answeredReplies(sides: Sides, { delays }: Lost) {
+    const answered = nextIn(sides, this.wins);
+    return {
+      answered,
+      counted: answered.filter(({ key }) => !delays.has(key)),
+    };
   }
 }
 

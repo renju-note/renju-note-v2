@@ -332,6 +332,7 @@ export function App() {
                   onOpenEngine={openEngine}
                   mate={mate}
                   onOpenMate={solvePosition}
+                  onOpenVct={solveVct}
                   book={book}
                   database={database}
                   onPlayMove={playFoundMove}
@@ -423,7 +424,6 @@ export function App() {
                     book={book}
                     onPlayMove={playFoundMove}
                     onHoverMove={setRowHover}
-                    onMate={solveVct}
                   />
                 </TabsContent>
 
