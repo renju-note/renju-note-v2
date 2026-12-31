@@ -1,6 +1,6 @@
 # Renju Note
 
-Renju Note is a desktop and browser app for Renju with quintet-ai, a Renju engine built around the mate solver [quintet](https://github.com/renju-note/quintet). Play against the engine or analyse any position: the root's mate search, the candidate moves and each iteration's value and principal variation are drawn on the board. The Mate tab calls quintet's VCF / VCT solver on the position directly. The Database tab opens a RIF file (RenjuNet's XML games database, `.rif` or `.rif.gz`) that you have and searches its games by player, tournament, year, rule and result, and by the position on the board, in any move order and orientation, with the moves played next; a game found opens in place of the notebook's, or is added to it as a variation from where it leaves its moves; the file is read on your device only, and opened again at the next start until you close it. The Notebook tab keeps the game's moves and variations and, for each move, your comments, the engines' results and the mates found, with the game's metadata, and saves them all in one JSON file. Another move played in the middle of a game starts a variation; the left and right arrow keys walk the line on the board, the up and down keys go between the moves played instead of each other.
+Renju Note is a desktop and browser app for Renju with quintet-ai, a Renju engine built around the mate solver [quintet](https://github.com/renju-note/quintet). Play against the engine or analyse any position: the root's mate search, the candidate moves and each iteration's value and principal variation are drawn on the board. The Mate tab calls quintet's VCF / VCT solver on the position directly. The Playbook tab has the winning lines of four openings, Kagetsu and Hogetsu for Black and Yusei and Suisei for White, played without swaps or offered moves: the winner's move in each position and the replies that need an answer. The Database tab opens a RIF file (RenjuNet's XML games database, `.rif` or `.rif.gz`) that you have and searches its games by player, tournament, year, rule and result, and by the position on the board, in any move order and orientation, with the moves played next; a game found opens in place of the notebook's, or is added to it as a variation from where it leaves its moves; the file is read on your device only, and opened again at the next start until you close it. The Notebook tab keeps the game's moves and variations and, for each move, your comments, the engines' results and the mates found, with the game's metadata, and saves them all in one JSON file. Another move played in the middle of a game starts a variation; the left and right arrow keys walk the line on the board, the up and down keys go between the moves played instead of each other.
 
 The GUI's source is here. The engine comes as prebuilt binaries from this repository's Releases (`engine-vX.Y.Z`), pinned by [`engine.lock.json`](engine.lock.json): the builds below download it, so anyone who can read this repository can build the GUI.
 
@@ -11,6 +11,7 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 - **Browser**: two WebAssembly modules in Web Workers, the GUI's own (`crates/wasm`) and the engine's. The engine comes in two builds: one with threads, whose workers share a memory, used where the page is [cross-origin isolated](https://developer.mozilla.org/docs/Web/API/Window/crossOriginIsolated), and one for a single thread, used elsewhere.
 - **`crates/protocol`**: piskvork's pieces and its `QAI` extension, the JSON lines (`MESSAGE QAI <json>`) through which an engine reports its analysis. A manager that never sends `QAI HELLO` sees a plain piskvork engine.
 - **`crates/app-core`**: the game, records and quintet calls the frontend uses.
+- **Playbooks**: the winning lines come from [`renju-note/playbook`](https://github.com/renju-note/playbook), a JSON file for each opening whose format and proofs are described and checked there. [`playbook.lock.json`](playbook.lock.json) pins them; `app/src/lib/book.ts` reads them.
 - **Notebook file** (`crates/app-core/src/notebook.rs`): the JSON format for a game with its metadata, its variations and, by position, comments, engine results and mates. Its [JSON Schema](app/public/schemas/notebook-v1.schema.json) is generated from the Rust types; after changing them, update it with `UPDATE_SCHEMA=1 cargo test -p quintet-ai-app-core schema`.
 
 ## Installing
@@ -49,11 +50,12 @@ Browser:
 
 ```sh
 node scripts/fetch-engine.mjs --wasm-only
+node scripts/fetch-playbooks.mjs
 pnpm --dir app dev             # http://localhost:1420
 pnpm --dir app build           # static site in app/dist
 ```
 
-`scripts/fetch-engine.mjs` downloads the locked engine, checks its sha256 and puts it in `app/src-tauri/binaries/` and `app/src/engine-pkg/`. Set `QUINTET_AI_ENGINE=FILE` (an executable) or `QUINTET_AI_ENGINE_WASM=DIR` to use another engine; the desktop app also reads `QUINTET_AI_ENGINE` at startup.
+`scripts/fetch-engine.mjs` downloads the locked engine, checks its sha256 and puts it in `app/src-tauri/binaries/` and `app/src/engine-pkg/`. Set `QUINTET_AI_ENGINE=FILE` (an executable) or `QUINTET_AI_ENGINE_WASM=DIR` to use another engine; the desktop app also reads `QUINTET_AI_ENGINE` at startup. `scripts/fetch-playbooks.mjs` does the same for the playbooks, in `app/src/playbooks/`; `PLAYBOOKS=DIR` takes them from a clone, and `--update` moves the lock to the newest.
 
 ## Checks
 

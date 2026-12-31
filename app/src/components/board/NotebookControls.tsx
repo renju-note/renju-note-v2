@@ -6,12 +6,14 @@ import { canStart, startTooltip } from "./EngineControls";
  * there, so none is ever disabled. */
 export function NotebookControls({
   engineSides,
+  onPlaybook,
   onEngine,
   onMate,
   onDatabase,
 }: {
   /** The colours the engine plays after Start (not set to Manual). */
   engineSides: [boolean, boolean];
+  onPlaybook: () => void;
   /** Goes to the Engine tab and starts the engine there, if it plays a
    * colour. */
   onEngine: () => void;
@@ -20,7 +22,12 @@ export function NotebookControls({
   onDatabase: () => void;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-1">
+    <div className="grid grid-cols-4 gap-1">
+      <OpenTabButton
+        tab="playbook"
+        tooltip="Look the position up in the playbook"
+        onClick={onPlaybook}
+      />
       <OpenTabButton
         tab="engine"
         tooltip={
@@ -58,11 +65,11 @@ function OpenTabButton({
   return (
     <TooltipButton
       variant="outline"
-      className="w-9 has-[>svg]:px-2 @min-[21rem]:w-26 @md:w-28"
+      className="w-9 has-[>svg]:px-2 @min-[22rem]:w-21 @min-[22rem]:gap-1 @min-[22rem]:text-xs @min-[22rem]:has-[>svg]:px-1 @lg:w-28 @lg:gap-2 @lg:text-sm"
       {...props}
     >
       <Icon />
-      <span className="sr-only @min-[21rem]:not-sr-only">{label}</span>
+      <span className="sr-only @min-[22rem]:not-sr-only">{label}</span>
     </TooltipButton>
   );
 }

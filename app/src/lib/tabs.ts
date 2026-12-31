@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Database,
   Goal,
   type LucideIcon,
@@ -10,6 +11,7 @@ import {
  * that stands for it in the tab bar and on the toolbar. */
 export const TABS = [
   { id: "notebook", label: "Notebook", icon: NotebookPen },
+  { id: "playbook", label: "Playbook", icon: BookOpen },
   { id: "engine", label: "Engine", icon: Rocket },
   { id: "mate", label: "Mate", icon: Goal },
   { id: "database", label: "Database", icon: Database },

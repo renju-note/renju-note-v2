@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { BookTabState } from "@/app/useBookTab";
 import type { DatabaseTabState } from "@/app/useDatabaseTab";
 import type { EngineState } from "@/app/useEngine";
 import type { MateState } from "@/components/analysis/useMate";
@@ -8,6 +9,7 @@ import {
 } from "@/components/board/ActionsMenu";
 import { BackToNotebook } from "@/components/board/BackToNotebook";
 import { BoardControls } from "@/components/board/BoardControls";
+import { BookControls, BookMovesToggle } from "@/components/board/BookControls";
 import {
   NextMovesToggle,
   PreviewActions,
@@ -45,8 +47,11 @@ export function BoardToolbar({
   onOpenEngine,
   mate,
   onOpenMate,
+  onOpenVct,
+  book,
   database,
   onPlayMove,
+  onGoToPly,
   onReplaceGame,
   onAddGame,
   onNavigate,
@@ -70,8 +75,13 @@ export function BoardToolbar({
   mate: MateState;
   /** Goes to the Mate tab and solves the board's position there. */
   onOpenMate: () => void;
+  /** The same, with a VCT. */
+  onOpenVct: () => void;
+  book: BookTabState;
   database: DatabaseTabState;
   onPlayMove: (p: PointDto) => void;
+  /** Goes to the position after that many of the board's moves. */
+  onGoToPly: (ply: number) => void;
   /** Puts a game found in place of the notebook's. */
   onReplaceGame: (game: DatabaseGameDto) => void;
   /** Adds a game found to the notebook as a variation. */
@@ -92,6 +102,7 @@ export function BoardToolbar({
       main: (
         <NotebookControls
           engineSides={engineSides}
+          onPlaybook={() => onSelectTab("playbook")}
           onEngine={onOpenEngine}
           onMate={onOpenMate}
           onDatabase={() => onSelectTab("database")}
@@ -119,6 +130,24 @@ export function BoardToolbar({
         <MateMainButton mate={mate} onStop={() => void engine.stopSearch()} />
       ),
       side: <MateSideControls mate={mate} />,
+    },
+    playbook: {
+      main: (
+        <BookControls
+          position={book.position}
+          lastPly={book.lastPly}
+          onPlay={onPlayMove}
+          mustBlock={game.fourBlock !== null}
+          onBack={onGoToPly}
+          onMate={onOpenVct}
+        />
+      ),
+      side: (
+        <BookMovesToggle
+          shown={book.showMarks}
+          onChange={book.setShowMarks}
+        />
+      ),
     },
     database: {
       main: preview ? (

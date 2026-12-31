@@ -144,6 +144,7 @@ jobs:
       - uses: $/.github/actions/web-tools
       - run: scripts/build-wasm.sh
       - run: node scripts/fetch-engine.mjs --wasm-only
+      - run: node scripts/fetch-playbooks.mjs
       - run: pnpm --dir app install --frozen-lockfile
       - run: pnpm --dir app build
       # After checkout, which would delete the credentials file it writes.

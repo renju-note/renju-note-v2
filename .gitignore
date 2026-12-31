@@ -5,11 +5,12 @@
 /app/dist
 /app/src-tauri/gen
 
-# Built or fetched modules and binaries (scripts/build-wasm.sh, scripts/fetch-engine.mjs)
+# Built or fetched modules and binaries (scripts/build-wasm.sh, scripts/fetch-*.mjs)
 /app/src/wasm-pkg
 /app/src/engine-pkg
 /app/src-tauri/binaries
 /.engine-cache
+/app/src/playbooks
 
 # Credentials google-github-actions/auth writes into the workspace
 gha-creds-*.json

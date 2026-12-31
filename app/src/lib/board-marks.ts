@@ -10,6 +10,7 @@ import {
   resultWinRate,
 } from "@/lib/evaluation";
 import { abbreviateNodes, compactCount, formatProbability } from "@/lib/format";
+import { type BookPosition, REPLIES_SHOWN } from "@/lib/book";
 import type { MateRun } from "@/lib/mate";
 
 export type BoardOverlay = "none" | "eval" | "pv" | "candidates" | "segments";
@@ -254,4 +255,53 @@ export function databaseMarks(
         : { black: m.blackWins, draw: m.draws, white: m.whiteWins },
     };
   });
+}
+
+/** The playbook's moves as board marks: the winner's move, or the replies to
+ * it that need an answer, each with how many positions the winner then has to
+ * know. The more, the stronger the mark. */
+export function bookMarks(
+  book: BookPosition | null,
+  turn: PlayerDto,
+): BoardMark[] {
+  const mark = (point: PointDto, text: string, strength: number, sub = "") => ({
+    point,
+    player: turn,
+    text,
+    sub,
+    strength,
+    size: 0.9,
+    dot: false,
+  });
+  switch (book?.kind) {
+    case "start":
+      return book.moves.map(({ point }) => mark(point, "", 0.5));
+    case "win":
+      return [
+        mark(book.move.point, "", 1),
+        ...(book.choice?.others ?? []).map(({ point, verdict }) =>
+          mark(point, verdict === "none" ? "?" : "", verdict === "none" ? 0 : 0.5),
+        ),
+      ];
+    case "replies": {
+      const shown = book.moves.slice(0, REPLIES_SHOWN);
+      const hardest = shown[0]?.difficulty ?? null;
+      if (hardest !== null) {
+        return shown.map(({ point, difficulty, positions }) =>
+          mark(
+            point,
+            (difficulty ?? 0).toFixed(1),
+            (difficulty ?? 0) / Math.max(hardest, 1),
+            compactCount(positions),
+          ),
+        );
+      }
+      const most = shown[0]?.positions ?? 1;
+      return shown.map(({ point, positions }) =>
+        mark(point, compactCount(positions), positions / most),
+      );
+    }
+    default:
+      return [];
+  }
 }

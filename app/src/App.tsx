@@ -4,12 +4,14 @@ import { startAnalytics } from "@/analytics";
 import { BoardArea } from "@/app/BoardArea";
 import { BoardToaster } from "@/app/BoardToaster";
 import { BoardToolbar } from "@/app/BoardToolbar";
+import { BookTab } from "@/app/BookTab";
 import { DatabaseTab } from "@/app/DatabaseTab";
 import { EngineTab } from "@/app/EngineTab";
 import { FileInput } from "@/app/FileInput";
 import { MateTab } from "@/app/MateTab";
 import { SettingsDialog } from "@/app/SettingsDialog";
 import { useBoardExport } from "@/app/useBoardExport";
+import { useBookTab } from "@/app/useBookTab";
 import { useDatabaseTab, warnIllegal } from "@/app/useDatabaseTab";
 import { useEngine } from "@/app/useEngine";
 import { useGame } from "@/app/useGame";
@@ -20,6 +22,7 @@ import { usePlayers } from "@/app/usePlayers";
 import { useStartup } from "@/app/useStartup";
 import { useVariations } from "@/app/useVariations";
 import { useMate } from "@/components/analysis/useMate";
+import { DEFAULT_MATE_FORM } from "@/components/analysis/mate-form";
 import { canStart } from "@/components/board/EngineControls";
 import {
   DEFAULT_DISPLAY_OPTIONS,
@@ -63,7 +66,8 @@ export function App() {
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [movesText, setMovesText] = useState("");
-  /** The move whose row is hovered in the Engine or the Database tab. */
+  /** The move whose row is hovered in the Playbook, the Engine or the Database
+   * tab. */
   const [rowHover, setRowHover] = useState<PointDto | null>(null);
   /** The board point under the cursor. */
   const [boardHover, setBoardHover] = useState<PointDto | null>(null);
@@ -109,6 +113,7 @@ export function App() {
     forgetMates: mate.forgetGame,
   });
   const variations = useVariations({ client, board, engine, notebook });
+  const book = useBookTab(game, tab === "playbook");
   const database = useDatabaseTab(client, game, tab === "database");
   const boardExport = useBoardExport(client, boardRef, options);
 
@@ -171,6 +176,14 @@ export function App() {
     changeTab("mate");
   };
 
+  /** The same, with a VCT: where the playbook leaves the winner one. */
+  const solveVct = () => {
+    mate.setForm((f) =>
+      f.mode === "vcf" ? { ...f, mode: DEFAULT_MATE_FORM.mode } : f,
+    );
+    solvePosition();
+  };
+
   /** Shows a mate kept for a position of the game in the Mate tab. */
   const showMate = async (line: MateLine) => {
     await variations.showMoves(line.baseMoves);
@@ -180,7 +193,7 @@ export function App() {
 
   // --- The games found in the database ---
 
-  /** Plays a next move of the Database tab, whose row goes with it. */
+  /** Plays a move of the Playbook or the Database tab, whose row goes with it. */
   const playFoundMove = (p: PointDto) => {
     setRowHover(null);
     void engine.playMove(p);
@@ -300,6 +313,7 @@ export function App() {
                   game={game}
                   engine={engine}
                   mate={mate}
+                  book={book}
                   database={database}
                   notebook={notebook}
                   options={options}
@@ -318,8 +332,13 @@ export function App() {
                   onOpenEngine={openEngine}
                   mate={mate}
                   onOpenMate={solvePosition}
+                  onOpenVct={solveVct}
+                  book={book}
                   database={database}
                   onPlayMove={playFoundMove}
+                  onGoToPly={(ply) =>
+                    void navigateTo(boardLine().line, ply)
+                  }
                   // With no game info of its own, the notebook is likely
                   // there to be replaced.
                   onReplaceGame={(found) => void replaceWithFound(found)}
@@ -352,13 +371,13 @@ export function App() {
                     back, stand in for the bar, leaving the tab its height. */}
                 <TabsList
                   variant="line"
-                  className="w-full justify-start border-b p-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
+                  className="w-full border-b p-0 max-[840px]:gap-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
                 >
                   {TABS.map(({ id, label, icon: Icon }) => (
                     <TabsTrigger
                       key={id}
                       value={id}
-                      className="flex-none px-3 max-lg:px-1.5 max-[840px]:[&>svg]:hidden"
+                      className="min-w-0 px-0 max-[1100px]:[&>svg]:hidden max-[840px]:text-xs"
                       onClick={releaseClickFocus}
                     >
                       <Icon />
@@ -394,6 +413,17 @@ export function App() {
                     onSaveFile={() => void files.save()}
                     showInfo={notebook.showInfo}
                     onToggleInfo={notebook.setShowInfo}
+                  />
+                </TabsContent>
+
+                <TabsContent
+                  value="playbook"
+                  className="min-h-0 overflow-y-auto"
+                >
+                  <BookTab
+                    book={book}
+                    onPlayMove={playFoundMove}
+                    onHoverMove={setRowHover}
                   />
                 </TabsContent>
 
