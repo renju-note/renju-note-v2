@@ -1,10 +1,10 @@
 {
   "repository": "renju-note/playbook",
-  "commit": "015b69f44890377502bd96502e7a210cb5bdc2ee",
+  "commit": "3b5efad9f1b68010841bd65975ed046abba8238d",
   "files": {
-    "D4-kagetsu.json": "f4d88077d0a0530fcc4264146ef614cb3ee247ee2017c70831438de8068a50e6",
-    "I7-hogetsu.json": "87e172ab79fd46d00a4b365eb8e823e626cceb5d7fe4e8c00c7cebca02809540",
-    "D13-yusei.json": "dc5edf50b25979552982d3100cd33c3607db3edbca518375edf53a4872d21c88",
-    "I13-suisei.json": "fe0e841847be0fe47fcd85a1c4fdb7b5ded38158ca847a86b72465ee62b39df8"
+    "D4-kagetsu.json": "9805242fc16219e2073ea2b16a1fe795cda91bd3b52623c88bd819328c9ecb81",
+    "I7-hogetsu.json": "f8ecd8cf882358f2ed4033ad9f828adcd88c3c23eebc51223b93d17807fd4875",
+    "D13-yusei.json": "225e7425821de83f0ff9c09910ab706409c3a6e3568d9356c30e529a4ce18022",
+    "I13-suisei.json": "296261fe7787e419e2abcf8b92100a32e6fc3c35323f9c26dc6f340c0263cbfb"
   }
 }
