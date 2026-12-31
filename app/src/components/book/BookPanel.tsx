@@ -44,7 +44,7 @@ interface Row {
 const VERDICTS: Record<OtherMove["verdict"], string> = {
   mate: "Also wins",
   good: "Looks winning",
-  slip: "No win seen",
+  none: "No win seen",
 };
 
 /** The Playbook tab: the opening on the board, its winner, and the winner's

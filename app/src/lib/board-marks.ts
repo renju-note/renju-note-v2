@@ -280,7 +280,7 @@ export function bookMarks(
       return [
         mark(book.move.point, "", 1),
         ...(book.choice?.others ?? []).map(({ point, verdict }) =>
-          mark(point, verdict === "slip" ? "?" : "", verdict === "slip" ? 0 : 0.5),
+          mark(point, verdict === "none" ? "?" : "", verdict === "none" ? 0 : 0.5),
         ),
       ];
     case "replies": {

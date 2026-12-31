@@ -73,6 +73,7 @@ jobs:
       - run: cargo clippy -p quintet-ai-wasm --target wasm32-unknown-unknown -- -D warnings
       - run: scripts/build-wasm.sh
       - run: node scripts/fetch-engine.mjs --wasm-only
+      - run: node scripts/fetch-playbooks.mjs
       - run: pnpm --dir app install --frozen-lockfile
       - run: pnpm --dir app test
       - run: pnpm --dir app build

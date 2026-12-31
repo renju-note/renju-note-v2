@@ -11,10 +11,10 @@ let loading: Promise<Playbook> | null = null;
  * again after a failure. */
 function loadBook(): Promise<Playbook> {
   loading ??= Promise.all([
-    import("@/book/D4-kagetsu.book?raw"),
-    import("@/book/I7-hogetsu.book?raw"),
-    import("@/book/D13-yusei.book?raw"),
-    import("@/book/I13-suisei.book?raw"),
+    import("@/playbooks/D4-kagetsu.json"),
+    import("@/playbooks/I7-hogetsu.json"),
+    import("@/playbooks/D13-yusei.json"),
+    import("@/playbooks/I13-suisei.json"),
   ])
     .then((files) => new Playbook(files.map((f) => f.default)))
     .catch((err) => {

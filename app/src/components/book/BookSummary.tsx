@@ -43,7 +43,7 @@ export function BookSummary({
             <Difficulty value={move.difficulty} />
             {choice !== null && (
               <span title="How often a player who takes what looks good to Rapfi at a first look misses the win at this move">
-                miss {choice.slip}%
+                miss {choice.miss}%
               </span>
             )}
             <span title={POSITIONS_TITLE}>

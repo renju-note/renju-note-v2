@@ -11,7 +11,7 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 - **Browser**: two WebAssembly modules in Web Workers, the GUI's own (`crates/wasm`) and the engine's. The engine comes in two builds: one with threads, whose workers share a memory, used where the page is [cross-origin isolated](https://developer.mozilla.org/docs/Web/API/Window/crossOriginIsolated), and one for a single thread, used elsewhere.
 - **`crates/protocol`**: piskvork's pieces and its `QAI` extension, the JSON lines (`MESSAGE QAI <json>`) through which an engine reports its analysis. A manager that never sends `QAI HELLO` sees a plain piskvork engine.
 - **`crates/app-core`**: the game, records and quintet calls the frontend uses.
-- **Playbook** (`app/src/book/*.book`): a text file for each opening, read by `app/src/lib/book.ts`, which describes the format. Every position with the winner to move has its winning move; every reply that is not in the file loses to a mate by fours or threats. Rapfi chose the moves, and quintet proved the wins. The files are generated: do not edit them by hand.
+- **Playbooks**: the winning lines come from [`renju-note/playbook`](https://github.com/renju-note/playbook), a JSON file for each opening whose format and proofs are described and checked there. [`playbook.lock.json`](playbook.lock.json) pins them; `app/src/lib/book.ts` reads them.
 - **Notebook file** (`crates/app-core/src/notebook.rs`): the JSON format for a game with its metadata, its variations and, by position, comments, engine results and mates. Its [JSON Schema](app/public/schemas/notebook-v1.schema.json) is generated from the Rust types; after changing them, update it with `UPDATE_SCHEMA=1 cargo test -p quintet-ai-app-core schema`.
 
 ## Installing
@@ -50,11 +50,12 @@ Browser:
 
 ```sh
 node scripts/fetch-engine.mjs --wasm-only
+node scripts/fetch-playbooks.mjs
 pnpm --dir app dev             # http://localhost:1420
 pnpm --dir app build           # static site in app/dist
 ```
 
-`scripts/fetch-engine.mjs` downloads the locked engine, checks its sha256 and puts it in `app/src-tauri/binaries/` and `app/src/engine-pkg/`. Set `QUINTET_AI_ENGINE=FILE` (an executable) or `QUINTET_AI_ENGINE_WASM=DIR` to use another engine; the desktop app also reads `QUINTET_AI_ENGINE` at startup.
+`scripts/fetch-engine.mjs` downloads the locked engine, checks its sha256 and puts it in `app/src-tauri/binaries/` and `app/src/engine-pkg/`. Set `QUINTET_AI_ENGINE=FILE` (an executable) or `QUINTET_AI_ENGINE_WASM=DIR` to use another engine; the desktop app also reads `QUINTET_AI_ENGINE` at startup. `scripts/fetch-playbooks.mjs` does the same for the playbooks, in `app/src/playbooks/`; `PLAYBOOKS=DIR` takes them from a clone, and `--update` moves the lock to the newest.
 
 ## Checks
 

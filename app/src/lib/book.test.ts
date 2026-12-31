@@ -1,15 +1,45 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, test } from "vitest";
 import type { PointDto } from "@/engine/types";
-import { type BookPosition, Playbook } from "./book";
+import { type BookPosition, Playbook, type PlaybookFile } from "./book";
 import { pointToNotation } from "./points";
 
 const FILES = ["D4-kagetsu", "I7-hogetsu", "D13-yusei", "I13-suisei"];
 const book = new Playbook(
-  FILES.map((name) =>
-    readFileSync(new URL(`../book/${name}.book`, import.meta.url), "utf8"),
-  ),
+  FILES.map((name) => {
+    const url = new URL(`../playbooks/${name}.json`, import.meta.url);
+    return JSON.parse(readFileSync(url, "utf8"));
+  }),
 );
+
+/** Kagetsu with some positions: `blacks/whites move longest size`, and an
+ * estimate that the last ones may have. */
+function kagetsu(
+  lines: string[],
+  estimates: PlaybookFile["positions"][number]["estimate"][] = [],
+): PlaybookFile {
+  return {
+    version: 1,
+    opening: {
+      id: "D4",
+      name: { ja: "花月", en: "Kagetsu" },
+      moves: ["H8", "H9", "I9"],
+    },
+    winner: "black",
+    positions: lines.map((line, i) => {
+      const [stones, move, longest, size] = line.split(" ");
+      const [black, white] = stones.split("/").map((side) => side.split(","));
+      return {
+        black,
+        white,
+        move,
+        longest: Number(longest),
+        size: Number(size),
+        estimate: estimates[i],
+      };
+    }),
+  };
+}
 
 function points(s: string): PointDto[] {
   return s.split(" ").map((m) => ({
@@ -85,8 +115,7 @@ describe("the book that comes with the app", () => {
 describe("a small book", () => {
   // Black answers the fourth move G7 with J10, and then G8 with G9.
   const small = new Playbook([
-    "opening\tD4\t花月\tKagetsu\tblack\tH8,H9,I9\n" +
-      "H8,I9/G7,H9\tJ10\t9\t2\nH8,I9,J10/G7,G8,H9\tG9\t5\t1\n",
+    kagetsu(["H8,I9/G7,H9 J10 9 2", "H8,I9,J10/G7,G8,H9 G9 5 1"]),
   ]);
   const point = (s: string) => points(s)[0];
 
@@ -104,9 +133,11 @@ describe("a small book", () => {
 
   it("counts a far reply without listing it", () => {
     const far = new Playbook([
-      "opening\tD4\t花月\tKagetsu\tblack\tH8,H9,I9\n" +
-        "H8,I9/H9,M9\tJ10\t9\t10\nH8,I9/H9,M8\tJ10\t9\t11\n" +
-        "H8,I9/H9,L8\tJ10\t9\t1\n",
+      kagetsu([
+        "H8,I9/H9,M9 J10 9 10",
+        "H8,I9/H9,M8 J10 9 11",
+        "H8,I9/H9,L8 J10 9 1",
+      ]),
     ]);
     expect(far.position(points("H8 H9 I9"))).toMatchObject({
       moves: [{ point: point("M8") }, { point: point("L8") }],
@@ -124,10 +155,18 @@ describe("a small book", () => {
   });
 
   it("ranks the replies by their difficulty, and tells the other moves", () => {
+    const others = [
+      { move: "H10", verdict: "good" },
+      { move: "I8", verdict: "none" },
+    ];
     const measured = new Playbook([
-      "opening\tD4\t花月\tKagetsu\tblack\tH8,H9,I9\n" +
-        "H8,I9/G7,H9\tJ10\t9\t2\t0.5\t30\tH10=,I8-\n" +
-        "H8,I9/G8,H9\tJ10\t9\t1\t1.5\t0\t\n",
+      kagetsu(
+        ["H8,I9/G7,H9 J10 9 2", "H8,I9/G8,H9 J10 9 1"],
+        [
+          { difficulty: 0.5, miss: 30, others },
+          { difficulty: 1.5, miss: 0, others: [] },
+        ],
+      ),
     ]);
     expect(notations(measured.position(points("H8 H9 I9")))).toEqual([
       "G8",
@@ -137,10 +176,10 @@ describe("a small book", () => {
     expect(measured.position(points("H8 H9 G9 I7"))).toMatchObject({
       move: { difficulty: 0.5 },
       choice: {
-        slip: 30,
+        miss: 30,
         others: [
           { point: point("H10"), verdict: "good" },
-          { point: point("G8"), verdict: "slip" },
+          { point: point("G8"), verdict: "none" },
         ],
       },
     });
@@ -155,11 +194,9 @@ describe("a small book", () => {
   });
 });
 
-test("tells the line of a mistake in the file", () => {
-  const opening = "opening\tD4\t花月\tKagetsu\tblack\tH8,H9,I9\n";
-  expect(() => new Playbook([`${opening}H8/P1\tH9\t3\t1`])).toThrow(
-    'line 2 of the playbook: "P1" is not a point',
+test("refuses a file of another version", () => {
+  const file = kagetsu(["H8,I9/G7,H9 J10 9 1"]);
+  expect(() => new Playbook([{ ...file, version: 2 }])).toThrow(
+    "D4: not a playbook that this app reads",
   );
-  expect(() => new Playbook([`${opening}H8\tH9\t3\t1`])).toThrow("not a position");
-  expect(() => new Playbook(["H8/H9\tH10\t3\t1"])).toThrow("no opening before it");
 });

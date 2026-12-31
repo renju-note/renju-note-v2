@@ -1,35 +1,37 @@
 /**
  * The playbook: openings that one side wins, with the winner's move at each
- * position and the replies to it that need a move of their own. Its files
- * (`src/book/*.book`) start with the opening,
- *
- *     opening<TAB>id<TAB>name<TAB>romanised name<TAB>winner<TAB>its moves
- *
- * and have a line for each position with the winner to move: Black's and
- * White's stones, the winning move, how many stones the longest line adds from
- * there to its five or the four that cannot be stopped, and how many lines of
- * the file the win needs, this one included.
- *
- *     G7,H8/G9,H7<TAB>F6<TAB>35<TAB>97
- *
- * A line may go on with how hard the win is, from the values that Rapfi gives
- * the moves at a first look and after a longer one: the difficulty from there
- * to the win (how many even choices in a row the winner has to get right,
- * against the hardest replies), how often in percent a first look lets the win
- * slip at this move, and the other moves, the most tempting first: `+` for a
- * mate by Rapfi, `=` for a value that looks winning, `-` for a win let slip.
- *
- *     ...<TAB>4.2<TAB>35<TAB>I9=,G8-
+ * position and the replies to it that need a move of their own. Its files come
+ * from `renju-note/playbook` (`scripts/fetch-playbooks.mjs`), whose JSON Schema
+ * describes them.
  *
  * After a winner's move, the replies that need an answer are those that lead
- * to another line of the file. Every other reply loses to a mate by fours or
- * threats, which the files leave out.
+ * to another position of the file. Every other reply loses to a mate by fours
+ * or threats, which the files leave out.
  *
  * A position is looked up whatever the order of its moves and however the
  * board is turned or mirrored.
  */
 import type { PlayerDto, PointDto } from "@/engine/types";
 import { pointToNotation } from "@/lib/points";
+
+/** A file, as `playbook-v1.schema.json` has it: what of it is used here. */
+export interface PlaybookFile {
+  version: number;
+  opening: { id: string; name: { ja: string; en: string }; moves: string[] };
+  winner: string;
+  positions: {
+    black: string[];
+    white: string[];
+    move: string;
+    longest: number;
+    size: number;
+    estimate?: {
+      difficulty: number;
+      miss: number;
+      others: { move: string; verdict: string }[];
+    };
+  }[];
+}
 
 const LAST = 14;
 
@@ -69,13 +71,13 @@ export interface BookMove {
 export interface OtherMove {
   point: PointDto;
   /** It has a mate, looks winning, or has no win that Rapfi sees. */
-  verdict: "mate" | "good" | "slip";
+  verdict: "mate" | "good" | "none";
 }
 
 /** How hard it is to find a winning move. */
 export interface Choice {
-  /** How often a first look lets the win slip, in percent. */
-  slip: number;
+  /** How often a first look misses the win, in percent. */
+  miss: number;
   /** The most tempting first. */
   others: OtherMove[];
 }
@@ -127,18 +129,6 @@ interface Win {
   choice: Choice | null;
 }
 
-const VERDICTS: Record<string, OtherMove["verdict"]> = {
-  "+": "mate",
-  "=": "good",
-  "-": "slip",
-};
-
-function parseOther(s: string): OtherMove {
-  const verdict = VERDICTS[s.slice(-1)];
-  if (!verdict) throw new Error(`"${s}" is not a move with a verdict`);
-  return { point: parsePoint(s.slice(0, -1)), verdict };
-}
-
 function parsePoint(s: string): PointDto {
   const x = s.charCodeAt(0) - 65;
   const y = Number(s.slice(1)) - 1;
@@ -146,10 +136,6 @@ function parsePoint(s: string): PointDto {
     throw new Error(`"${s}" is not a point`);
   }
   return { x, y };
-}
-
-function parsePoints(s: string): PointDto[] {
-  return s === "" ? [] : s.split(",").map(parsePoint);
 }
 
 function sidesOf(moves: PointDto[]): Sides {
@@ -198,73 +184,55 @@ export class Playbook {
    * book's move, or the opening itself. */
   private lost = new Map<string, Opening>();
 
-  constructor(files: string[]) {
-    for (const file of files) {
-      let opening: Opening | null = null;
-      file.split("\n").forEach((line, i) => {
-        if (line === "" || line.startsWith("#")) return;
-        try {
-          const cells = line.split("\t");
-          if (cells[0] === "opening") opening = this.readOpening(cells);
-          else if (opening !== null) this.readWin(opening, cells);
-          else throw new Error("no opening before it");
-        } catch (err) {
-          const why = err instanceof Error ? err.message : String(err);
-          throw new Error(`line ${i + 1} of the playbook: ${why}`);
-        }
-      });
+  constructor(files: PlaybookFile[]) {
+    for (const { version, opening, winner, positions } of files) {
+      if (version !== 1 || (winner !== "black" && winner !== "white")) {
+        throw new Error(`${opening?.id}: not a playbook that this app reads`);
+      }
+      const { id, name, moves } = opening;
+      const known = { id, japanese: name.ja, name: name.en, winner } as const;
+      this.addOpening(known, moves.map(parsePoint));
+      for (const position of positions) this.addWin(known, position);
     }
   }
 
-  private readOpening(cells: string[]): Opening {
-    const [, id, japanese, name, winner, line] = cells;
-    if (cells.length !== 6 || (winner !== "black" && winner !== "white")) {
-      throw new Error("not an opening");
-    }
-    const opening: Opening = { id, japanese, name, winner };
-    const moves = parsePoints(line);
+  private addOpening(opening: Opening, moves: PointDto[]) {
     for (let n = 1; n < moves.length; n++) {
       this.starts.set(positionKey(sidesOf(moves.slice(0, n))), null);
     }
     const key = positionKey(sidesOf(moves));
     this.starts.set(key, opening);
     const turn = moves.length % 2 === 0 ? "black" : "white";
-    if (turn !== winner) this.lost.set(key, opening);
+    if (turn !== opening.winner) this.lost.set(key, opening);
     this.openings.push(opening);
-    return opening;
   }
 
-  private readWin(opening: Opening, cells: string[]) {
-    const [stones, move, plies, size, hard, slip, others] = cells;
-    const [black, white] = stones.split("/").map(parsePoints);
-    const longest = Number(plies);
-    const positions = Number(size);
-    const measured = cells.length === 7;
-    const difficulty = measured ? Number(hard) : null;
-    if (
-      !(measured || cells.length === 4) ||
-      !white ||
-      !(longest > 0 && positions > 0) ||
-      Number.isNaN(difficulty ?? 0)
-    ) {
-      throw new Error("not a position");
-    }
-    const choice = measured
-      ? {
-          slip: Number(slip),
-          others: others === "" ? [] : others.split(",").map(parseOther),
-        }
-      : null;
-    const sides: Sides = [black, white];
-    const best = parsePoint(move);
+  private addWin(
+    opening: Opening,
+    position: PlaybookFile["positions"][number],
+  ) {
+    const { longest, size, estimate } = position;
+    const sides: Sides = [
+      position.black.map(parsePoint),
+      position.white.map(parsePoint),
+    ];
+    const best = parsePoint(position.move);
     this.wins.set(positionKey(sides), {
       opening,
       sides,
       best,
       longest,
-      positions,
-      difficulty,
-      choice,
+      positions: size,
+      difficulty: estimate?.difficulty ?? null,
+      choice: estimate
+        ? {
+            miss: estimate.miss,
+            others: estimate.others.map(({ move, verdict }) => ({
+              point: parsePoint(move),
+              verdict: verdict as OtherMove["verdict"],
+            })),
+          }
+        : null,
     });
     this.lost.set(positionKey(withStone(sides, best)), opening);
   }
