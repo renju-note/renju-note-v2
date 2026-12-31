@@ -101,8 +101,6 @@ describe("the book that comes with the app", () => {
     expect(notations(yusei)).not.toContain("M12");
     // It has its answer all the same.
     expect(book.position(points("H8 H9 J6 G8 M12"))?.kind).toBe("win");
-    // Far, but not easy.
-    expect(notations(book.position(points("H8 I9 I7")))).toContain("C15");
   });
 
   it("has nothing off the openings", () => {
@@ -143,6 +141,31 @@ describe("a small book", () => {
       moves: [{ point: point("M8") }, { point: point("L8") }],
       far: 1,
     });
+  });
+
+  it("leaves out the replies that only delay the loss", () => {
+    const line = "H8 H9 I9 G7 J10";
+    const file = kagetsu([
+      "H8,I9/G7,H9 J10 9 2",
+      "H8,I9,J10/G7,G8,H9 G9 5 1",
+      "H8,I9,J10/G7,F7,H9 E7 9 1",
+    ]);
+    file.positions[0].delays = ["F7"];
+    const delayed = new Playbook([file]);
+    expect(delayed.position(points(line))).toMatchObject({
+      moves: [{ point: point("G8") }],
+      delays: 1,
+      longest: 6,
+    });
+    // Played all the same, it has its answer.
+    expect(delayed.position(points(`${line} F7`))).toMatchObject({
+      kind: "win",
+      move: { point: point("E7") },
+    });
+    // With no other reply, the line is at its end.
+    file.positions[0].delays = ["F7", "G8"];
+    const ended = new Playbook([file]).position(points(line));
+    expect(ended).toMatchObject({ moves: [], delays: 2, hardest: null });
   });
 
   it("gives the winner's move, or says that there is a mate", () => {

@@ -6,7 +6,9 @@
  *
  * After a winner's move, the replies that need an answer are those that lead
  * to another position of the file. Every other reply loses to a mate by fours
- * or threats, which the files leave out.
+ * or threats, which the files leave out. Some of those that need an answer only
+ * delay the loss: fours after whose block the win goes on as it was. They have
+ * their answer, but are not among the replies to learn.
  *
  * A position is looked up whatever the order of its moves and however the
  * board is turned or mirrored.
@@ -23,6 +25,8 @@ export interface PlaybookFile {
     black: string[];
     white: string[];
     move: string;
+    /** Replies to `move` that only delay the loss. */
+    delays?: string[];
     longest: number;
     size: number;
     estimate?: {
@@ -107,8 +111,10 @@ export type BookPosition =
       opening: Opening;
       moves: BookMove[];
       far: number;
-      /** The hardest of all the replies; `null` when each loses to a mate, at
-       * the end of a line. */
+      /** How many more only delay the loss. */
+      delays: number;
+      /** The hardest of all the replies; `null` when each loses to a mate or
+       * only delays one, at the end of a line. */
       hardest: PointDto | null;
       /** Of all the replies: the longest line, and the hardest. */
       longest: number;
@@ -130,6 +136,12 @@ interface Win {
   difficulty: number | null;
   /** In the orientation of `sides`. */
   choice: Choice | null;
+}
+
+interface Lost {
+  opening: Opening;
+  /** The positions that the replies lead to that only delay the loss. */
+  delays: Set<string>;
 }
 
 function parsePoint(s: string): PointDto {
@@ -185,7 +197,7 @@ export class Playbook {
   private wins = new Map<string, Win>();
   /** The positions with the loser to move: the winner has just played the
    * book's move, or the opening itself. */
-  private lost = new Map<string, Opening>();
+  private lost = new Map<string, Lost>();
 
   constructor(files: PlaybookFile[]) {
     for (const { version, opening, winner, positions } of files) {
@@ -206,7 +218,7 @@ export class Playbook {
     const key = positionKey(sidesOf(moves));
     this.starts.set(key, opening);
     const turn = moves.length % 2 === 0 ? "black" : "white";
-    if (turn !== opening.winner) this.lost.set(key, opening);
+    if (turn !== opening.winner) this.lost.set(key, { opening, delays: new Set() });
     this.openings.push(opening);
   }
 
@@ -237,7 +249,11 @@ export class Playbook {
           }
         : null,
     });
-    this.lost.set(positionKey(withStone(sides, best)), opening);
+    const after = withStone(sides, best);
+    const delays = (position.delays ?? []).map((move) =>
+      positionKey(withStone(after, parsePoint(move))),
+    );
+    this.lost.set(positionKey(after), { opening, delays: new Set(delays) });
   }
 
   /** How many of `moves` lead to the last position that is in the book, one
@@ -278,7 +294,9 @@ export class Playbook {
     }
     const lost = this.lost.get(key);
     if (lost) {
-      const replies = nextIn(sides, this.wins).map(({ point, value }) => ({
+      const answered = nextIn(sides, this.wins);
+      const counted = answered.filter(({ key }) => !lost.delays.has(key));
+      const replies = counted.map(({ point, value }) => ({
         point,
         longest: value.longest + 1,
         positions: value.positions,
@@ -293,9 +311,10 @@ export class Playbook {
       const far = replies.length - moves.length;
       return {
         kind: "replies",
-        opening: begun ?? lost,
+        opening: begun ?? lost.opening,
         moves,
         far,
+        delays: answered.length - counted.length,
         hardest: replies[0]?.point ?? null,
         longest: Math.max(0, ...replies.map((reply) => reply.longest)),
         difficulty: replies[0]?.difficulty ?? null,
@@ -303,7 +322,7 @@ export class Playbook {
     }
     const before = this.lost.get(positionKey(sidesOf(moves.slice(0, -1))));
     if (moves.length > 0 && before) {
-      return { kind: "mate", opening: begun ?? before };
+      return { kind: "mate", opening: begun ?? before.opening };
     }
     if (moves.length > 0 && !this.starts.has(key)) return null;
     const starts = nextIn(sides, this.starts).map(({ point, value }) => ({
@@ -339,13 +358,13 @@ function pointOn(sides: Sides, win: Win, move: PointDto): PointDto {
  * makes the same. */
 function nextIn<T>(sides: Sides, known: Map<string, T>) {
   const seen = new Set<string>();
-  const found: { point: PointDto; value: T }[] = [];
+  const found: { key: string; point: PointDto; value: T }[] = [];
   for (const point of freePoints(sides)) {
     const key = positionKey(withStone(sides, point));
     const value = known.get(key);
     if (value === undefined || seen.has(key)) continue;
     seen.add(key);
-    found.push({ point, value });
+    found.push({ key, point, value });
   }
   return found;
 }

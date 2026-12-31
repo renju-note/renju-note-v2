@@ -54,14 +54,18 @@ export function BookSummary({
       );
     }
     case "replies": {
-      const { moves, far, opening } = position;
+      const { moves, far, delays, opening } = position;
       const all = moves.length + far;
       if (all === 0) return <MateLine opening={opening} />;
       const shown = Math.min(moves.length, REPLIES_SHOWN);
       const left = [
         `${moves.length - shown} easier ones and ${far} far from the stones are not listed: play one to see its answer.`,
-        "Any reply that is not counted loses to a mate by fours or threats.",
-      ].join("\n");
+        delays > 0 &&
+          `Not counted: ${countOf(delays, "four")} that only delay${delays === 1 ? "s" : ""} the loss. Play one to see the block.`,
+        "Any other reply loses to a mate by fours or threats.",
+      ]
+        .filter(Boolean)
+        .join("\n");
       return (
         <Line>
           <Winner
@@ -94,7 +98,7 @@ export function BookSummary({
 
 function MateLine({ opening }: { opening: Opening }) {
   return (
-    <Line title="A mate by fours or threats, whatever the reply: the Mate tab finds it">
+    <Line title="A mate by fours or threats, whatever the reply: the Mate tab finds it. A four may have to be blocked first.">
       <Winner opening={opening} verdict="mate" />
     </Line>
   );

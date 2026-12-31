@@ -1,8 +1,10 @@
+import { Goal } from "lucide-react";
 import {
   BookSummary,
   DIFFICULTY_TITLE,
   POSITIONS_TITLE,
 } from "@/components/book/BookSummary";
+import { TooltipButton } from "@/components/common/TooltipButton";
 import {
   Table,
   TableBody,
@@ -30,6 +32,8 @@ interface BookPanelProps {
   onPlay: (p: PointDto) => void;
   /** The hovered move, to mark on the board. */
   onHover: (p: PointDto | null) => void;
+  /** Goes to the Mate tab and looks for a VCT on the board's position. */
+  onMate: () => void;
 }
 
 interface Row {
@@ -54,6 +58,7 @@ export function BookPanel({
   position,
   onPlay,
   onHover,
+  onMate,
 }: BookPanelProps) {
   const rows = rowsOf(position);
   return (
@@ -61,6 +66,17 @@ export function BookPanel({
       <BookSummary openings={openings} position={position} />
       {rows.length > 0 && (
         <MovesTable rows={rows} onPlay={onPlay} onHover={onHover} />
+      )}
+      {position?.kind === "mate" && (
+        <TooltipButton
+          tooltip="Look for the mate in the Mate tab"
+          variant="outline"
+          className="w-28"
+          onClick={onMate}
+        >
+          <Goal />
+          Mate
+        </TooltipButton>
       )}
     </div>
   );

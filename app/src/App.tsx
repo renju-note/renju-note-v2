@@ -22,6 +22,7 @@ import { usePlayers } from "@/app/usePlayers";
 import { useStartup } from "@/app/useStartup";
 import { useVariations } from "@/app/useVariations";
 import { useMate } from "@/components/analysis/useMate";
+import { DEFAULT_MATE_FORM } from "@/components/analysis/mate-form";
 import { canStart } from "@/components/board/EngineControls";
 import {
   DEFAULT_DISPLAY_OPTIONS,
@@ -173,6 +174,14 @@ export function App() {
   const solvePosition = () => {
     mate.solveOnEntry();
     changeTab("mate");
+  };
+
+  /** The same, with a VCT: where the playbook leaves the winner one. */
+  const solveVct = () => {
+    mate.setForm((f) =>
+      f.mode === "vcf" ? { ...f, mode: DEFAULT_MATE_FORM.mode } : f,
+    );
+    solvePosition();
   };
 
   /** Shows a mate kept for a position of the game in the Mate tab. */
@@ -414,6 +423,7 @@ export function App() {
                     book={book}
                     onPlayMove={playFoundMove}
                     onHoverMove={setRowHover}
+                    onMate={solveVct}
                   />
                 </TabsContent>
 

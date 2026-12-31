@@ -44,7 +44,7 @@ export function BookControls({
       const { hardest } = position;
       if (hardest === null) {
         return (
-          <Note title="Every reply from here loses to a mate by fours or threats: the Mate tab finds it">
+          <Note title="Every reply from here loses to a mate by fours or threats, some after a four to block: the Mate tab finds it">
             End of the line
           </Note>
         );
