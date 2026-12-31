@@ -326,6 +326,9 @@ export function App() {
                   book={book}
                   database={database}
                   onPlayMove={playFoundMove}
+                  onGoToPly={(ply) =>
+                    void navigateTo(boardLine().line, ply)
+                  }
                   // With no game info of its own, the notebook is likely
                   // there to be replaced.
                   onReplaceGame={(found) => void replaceWithFound(found)}

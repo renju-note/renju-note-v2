@@ -107,6 +107,9 @@ export type BookPosition =
       opening: Opening;
       moves: BookMove[];
       far: number;
+      /** The hardest of all the replies; `null` when each loses to a mate, at
+       * the end of a line. */
+      hardest: PointDto | null;
       /** Of all the replies: the longest line, and the hardest. */
       longest: number;
       difficulty: number | null;
@@ -237,6 +240,18 @@ export class Playbook {
     this.lost.set(positionKey(withStone(sides, best)), opening);
   }
 
+  /** How many of `moves` lead to the last position that is in the book, one
+   * after a reply that loses to a mate not counted. */
+  lastPly(moves: PointDto[]): number {
+    for (let ply = moves.length; ply > 0; ply--) {
+      const key = positionKey(sidesOf(moves.slice(0, ply)));
+      if ([this.starts, this.wins, this.lost].some((m) => m.has(key))) {
+        return ply;
+      }
+    }
+    return 0;
+  }
+
   /** What the book has of the position after `moves`; `null` for nothing. */
   position(moves: PointDto[]): BookPosition | null {
     const sides = sidesOf(moves);
@@ -281,6 +296,7 @@ export class Playbook {
         opening: begun ?? lost,
         moves,
         far,
+        hardest: replies[0]?.point ?? null,
         longest: Math.max(0, ...replies.map((reply) => reply.longest)),
         difficulty: replies[0]?.difficulty ?? null,
       };

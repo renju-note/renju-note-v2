@@ -50,6 +50,7 @@ export function BoardToolbar({
   book,
   database,
   onPlayMove,
+  onGoToPly,
   onReplaceGame,
   onAddGame,
   onNavigate,
@@ -76,6 +77,8 @@ export function BoardToolbar({
   book: BookTabState;
   database: DatabaseTabState;
   onPlayMove: (p: PointDto) => void;
+  /** Goes to the position after that many of the board's moves. */
+  onGoToPly: (ply: number) => void;
   /** Puts a game found in place of the notebook's. */
   onReplaceGame: (game: DatabaseGameDto) => void;
   /** Adds a game found to the notebook as a variation. */
@@ -128,9 +131,10 @@ export function BoardToolbar({
     playbook: {
       main: (
         <BookControls
-          engineSides={engineSides}
-          onMate={onOpenMate}
-          onEngine={onOpenEngine}
+          position={book.position}
+          lastPly={book.lastPly}
+          onPlay={onPlayMove}
+          onBack={onGoToPly}
         />
       ),
       side: (

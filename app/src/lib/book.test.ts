@@ -185,6 +185,29 @@ describe("a small book", () => {
     });
   });
 
+  it("tells the hardest reply, and the end of a line", () => {
+    expect(small.position(points("H8 H9 I9"))).toMatchObject({
+      hardest: point("G7"),
+    });
+    const end = small.position(points("H8 H9 I9 G7 J10 G8 G9"));
+    expect(end).toMatchObject({ kind: "replies", hardest: null });
+  });
+
+  it("finds the last position in the book", () => {
+    const ply = (s: string) => small.lastPly(points(s));
+    expect(small.lastPly([])).toBe(0);
+    expect(ply("G8")).toBe(0);
+    expect(ply("H8 A1")).toBe(1);
+    expect(ply("H8 H9 I9 G7 J10")).toBe(5);
+    // A reply that loses to a mate, and what follows it.
+    expect(ply("H8 H9 I9 A1")).toBe(3);
+    expect(ply("H8 H9 I9 A1 A2")).toBe(3);
+    // Another move than the winner's.
+    expect(ply("H8 H9 I9 G7 A1 A2")).toBe(4);
+    // Off the book and back in it, by another order.
+    expect(ply("I9 G7 H8 H9 A1")).toBe(4);
+  });
+
   it("finds a position in any move order and orientation", () => {
     expect(small.position(points("I9 G7 H8 H9"))?.kind).toBe("win");
     // Mirrored left to right.

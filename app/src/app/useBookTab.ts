@@ -48,6 +48,10 @@ export function useBookTab(
     // `game.moves` changes with `key`.
     [book, active, key],
   );
+  const lastPly = useMemo(
+    () => (book === null || !active ? null : book.lastPly(game.moves)),
+    [book, active, key],
+  );
   const marks = useMemo<BoardMark[]>(
     () => (showMarks ? bookMarks(position, game.turn) : []),
     [showMarks, position, game.turn],
@@ -58,6 +62,9 @@ export function useBookTab(
     openings: book?.openings ?? null,
     /** What it has of the board's position. */
     position,
+    /** How many of the board's moves lead to the last position that the book
+     * has; `null` until it is read. */
+    lastPly,
     /** Why the book could not be read. */
     error,
     showMarks,
