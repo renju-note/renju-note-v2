@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19](https://github.com/renju-note/renju-note-v2/compare/v0.1.18...v0.1.19) - 2027-01-01
+
+### Added
+
+- tell the playbook's unproven moves apart on the board ([#104](https://github.com/renju-note/renju-note-v2/pull/104))
+- add a Playbook tab with the winning lines of four openings ([#101](https://github.com/renju-note/renju-note-v2/pull/101))
+
+### Other
+
+- Use engine 0.3.6 ([#103](https://github.com/renju-note/renju-note-v2/pull/103))
+
 ## [0.1.18](https://github.com/renju-note/renju-note-v2/compare/v0.1.17...v0.1.18) - 2026-12-29
 
 ### Other
