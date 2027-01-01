@@ -3,6 +3,7 @@ import {
   DIFFICULTY_TITLE,
   POSITIONS_TITLE,
 } from "@/components/book/BookSummary";
+import { MarkIcon } from "@/components/board/BoardMarks";
 import {
   Table,
   TableBody,
@@ -18,6 +19,7 @@ import {
   type OtherMove,
   REPLIES_SHOWN,
 } from "@/lib/book";
+import { type BoardMark, winnerMoveMark } from "@/lib/board-marks";
 import { canHover } from "@/lib/pointer";
 import { pointToNotation } from "@/lib/points";
 
@@ -39,6 +41,8 @@ interface Row {
   positions?: number;
   difficulty?: number | null;
   verdict?: string;
+  /** The move's mark on the board, beside its verdict. */
+  mark?: BoardMark;
 }
 
 const VERDICTS: Record<OtherMove["verdict"], string> = {
@@ -77,10 +81,19 @@ function rowsOf(position: BookPosition | null): Row[] {
     case "win":
       return position.choice
         ? [
-            { ...position.move, verdict: "Proven win" },
+            {
+              ...position.move,
+              verdict: "Proven win",
+              mark: winnerMoveMark(
+                position.move.point,
+                position.opening.winner,
+                "proven",
+              ),
+            },
             ...position.choice.others.map(({ point, verdict }) => ({
               point,
               verdict: VERDICTS[verdict],
+              mark: winnerMoveMark(point, position.opening.winner, verdict),
             })),
           ]
         : [position.move];
@@ -125,7 +138,7 @@ function MovesTable({
           </TableRow>
         </TableHeader>
         <TableBody onPointerLeave={() => onHover(null)}>
-          {rows.map(({ point, opening, verdict, ...row }) => (
+          {rows.map(({ point, opening, verdict, mark, ...row }) => (
             <TableRow
               key={pointToNotation(point)}
               className="cursor-pointer"
@@ -145,7 +158,14 @@ function MovesTable({
                   {opening && winnerOf(opening)}
                 </TableCell>
               )}
-              {judged && <TableCell>{verdict}</TableCell>}
+              {judged && (
+                <TableCell>
+                  <span className="flex items-center gap-2">
+                    {mark && <MarkIcon mark={mark} />}
+                    {verdict}
+                  </span>
+                </TableCell>
+              )}
               {measured && (
                 <TableCell className="text-right tabular-nums">
                   {row.difficulty?.toFixed(1)}

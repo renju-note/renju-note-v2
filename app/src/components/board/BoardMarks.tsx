@@ -80,6 +80,9 @@ function Mark({ mark }: { mark: BoardMark }) {
   if (mark.pie) {
     return <PieMark cx={cx} cy={cy} r={r} pie={mark.pie} text={mark.text} />;
   }
+  if (mark.outline) {
+    return <OutlineMark cx={cx} cy={cy} r={r} mark={mark} />;
+  }
   const textColor = isBlack ? "#ffffff" : "#101010";
   // A rate ("1.2", "≤12.3") in the size of "12.3"; a short label
   // (a candidate's number) larger.
@@ -134,6 +137,59 @@ function Mark({ mark }: { mark: BoardMark }) {
         </text>
       )}
     </g>
+  );
+}
+
+const CROSS_COLOR = "#dc2626";
+
+/** A ring in the player's colour, or a red cross; edged, to stand out from
+ * any board. */
+function OutlineMark({
+  cx,
+  cy,
+  r,
+  mark,
+}: {
+  cx: number;
+  cy: number;
+  r: number;
+  mark: BoardMark;
+}) {
+  const cross = mark.outline === "cross";
+  const arm = r * 0.8;
+  const d = cross
+    ? `M ${cx - arm} ${cy - arm} L ${cx + arm} ${cy + arm} M ${cx - arm} ${cy + arm} L ${cx + arm} ${cy - arm}`
+    : `M ${onCircle(cx, cy, r, 0)} A ${r} ${r} 0 1 1 ${onCircle(cx, cy, r, 0.5)} A ${r} ${r} 0 1 1 ${onCircle(cx, cy, r, 0)} Z`;
+  const edge =
+    cross || mark.player === "black"
+      ? "rgba(255, 255, 255, 0.7)"
+      : "rgba(16, 16, 16, 0.6)";
+  const width = CELL * 0.09;
+  return (
+    <g fill="none" strokeLinecap="round">
+      <path d={d} stroke={edge} strokeWidth={width + CELL * 0.05} />
+      <path
+        d={d}
+        stroke={cross ? CROSS_COLOR : strongestMarkColor(mark.player)}
+        strokeWidth={width}
+      />
+    </g>
+  );
+}
+
+/** A mark by itself, as it is on the board: for a legend beside text. */
+export function MarkIcon({ mark }: { mark: BoardMark }) {
+  const x = posX(mark.point.x) - CELL / 2;
+  const y = posY(mark.point.y) - CELL / 2;
+  return (
+    <svg
+      viewBox={`${x} ${y} ${CELL} ${CELL}`}
+      className="size-6 shrink-0"
+      aria-hidden
+    >
+      <MarkHalos marks={[mark]} />
+      <BoardMarks marks={[mark]} />
+    </svg>
   );
 }
 

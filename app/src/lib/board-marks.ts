@@ -10,7 +10,11 @@ import {
   resultWinRate,
 } from "@/lib/evaluation";
 import { abbreviateNodes, compactCount, formatProbability } from "@/lib/format";
-import { type BookPosition, REPLIES_SHOWN } from "@/lib/book";
+import {
+  type BookPosition,
+  type OtherMove,
+  REPLIES_SHOWN,
+} from "@/lib/book";
 import type { MateRun } from "@/lib/mate";
 
 export type BoardOverlay = "none" | "eval" | "pv" | "candidates" | "segments";
@@ -42,6 +46,9 @@ export interface BoardMark {
   /** Drawn as a pie of these results, clockwise from the top: Black's
    * wins, draws, White's wins. */
   pie?: { black: number; draw: number; white: number };
+  /** Drawn in outline in place of a disc: a ring, or a cross for a move to
+   * avoid. */
+  outline?: "ring" | "cross";
 }
 
 export interface OverlayContent {
@@ -257,9 +264,32 @@ export function databaseMarks(
   });
 }
 
-/** The playbook's moves as board marks: the winner's move, or the replies to
- * it that need an answer, each with how many positions the winner then has to
- * know. The more, the stronger the mark. */
+/** The mark of a winner's move in the playbook: the proven one a full disc,
+ * the others smaller and the fainter the less is known of their win: a disc
+ * with a mate, a ring for one that only looks winning, and a cross for one
+ * without a win in sight. */
+export function winnerMoveMark(
+  point: PointDto,
+  player: PlayerDto,
+  verdict: "proven" | OtherMove["verdict"],
+): BoardMark {
+  const mark = { point, player, text: "", sub: "", strength: null, dot: false };
+  switch (verdict) {
+    case "proven":
+      return { ...mark, strength: 1, size: 0.9 };
+    case "mate":
+      return { ...mark, strength: 0.7, size: 0.6 };
+    case "good":
+      return { ...mark, size: 0.4, outline: "ring" };
+    case "none":
+      return { ...mark, size: 0.5, outline: "cross" };
+  }
+}
+
+/** The playbook's moves as board marks: the winner's move and the others that
+ * look good (`winnerMoveMark`), or the replies to it that need an answer, each
+ * with how many positions the winner then has to know. The more, the stronger
+ * the mark. */
 export function bookMarks(
   book: BookPosition | null,
   turn: PlayerDto,
@@ -278,9 +308,9 @@ export function bookMarks(
       return book.moves.map(({ point }) => mark(point, "", 0.5));
     case "win":
       return [
-        mark(book.move.point, "", 1),
+        winnerMoveMark(book.move.point, turn, "proven"),
         ...(book.choice?.others ?? []).map(({ point, verdict }) =>
-          mark(point, verdict === "none" ? "?" : "", verdict === "none" ? 0 : 0.5),
+          winnerMoveMark(point, turn, verdict),
         ),
       ];
     case "replies": {
