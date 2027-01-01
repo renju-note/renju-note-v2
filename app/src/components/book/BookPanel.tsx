@@ -41,7 +41,7 @@ interface Row {
   positions?: number;
   difficulty?: number | null;
   verdict?: string;
-  /** The move's mark on the board, beside its verdict. */
+  /** The move's mark on the board. */
   mark?: BoardMark;
 }
 
@@ -50,6 +50,16 @@ const VERDICTS: Record<OtherMove["verdict"], string> = {
   good: "Looks winning",
   none: "No win seen",
 };
+
+/** The order of the other moves in the table, the surest win first. */
+const VERDICT_ORDER: OtherMove["verdict"][] = ["mate", "good", "none"];
+
+/** `others` by verdict, and of one verdict the most tempting first. */
+function byVerdict(others: OtherMove[]): OtherMove[] {
+  return VERDICT_ORDER.flatMap((verdict) =>
+    others.filter((other) => other.verdict === verdict),
+  );
+}
 
 /** The Playbook tab: the opening on the board, its winner, and the winner's
  * move or the replies to it. */
@@ -90,7 +100,7 @@ function rowsOf(position: BookPosition | null): Row[] {
                 "proven",
               ),
             },
-            ...position.choice.others.map(({ point, verdict }) => ({
+            ...byVerdict(position.choice.others).map(({ point, verdict }) => ({
               point,
               verdict: VERDICTS[verdict],
               mark: winnerMoveMark(point, position.opening.winner, verdict),
@@ -118,6 +128,11 @@ function MovesTable({
       <Table>
         <TableHeader>
           <TableRow>
+            {judged && (
+              <TableHead className="w-10">
+                <span className="sr-only">Mark</span>
+              </TableHead>
+            )}
             <TableHead>Move</TableHead>
             {named && <TableHead>Opening</TableHead>}
             {named && <TableHead className="text-right">Winner</TableHead>}
@@ -145,6 +160,9 @@ function MovesTable({
               onPointerEnter={(e) => canHover(e) && onHover(point)}
               onClick={() => onPlay(point)}
             >
+              {judged && (
+                <TableCell>{mark && <MarkIcon mark={mark} />}</TableCell>
+              )}
               <TableCell className="font-medium">
                 {pointToNotation(point)}
               </TableCell>
@@ -158,14 +176,7 @@ function MovesTable({
                   {opening && winnerOf(opening)}
                 </TableCell>
               )}
-              {judged && (
-                <TableCell>
-                  <span className="flex items-center gap-2">
-                    {mark && <MarkIcon mark={mark} />}
-                    {verdict}
-                  </span>
-                </TableCell>
-              )}
+              {judged && <TableCell>{verdict}</TableCell>}
               {measured && (
                 <TableCell className="text-right tabular-nums">
                   {row.difficulty?.toFixed(1)}
