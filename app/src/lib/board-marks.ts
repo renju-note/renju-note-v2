@@ -46,6 +46,8 @@ export interface BoardMark {
   /** Drawn as a pie of these results, clockwise from the top: Black's
    * wins, draws, White's wins. */
   pie?: { black: number; draw: number; white: number };
+  /** Drawn in yellow, whoever it is for: a move to beware of. */
+  warning?: boolean;
 }
 
 export interface OverlayContent {
@@ -269,8 +271,8 @@ const VERDICT_TEXT: Record<OtherMove["verdict"], string> = {
 };
 
 /** The mark of a winner's move in the playbook: the proven one a full disc,
- * the others smaller, with a `?` for one that only looks winning and a `!`
- * for one without a win in sight. */
+ * the others smaller, with a `?` for one that only looks winning and a `!`, in
+ * yellow, for one without a win in sight. */
 export function winnerMoveMark(
   point: PointDto,
   player: PlayerDto,
@@ -285,6 +287,7 @@ export function winnerMoveMark(
     strength: proven ? 1 : 0.7,
     size: proven ? 0.9 : 0.6,
     dot: false,
+    warning: verdict === "none",
   };
 }
 

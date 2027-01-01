@@ -23,6 +23,12 @@ it("draws each kind of winner's move in the playbook apart", () => {
     "?",
     "!",
   ]);
+  expect([proven, mate, good, none].map((m) => m.warning)).toEqual([
+    false,
+    false,
+    false,
+    true,
+  ]);
   for (const other of [mate, good, none]) {
     expect(other.size).toBeLessThan(proven.size);
   }

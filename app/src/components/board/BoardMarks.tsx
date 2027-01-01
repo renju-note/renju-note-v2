@@ -18,6 +18,11 @@ const MARK_RGB: Record<PlayerDto, [number, number, number]> = {
   white: [248, 248, 248],
 };
 
+/** A warning's circle and its edge: brighter than any board, and opaque to
+ * keep its colour on each. */
+const WARNING_FILL = "#ffe434";
+const WARNING_EDGE = "#7a5200";
+
 /** The opacity of a mark's circle at `strength` (0 to 1). */
 function markAlpha(strength: number): number {
   return (40 + 110 * strength) / 255;
@@ -37,7 +42,7 @@ function strongestMarkColor(player: PlayerDto): string {
 /** The halos of the marks with a strength, under the stones. */
 export function MarkHalos({ marks }: { marks: BoardMark[] }) {
   return marks.map((m) => {
-    if (m.strength === null) return null;
+    if (m.strength === null || m.warning) return null;
     const alpha = 0.3 + 0.7 * m.strength;
     const fill = `rgba(${HALO_RGB[m.player]}, ${alpha.toFixed(3)})`;
     const r = m.dot ? DOT_RADIUS : CELL * 0.5 * m.size;
@@ -72,7 +77,14 @@ function Mark({ mark }: { mark: BoardMark }) {
   // A dot is small: drawn darker to stay visible.
   const alpha = mark.dot ? base + 0.25 : base;
   const isBlack = mark.player === "black";
-  const fill = `rgba(${MARK_RGB[mark.player].join(", ")}, ${alpha.toFixed(3)})`;
+  const fill = mark.warning
+    ? WARNING_FILL
+    : `rgba(${MARK_RGB[mark.player].join(", ")}, ${alpha.toFixed(3)})`;
+  const edge = mark.warning
+    ? WARNING_EDGE
+    : isBlack
+      ? "none"
+      : `rgba(16, 16, 16, ${alpha.toFixed(3)})`;
   if (mark.dot) {
     return <circle cx={cx} cy={cy} r={DOT_RADIUS} fill={fill} />;
   }
@@ -80,7 +92,7 @@ function Mark({ mark }: { mark: BoardMark }) {
   if (mark.pie) {
     return <PieMark cx={cx} cy={cy} r={r} pie={mark.pie} text={mark.text} />;
   }
-  const textColor = isBlack ? "#ffffff" : "#101010";
+  const textColor = isBlack && !mark.warning ? "#ffffff" : "#101010";
   // A rate ("1.2", "≤12.3") in the size of "12.3"; a short label
   // (a candidate's number) larger.
   const mainSize =
@@ -92,7 +104,7 @@ function Mark({ mark }: { mark: BoardMark }) {
         cy={cy}
         r={r}
         fill={fill}
-        stroke={isBlack ? "none" : `rgba(16, 16, 16, ${alpha.toFixed(3)})`}
+        stroke={edge}
         strokeWidth={1}
       />
       {mark.sub ? (
