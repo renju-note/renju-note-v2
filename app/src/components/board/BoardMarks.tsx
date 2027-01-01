@@ -18,10 +18,11 @@ const MARK_RGB: Record<PlayerDto, [number, number, number]> = {
   white: [248, 248, 248],
 };
 
-/** A warning's circle and its edge: brighter than any board, and opaque to
- * keep its colour on each. */
-const WARNING_FILL = "#ffe434";
-const WARNING_EDGE = "#7a5200";
+/** A warning's circle and its edge: a soft yellow, as quiet as the other marks
+ * but lighter than the yellowish board, and opaque to keep its colour on
+ * each. */
+const WARNING_FILL = "#f2dd86";
+const WARNING_EDGE = "#94763a";
 
 /** The opacity of a mark's circle at `strength` (0 to 1). */
 function markAlpha(strength: number): number {
