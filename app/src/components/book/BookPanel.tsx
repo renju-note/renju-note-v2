@@ -3,6 +3,7 @@ import {
   DIFFICULTY_TITLE,
   POSITIONS_TITLE,
 } from "@/components/book/BookSummary";
+import { MarkIcon } from "@/components/board/BoardMarks";
 import {
   Table,
   TableBody,
@@ -18,6 +19,7 @@ import {
   type OtherMove,
   REPLIES_SHOWN,
 } from "@/lib/book";
+import { type BoardMark, winnerMoveMark } from "@/lib/board-marks";
 import { canHover } from "@/lib/pointer";
 import { pointToNotation } from "@/lib/points";
 
@@ -39,6 +41,8 @@ interface Row {
   positions?: number;
   difficulty?: number | null;
   verdict?: string;
+  /** The move's mark on the board. */
+  mark?: BoardMark;
 }
 
 const VERDICTS: Record<OtherMove["verdict"], string> = {
@@ -46,6 +50,16 @@ const VERDICTS: Record<OtherMove["verdict"], string> = {
   good: "Looks winning",
   none: "No win seen",
 };
+
+/** The order of the other moves in the table, the surest win first. */
+const VERDICT_ORDER: OtherMove["verdict"][] = ["mate", "good", "none"];
+
+/** `others` by verdict, and of one verdict the most tempting first. */
+function byVerdict(others: OtherMove[]): OtherMove[] {
+  return VERDICT_ORDER.flatMap((verdict) =>
+    others.filter((other) => other.verdict === verdict),
+  );
+}
 
 /** The Playbook tab: the opening on the board, its winner, and the winner's
  * move or the replies to it. */
@@ -77,10 +91,19 @@ function rowsOf(position: BookPosition | null): Row[] {
     case "win":
       return position.choice
         ? [
-            { ...position.move, verdict: "Proven win" },
-            ...position.choice.others.map(({ point, verdict }) => ({
+            {
+              ...position.move,
+              verdict: "Proven win",
+              mark: winnerMoveMark(
+                position.move.point,
+                position.opening.winner,
+                "proven",
+              ),
+            },
+            ...byVerdict(position.choice.others).map(({ point, verdict }) => ({
               point,
               verdict: VERDICTS[verdict],
+              mark: winnerMoveMark(point, position.opening.winner, verdict),
             })),
           ]
         : [position.move];
@@ -105,6 +128,11 @@ function MovesTable({
       <Table>
         <TableHeader>
           <TableRow>
+            {judged && (
+              <TableHead className="w-10">
+                <span className="sr-only">Mark</span>
+              </TableHead>
+            )}
             <TableHead>Move</TableHead>
             {named && <TableHead>Opening</TableHead>}
             {named && <TableHead className="text-right">Winner</TableHead>}
@@ -125,13 +153,16 @@ function MovesTable({
           </TableRow>
         </TableHeader>
         <TableBody onPointerLeave={() => onHover(null)}>
-          {rows.map(({ point, opening, verdict, ...row }) => (
+          {rows.map(({ point, opening, verdict, mark, ...row }) => (
             <TableRow
               key={pointToNotation(point)}
               className="cursor-pointer"
               onPointerEnter={(e) => canHover(e) && onHover(point)}
               onClick={() => onPlay(point)}
             >
+              {judged && (
+                <TableCell>{mark && <MarkIcon mark={mark} />}</TableCell>
+              )}
               <TableCell className="font-medium">
                 {pointToNotation(point)}
               </TableCell>
