@@ -17,11 +17,11 @@ it("draws each kind of winner's move in the playbook apart", () => {
     },
   };
   const [proven, mate, good, none] = bookMarks(book, "black");
-  expect([proven, mate, good, none].map((m) => m.outline)).toEqual([
-    undefined,
-    undefined,
-    "ring",
-    "cross",
+  expect([proven, mate, good, none].map((m) => m.text)).toEqual([
+    "",
+    "",
+    "?",
+    "!",
   ]);
   for (const other of [mate, good, none]) {
     expect(other.size).toBeLessThan(proven.size);
