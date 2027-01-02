@@ -1,6 +1,6 @@
 # Design principles
 
-[日本語](design-principles.ja.md)
+[日本語](principles.ja.md)
 
 These principles guide what Renju Note does and how its screen is laid out. Come back to them when it is unclear where a feature belongs or how to arrange it. When a change does not fit them, revise this document first instead of adding a silent exception.
 

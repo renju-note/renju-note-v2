@@ -1,6 +1,6 @@
 # 設計原則
 
-[English](design-principles.en.md)
+[English](principles.en.md)
 
 Renju Note の機能と画面を決めるときの指針である。新しい機能の置き場所や、画面の配置に迷ったときは、ここに立ち返る。原則に合わない変更が必要になったら、例外を黙って作らず、先にこの文書を見直す。
 

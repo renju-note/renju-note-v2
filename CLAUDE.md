@@ -9,7 +9,7 @@ Renju Note, the GUI of the Renju engine quintet-ai: React frontend (`app/`), Tau
 - **The playbooks are not in this repository** either: they come from [`renju-note/playbook`](https://github.com/renju-note/playbook), pinned by `playbook.lock.json`. Move the lock with `node scripts/fetch-playbooks.mjs --update`; change a playbook or its format there. `pnpm --dir app test` needs them fetched.
 - Releases are made with release-plz (`release-plz.toml`): do not bump the version (`[workspace.package]` in `Cargo.toml`) or edit `CHANGELOG.md` by hand.
 - `crates/protocol`, `crates/app-core` and `crates/wasm` must build for `wasm32-unknown-unknown`: no threads, filesystem or `std::time` there.
-- Before adding or moving a feature or changing the UI, read the design principles ([`docs/design-principles.en.md`](docs/design-principles.en.md)) and follow them. Edit them together with their Japanese version (`docs/design-principles.ja.md`).
+- Before adding or moving a feature or changing the UI, read the design principles ([`docs/principles.en.md`](docs/principles.en.md)) and follow them. Edit them together with their Japanese version (`docs/principles.ja.md`).
 - Changes go through pull requests.
 - Code comments, commit messages and PR descriptions are in English. Documents in `docs/` have an English (`*.en.md`) and a Japanese (`*.ja.md`) version.
 
