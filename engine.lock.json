@@ -1,13 +1,13 @@
 {
-  "version": "0.3.6",
+  "version": "0.3.7",
   "protocol": 1,
-  "tag": "engine-v0.3.6",
+  "tag": "engine-v0.3.7",
   "assets": {
     "LICENSE.txt": "9fcb8a013edc1eed4fff2dcd32d0a06f29eb3554b162dbe903dbc1cfbdfa2fa6",
-    "THIRD-PARTY-LICENSES.txt": "f2708e2488d989269b515cf618cb650de4fead037eb03d78bc30837784561f83",
-    "engine-wasm.tar.gz": "c1a658a69956327d63e80077ccb9b2a4a840398cd57d94af413bac8ab7756294",
-    "quintet-ai-engine-aarch64-apple-darwin": "0c79bcc179d1c54d8005a04cb0b05988a9595a55efbd89471c13094f5d636311",
-    "quintet-ai-engine-x86_64-pc-windows-msvc.exe": "a4afac80208f75b007e2fc904e91b2064395464f016a7c0e64246de450041ac9",
-    "quintet-ai-engine-x86_64-unknown-linux-gnu": "ea8d2d8d55d3eb3365b516e69b8d4882aaf1015f198f5e5271fb92b0af0005dd"
+    "THIRD-PARTY-LICENSES.txt": "0c12a22a7670b442b100f59bbe3b5734d8e759db997ce4a008b2f4c870659ba5",
+    "engine-wasm.tar.gz": "fd5618bf092c0d8b03c55d452c281ef61e8ccaf89c17a74122a4ac4581708294",
+    "quintet-ai-engine-aarch64-apple-darwin": "7a2e4ac0fd6fc9a2b6aa50accafb5ef8697b7d4034362451b544d6f6ced569a4",
+    "quintet-ai-engine-x86_64-pc-windows-msvc.exe": "4af2c997a1f33d4d9e8c7aad63715e9f10939c1ce02db9ce7eaf91b547f1c105",
+    "quintet-ai-engine-x86_64-unknown-linux-gnu": "3825f2487768a98e2b69b20ecce120220cbdcaa40031b5af309e932538f7030a"
   }
 }
