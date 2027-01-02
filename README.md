@@ -14,6 +14,8 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 - **Playbooks**: the winning lines come from [`renju-note/playbook`](https://github.com/renju-note/playbook), a JSON file for each opening whose format and proofs are described and checked there. [`playbook.lock.json`](playbook.lock.json) pins them; `app/src/lib/book.ts` reads them.
 - **Notebook file** (`crates/app-core/src/notebook.rs`): the JSON format for a game with its metadata, its variations and, by position, comments, engine results and mates. Its [JSON Schema](app/public/schemas/notebook-v1.schema.json) is generated from the Rust types; after changing them, update it with `UPDATE_SCHEMA=1 cargo test -p quintet-ai-app-core schema`.
 
+What belongs in each tab and how the screen is laid out follow the design principles: [English](docs/principles.en.md), [日本語](docs/principles.ja.md).
+
 ## Installing
 
 Use the web build at [v2.renju-note.com](https://v2.renju-note.com/), or download the app for your platform from the [Releases](https://github.com/renju-note/renju-note-v2/releases) (`vX.Y.Z`). [v2.renju-note-dev.com](https://v2.renju-note-dev.com/) serves the web build of `main`, ahead of the next release. Renju Note v1 stays at [renju-note.com](https://renju-note.com/).
